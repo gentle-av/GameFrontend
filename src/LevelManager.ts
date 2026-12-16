@@ -2,9 +2,9 @@ import { LevelPalette } from './Types.js';
 
 export class LevelManager {
   private level: number = 1;
-  private maxSnakeLength: number = 5;
+  private maxSnakeLength: number = 10;
   private baseSpeedMs: number = 240;
-  private speedStepMs: number = 12;
+  private speedStepMs: number = 50;
   private minSpeedMs: number = 45;
   private palettes: LevelPalette[] = [
     { head: '#fe8019', body: '#d65d0e' },

@@ -1,44 +1,132 @@
+* {
+  box-sizing: border-box;
+}
+
 body {
   margin: 0;
+  padding: 16px;
   display: flex;
   justify-content: center;
   align-items: center;
-  min-height: 100vh;
+  min-height: 100dvh;
   background-color: #282828;
   color: #ebdbb2;
   font-family: system-ui, sans-serif;
+  touch-action: manipulation;
+  overflow-x: hidden;
 }
 
 #app {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
+  width: 100%;
+  max-width: 640px;
 }
 
 #hud {
   display: flex;
   justify-content: space-between;
-  width: 400px;
-  font-size: 1.25rem;
+  width: min(100%, 400px);
+  font-size: clamp(1.1rem, 4vw, 1.35rem);
   font-weight: 600;
   color: #ebdbb2;
 }
 
+#game-area {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+  width: 100%;
+}
+
 #game-canvas {
+  display: block;
+  width: min(100%, 400px);
+  aspect-ratio: 1 / 1;
+  height: auto;
   background-color: #1d2021;
   border: 2px solid #504945;
-  border-radius: 4px;
+  border-radius: 6px;
+}
+
+#dpad {
+  display: grid;
+  grid-template-columns: repeat(3, clamp(54px, 16vw, 72px));
+  grid-template-rows: repeat(3, clamp(54px, 16vw, 72px));
+  gap: 6px;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+.dpad-btn {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 0;
+  font-size: clamp(1.25rem, 4vw, 1.6rem);
+  color: #ebdbb2;
+  background-color: #3c3836;
+  border: 2px solid #504945;
+  border-radius: 12px;
+  cursor: pointer;
+  transition:
+    background-color 0.1s ease,
+    transform 0.05s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dpad-btn:hover {
+  background-color: #504945;
+}
+
+.dpad-btn:active {
+  background-color: #fe8019;
+  border-color: #d65d0e;
+  color: #1d2021;
+  transform: scale(0.95);
+}
+
+.dpad-up {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.dpad-left {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.dpad-center {
+  grid-column: 2;
+  grid-row: 2;
+  background-color: #32302f;
+  border: 2px solid #3c3836;
+  border-radius: 12px;
+}
+
+.dpad-right {
+  grid-column: 3;
+  grid-row: 2;
+}
+
+.dpad-down {
+  grid-column: 2;
+  grid-row: 3;
 }
 
 #restart-btn {
-  padding: 8px 16px;
-  font-size: 1rem;
+  width: min(100%, 400px);
+  padding: 12px 24px;
+  font-size: 1.1rem;
   font-weight: 600;
   color: #282828;
   background-color: #fe8019;
   border: none;
-  border-radius: 4px;
+  border-radius: 6px;
   cursor: pointer;
 }
 
@@ -48,4 +136,14 @@ body {
 
 .hidden {
   display: none;
+}
+
+@media (min-width: 650px) {
+  #hud {
+    align-self: flex-start;
+  }
+
+  #restart-btn {
+    width: auto;
+  }
 }

@@ -4,8 +4,9 @@ function initGame() {
     const scoreElement = document.getElementById('score');
     const levelElement = document.getElementById('level');
     const restartButton = document.getElementById('restart-btn');
+    const dpadElement = document.getElementById('dpad');
     if (canvas && scoreElement && levelElement && restartButton) {
-        const game = new SnakeGame(canvas, scoreElement, levelElement, restartButton);
+        const game = new SnakeGame(canvas, scoreElement, levelElement, restartButton, dpadElement);
         game.start();
     }
 }

@@ -1,9 +1,9 @@
 export class LevelManager {
     constructor() {
         this.level = 1;
-        this.maxSnakeLength = 5;
+        this.maxSnakeLength = 10;
         this.baseSpeedMs = 240;
-        this.speedStepMs = 12;
+        this.speedStepMs = 50;
         this.minSpeedMs = 45;
         this.palettes = [
             { head: '#fe8019', body: '#d65d0e' },

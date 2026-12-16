@@ -1,7 +1,23 @@
 export class InputController {
-    constructor(onDirectionChange) {
+    constructor(onDirectionChange, dpadElement) {
         this.onDirectionChange = onDirectionChange;
         window.addEventListener('keydown', (event) => this.handleKeyDown(event));
+        if (dpadElement) {
+            this.bindDpad(dpadElement);
+        }
+    }
+    bindDpad(dpadElement) {
+        const validDirections = ['UP', 'DOWN', 'LEFT', 'RIGHT'];
+        const buttons = dpadElement.querySelectorAll('[data-dir]');
+        buttons.forEach(button => {
+            button.addEventListener('pointerdown', (event) => {
+                event.preventDefault();
+                const dir = button.dataset.dir;
+                if (dir && validDirections.includes(dir)) {
+                    this.onDirectionChange(dir);
+                }
+            });
+        });
     }
     handleKeyDown(event) {
         const keyMap = {
