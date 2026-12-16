@@ -6,54 +6,21 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
     />
-    <title>Змейка на TypeScript</title>
+    <title>Игровой портал • Gruvbox Arcade</title>
     <link rel="stylesheet" href="./css/styles.css" />
   </head>
   <body>
-    <div id="app">
-      <div id="hud">
-        <div>Уровень: <span id="level">1</span></div>
-        <div>Счёт: <span id="score">0</span></div>
-      </div>
-      <div id="game-area">
-        <canvas id="game-canvas" width="400" height="400"></canvas>
-        <div id="dpad" aria-label="Управление">
-          <button
-            type="button"
-            class="dpad-btn dpad-up"
-            data-dir="UP"
-            aria-label="Вверх"
-          >
-            ▲
-          </button>
-          <button
-            type="button"
-            class="dpad-btn dpad-left"
-            data-dir="LEFT"
-            aria-label="Влево"
-          >
-            ◀
-          </button>
-          <div class="dpad-center"></div>
-          <button
-            type="button"
-            class="dpad-btn dpad-right"
-            data-dir="RIGHT"
-            aria-label="Вправо"
-          >
-            ▶
-          </button>
-          <button
-            type="button"
-            class="dpad-btn dpad-down"
-            data-dir="DOWN"
-            aria-label="Вниз"
-          >
-            ▼
-          </button>
-        </div>
-      </div>
-      <button id="restart-btn" class="hidden">Играть снова</button>
+    <div id="portal-root">
+      <header id="portal-header">
+        <button type="button" id="portal-home-btn" class="portal-nav-btn">
+          <span>◈</span> Аркада
+        </button>
+        <h1 id="portal-title">ИГРОВОЙ ПОРТАЛ</h1>
+        <div id="portal-badge">GRUVBOX</div>
+      </header>
+
+      <main id="portal-lobby"></main>
+      <section id="portal-stage" class="hidden"></section>
     </div>
     <script type="module" src="./dist/main.js"></script>
   </body>
