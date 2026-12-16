@@ -2,6 +2,7 @@ import { Direction, Point } from './Types.js';
 
 export class Snake {
   private segments: Point[] = [];
+  private previousSegments: Point[] = [];
   private direction: Direction = 'RIGHT';
   private nextDirection: Direction = 'RIGHT';
   private growPending: boolean = false;
@@ -16,6 +17,7 @@ export class Snake {
       { x: 9, y: 10 },
       { x: 8, y: 10 }
     ];
+    this.previousSegments = this.segments.map(segment => ({ ...segment }));
     this.direction = 'RIGHT';
     this.nextDirection = 'RIGHT';
     this.growPending = false;
@@ -23,6 +25,7 @@ export class Snake {
 
   public trimToInitialLength(): void {
     this.segments = this.segments.slice(0, 3);
+    this.previousSegments = this.previousSegments.slice(0, 3);
     this.growPending = false;
   }
 
@@ -41,6 +44,7 @@ export class Snake {
 
   private reverse(): void {
     this.segments.reverse();
+    this.previousSegments = this.segments.map(segment => ({ ...segment }));
     if (this.segments.length < 2) {
       return;
     }
@@ -65,11 +69,14 @@ export class Snake {
   }
 
   public move(): void {
+    this.previousSegments = this.segments.map(segment => ({ ...segment }));
     this.direction = this.nextDirection;
     const head = this.getNextHead();
     this.segments.unshift(head);
     if (this.growPending) {
       this.growPending = false;
+      const tail = this.previousSegments[this.previousSegments.length - 1];
+      this.previousSegments.push({ ...tail });
     } else {
       this.segments.pop();
     }
@@ -83,8 +90,23 @@ export class Snake {
     return this.segments[0];
   }
 
+  public getDirection(): Direction {
+    return this.direction;
+  }
+
   public getSegments(): Point[] {
     return this.segments;
+  }
+
+  public getInterpolatedSegments(progress: number): Point[] {
+    const t = Math.min(1, Math.max(0, progress));
+    return this.segments.map((current, index) => {
+      const prev = this.previousSegments[index] ?? current;
+      return {
+        x: prev.x + (current.x - prev.x) * t,
+        y: prev.y + (current.y - prev.y) * t
+      };
+    });
   }
 
   public getLength(): number {

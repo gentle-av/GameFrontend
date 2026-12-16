@@ -1,6 +1,7 @@
 export class Snake {
     constructor() {
         this.segments = [];
+        this.previousSegments = [];
         this.direction = 'RIGHT';
         this.nextDirection = 'RIGHT';
         this.growPending = false;
@@ -12,12 +13,14 @@ export class Snake {
             { x: 9, y: 10 },
             { x: 8, y: 10 }
         ];
+        this.previousSegments = this.segments.map(segment => ({ ...segment }));
         this.direction = 'RIGHT';
         this.nextDirection = 'RIGHT';
         this.growPending = false;
     }
     trimToInitialLength() {
         this.segments = this.segments.slice(0, 3);
+        this.previousSegments = this.previousSegments.slice(0, 3);
         this.growPending = false;
     }
     setDirection(requested) {
@@ -33,6 +36,7 @@ export class Snake {
     }
     reverse() {
         this.segments.reverse();
+        this.previousSegments = this.segments.map(segment => ({ ...segment }));
         if (this.segments.length < 2) {
             return;
         }
@@ -63,11 +67,14 @@ export class Snake {
         return head;
     }
     move() {
+        this.previousSegments = this.segments.map(segment => ({ ...segment }));
         this.direction = this.nextDirection;
         const head = this.getNextHead();
         this.segments.unshift(head);
         if (this.growPending) {
             this.growPending = false;
+            const tail = this.previousSegments[this.previousSegments.length - 1];
+            this.previousSegments.push({ ...tail });
         }
         else {
             this.segments.pop();
@@ -79,8 +86,21 @@ export class Snake {
     getHead() {
         return this.segments[0];
     }
+    getDirection() {
+        return this.direction;
+    }
     getSegments() {
         return this.segments;
+    }
+    getInterpolatedSegments(progress) {
+        const t = Math.min(1, Math.max(0, progress));
+        return this.segments.map((current, index) => {
+            const prev = this.previousSegments[index] ?? current;
+            return {
+                x: prev.x + (current.x - prev.x) * t,
+                y: prev.y + (current.y - prev.y) * t
+            };
+        });
     }
     getLength() {
         return this.segments.length;
