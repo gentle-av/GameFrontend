@@ -12,6 +12,17 @@ export class SnakeHeadRenderer {
             UP: -Math.PI / 2
         };
         const jawAngle = 0.06 + mouthOpen * 0.68;
+        const shadowOffset = gridSize * 0.16;
+        ctx.save();
+        ctx.translate(cx + shadowOffset, cy + shadowOffset * 1.15);
+        ctx.rotate(angleMap[direction]);
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
+        ctx.shadowBlur = gridSize * 0.28;
+        if (length >= 16) {
+            this.drawHeadHorns(ctx, radius, 'rgba(10, 12, 12, 0.52)');
+        }
+        this.drawFierceSkull(ctx, radius, jawAngle, 'rgba(10, 12, 12, 0.52)');
+        ctx.restore();
         ctx.save();
         ctx.translate(cx, cy);
         ctx.rotate(angleMap[direction]);
@@ -19,14 +30,14 @@ export class SnakeHeadRenderer {
             this.drawForkedTongue(ctx, radius, gridSize, phase, mouthOpen);
         }
         if (length >= 16) {
-            this.drawHeadHorns(ctx, radius, palette);
+            this.drawHeadHorns(ctx, radius, palette.accent);
         }
         ctx.fillStyle = '#9d0006';
         ctx.beginPath();
         ctx.arc(0, 0, radius * 0.9, 0, Math.PI * 2);
         ctx.fill();
         this.drawFangs(ctx, radius, jawAngle, mouthOpen);
-        this.drawFierceSkull(ctx, radius, jawAngle, palette);
+        this.drawFierceSkull(ctx, radius, jawAngle, palette.head);
         this.drawNostrils(ctx, radius, gridSize, jawAngle);
         if (isGameOver) {
             this.drawCrashedEyes(ctx, radius, gridSize, jawAngle);
@@ -36,8 +47,8 @@ export class SnakeHeadRenderer {
         }
         ctx.restore();
     }
-    drawHeadHorns(ctx, radius, palette) {
-        ctx.fillStyle = palette.accent;
+    drawHeadHorns(ctx, radius, color) {
+        ctx.fillStyle = color;
         [-1, 1].forEach(side => {
             ctx.beginPath();
             ctx.moveTo(-radius * 0.25, side * radius * 0.68);
@@ -70,8 +81,8 @@ export class SnakeHeadRenderer {
         ctx.lineTo(tip, 2.1 * scale + wiggle);
         ctx.stroke();
     }
-    drawFierceSkull(ctx, radius, jawAngle, palette) {
-        ctx.fillStyle = palette.head;
+    drawFierceSkull(ctx, radius, jawAngle, color) {
+        ctx.fillStyle = color;
         ctx.beginPath();
         ctx.moveTo(-radius * 0.2, 0);
         ctx.lineTo(Math.cos(jawAngle) * radius * 1.05, Math.sin(jawAngle) * radius * 0.96);

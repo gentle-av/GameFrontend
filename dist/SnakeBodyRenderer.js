@@ -16,16 +16,12 @@ export class SnakeBodyRenderer {
         }
         const half = gridSize / 2;
         const total = points.length;
-        const shadowOffset = gridSize * 0.12;
         ctx.save();
         if (total === 1) {
             const x = points[0].x * gridSize + half;
             const y = points[0].y * gridSize + half;
             const r = this.getSegmentRadius(0, visualLength, gridSize, phase);
-            ctx.fillStyle = 'rgba(10, 12, 12, 0.42)';
-            ctx.beginPath();
-            ctx.arc(x + shadowOffset, y + shadowOffset, r, 0, Math.PI * 2);
-            ctx.fill();
+            this.drawSingleShadow(ctx, x, y, r, gridSize);
             ctx.fillStyle = palette.body;
             ctx.beginPath();
             ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -33,14 +29,7 @@ export class SnakeBodyRenderer {
             ctx.restore();
             return;
         }
-        ctx.fillStyle = 'rgba(10, 12, 12, 0.42)';
-        for (let i = total - 1; i >= 1; i--) {
-            const current = points[i];
-            const next = points[i - 1];
-            const r1 = this.getSegmentRadius(i, visualLength, gridSize, phase);
-            const r2 = this.getSegmentRadius(i - 1, visualLength, gridSize, phase);
-            this.drawTaperedCapsule(ctx, current.x * gridSize + half + shadowOffset, current.y * gridSize + half + shadowOffset, r1, next.x * gridSize + half + shadowOffset, next.y * gridSize + half + shadowOffset, r2);
-        }
+        this.drawDropShadow(ctx, points, gridSize, phase, visualLength);
         ctx.fillStyle = '#1d2021';
         for (let i = total - 1; i >= 1; i--) {
             const current = points[i];
@@ -57,16 +46,60 @@ export class SnakeBodyRenderer {
             ctx.fillStyle = this.getSegmentColor(i, visualLength, palette, phase);
             this.drawTaperedCapsule(ctx, current.x * gridSize + half, current.y * gridSize + half, r1, next.x * gridSize + half, next.y * gridSize + half, r2);
         }
+        ctx.fillStyle = 'rgba(13, 15, 16, 0.26)';
+        const bellyShift = gridSize * 0.07;
         for (let i = total - 1; i >= 1; i--) {
             const current = points[i];
             const next = points[i - 1];
-            const r1 = this.getSegmentRadius(i, visualLength, gridSize, phase) * 0.42;
-            const r2 = this.getSegmentRadius(i - 1, visualLength, gridSize, phase) * 0.42;
+            const r1 = this.getSegmentRadius(i, visualLength, gridSize, phase) * 0.86;
+            const r2 = this.getSegmentRadius(i - 1, visualLength, gridSize, phase) * 0.86;
+            this.drawTaperedCapsule(ctx, current.x * gridSize + half + bellyShift, current.y * gridSize + half + bellyShift, r1, next.x * gridSize + half + bellyShift, next.y * gridSize + half + bellyShift, r2);
+        }
+        const ridgeShift = -gridSize * 0.04;
+        for (let i = total - 1; i >= 1; i--) {
+            const current = points[i];
+            const next = points[i - 1];
+            const r1 = this.getSegmentRadius(i, visualLength, gridSize, phase) * 0.4;
+            const r2 = this.getSegmentRadius(i - 1, visualLength, gridSize, phase) * 0.4;
             ctx.fillStyle = visualLength >= 16 ? '#fbf1c7' : palette.head;
-            this.drawTaperedCapsule(ctx, current.x * gridSize + half, current.y * gridSize + half, r1, next.x * gridSize + half, next.y * gridSize + half, r2);
+            this.drawTaperedCapsule(ctx, current.x * gridSize + half + ridgeShift, current.y * gridSize + half + ridgeShift, r1, next.x * gridSize + half + ridgeShift, next.y * gridSize + half + ridgeShift, r2);
         }
         if (visualLength >= 12) {
             this.drawDorsalMarkings(ctx, points, palette, gridSize, phase, visualLength);
+        }
+        ctx.restore();
+    }
+    drawSingleShadow(ctx, x, y, r, gridSize) {
+        const offset = gridSize * 0.16;
+        ctx.save();
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+        ctx.shadowBlur = gridSize * 0.24;
+        ctx.shadowOffsetX = offset;
+        ctx.shadowOffsetY = offset;
+        ctx.fillStyle = 'rgba(10, 12, 12, 0.5)';
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+    drawDropShadow(ctx, points, gridSize, phase, visualLength) {
+        const half = gridSize / 2;
+        const total = points.length;
+        const baseOffset = gridSize * 0.14;
+        ctx.save();
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.68)';
+        ctx.shadowBlur = gridSize * 0.26;
+        ctx.shadowOffsetX = baseOffset;
+        ctx.shadowOffsetY = baseOffset * 1.15;
+        ctx.fillStyle = 'rgba(10, 12, 12, 0.48)';
+        for (let i = total - 1; i >= 1; i--) {
+            const current = points[i];
+            const next = points[i - 1];
+            const r1 = this.getSegmentRadius(i, visualLength, gridSize, phase) * 0.96;
+            const r2 = this.getSegmentRadius(i - 1, visualLength, gridSize, phase) * 0.96;
+            const lift1 = (r1 / gridSize) * gridSize * 0.08;
+            const lift2 = (r2 / gridSize) * gridSize * 0.08;
+            this.drawTaperedCapsule(ctx, current.x * gridSize + half + lift1, current.y * gridSize + half + lift1, r1, next.x * gridSize + half + lift2, next.y * gridSize + half + lift2, r2);
         }
         ctx.restore();
     }
