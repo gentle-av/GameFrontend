@@ -58,28 +58,9 @@ export class Snake {
       (requested === 'LEFT' && this.direction === 'RIGHT') ||
       (requested === 'RIGHT' && this.direction === 'LEFT');
     if (isOpposite) {
-      this.reverse();
       return;
     }
     this.nextDirection = requested;
-  }
-
-  private reverse(): void {
-    this.segments.reverse();
-    if (this.segments.length < 2) {
-      return;
-    }
-    const head = this.segments[0];
-    const neck = this.segments[1];
-    let newDirection: Direction = this.direction;
-    if (head.x > neck.x) newDirection = 'RIGHT';
-    if (head.x < neck.x) newDirection = 'LEFT';
-    if (head.y > neck.y) newDirection = 'DOWN';
-    if (head.y < neck.y) newDirection = 'UP';
-    this.direction = newDirection;
-    this.nextDirection = newDirection;
-    this.growingThisTick = false;
-    this.rebuildPathHistory();
   }
 
   public getNextHead(): Point {
