@@ -4,6 +4,7 @@ export interface GameModule {
   readonly description: string;
   readonly icon: string;
   readonly available: boolean;
+  renderIcon?(container: HTMLElement): void;
   mount(container: HTMLElement): void;
   unmount(): void;
 }

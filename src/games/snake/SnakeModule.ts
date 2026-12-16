@@ -1,13 +1,49 @@
 import { GameModule } from '../../portal/GameModule.js';
 import { SnakeGame } from './SnakeGame.js';
+import { SnakeHeadRenderer } from './renderers/SnakeHeadRenderer.js';
+import { LevelPalette } from './core/Types.js';
 
 export class SnakeModule implements GameModule {
   public readonly id = 'snake';
   public readonly title = 'Змейка';
-  public readonly description = 'Классическая аркада в стиле Gruvbox с препятствиями и уровнями.';
-  public readonly icon = '🐍';
+  public readonly description = 'Классическая аркада с препятствиями и уровнями.';
+  public readonly icon = '';
   public readonly available = true;
   private game: SnakeGame | null = null;
+
+  public renderIcon(container: HTMLElement): void {
+    const canvas = document.createElement('canvas');
+    canvas.className = 'game-card-icon-canvas';
+    const dpr = window.devicePixelRatio || 1;
+    const size = Math.round(44 * dpr);
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const palette: LevelPalette = {
+        head: '#fe8019',
+        body: '#d65d0e',
+        stripe: '#fabd2f',
+        accent: '#fbf1c7'
+      };
+      const headSize = size * 0.62;
+      const offsetCells = (size - headSize) / (2 * headSize);
+      const headRenderer = new SnakeHeadRenderer();
+      headRenderer.render(
+        ctx,
+        { x: offsetCells - 0.14, y: offsetCells },
+        'RIGHT',
+        palette,
+        headSize,
+        0.55,
+        0.95,
+        false,
+        10,
+        0
+      );
+    }
+    container.appendChild(canvas);
+  }
 
   public mount(container: HTMLElement): void {
     const app = document.createElement('div');

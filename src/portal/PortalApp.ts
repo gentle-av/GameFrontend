@@ -76,7 +76,11 @@ export class PortalApp {
       header.className = 'game-card-header';
       const icon = document.createElement('div');
       icon.className = 'game-card-icon';
-      icon.textContent = module.icon;
+      if (module.renderIcon) {
+        module.renderIcon(icon);
+      } else {
+        icon.textContent = module.icon;
+      }
       const title = document.createElement('h2');
       title.className = 'game-card-title';
       title.textContent = module.title;

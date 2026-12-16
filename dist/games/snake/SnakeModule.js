@@ -1,12 +1,35 @@
 import { SnakeGame } from './SnakeGame.js';
+import { SnakeHeadRenderer } from './renderers/SnakeHeadRenderer.js';
 export class SnakeModule {
     constructor() {
         this.id = 'snake';
         this.title = 'Змейка';
-        this.description = 'Классическая аркада в стиле Gruvbox с препятствиями и уровнями.';
-        this.icon = '🐍';
+        this.description = 'Классическая аркада с препятствиями и уровнями.';
+        this.icon = '';
         this.available = true;
         this.game = null;
+    }
+    renderIcon(container) {
+        const canvas = document.createElement('canvas');
+        canvas.className = 'game-card-icon-canvas';
+        const dpr = window.devicePixelRatio || 1;
+        const size = Math.round(44 * dpr);
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+            const palette = {
+                head: '#fe8019',
+                body: '#d65d0e',
+                stripe: '#fabd2f',
+                accent: '#fbf1c7'
+            };
+            const headSize = size * 0.62;
+            const offsetCells = (size - headSize) / (2 * headSize);
+            const headRenderer = new SnakeHeadRenderer();
+            headRenderer.render(ctx, { x: offsetCells - 0.14, y: offsetCells }, 'RIGHT', palette, headSize, 0.55, 0.95, false, 10, 0);
+        }
+        container.appendChild(canvas);
     }
     mount(container) {
         const app = document.createElement('div');
