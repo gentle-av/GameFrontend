@@ -25,16 +25,16 @@ export class SnakeHeadRenderer {
       UP: -Math.PI / 2
     };
     const jawAngle = 0.06 + mouthOpen * 0.68;
-    const shadowOffset = gridSize * 0.16;
+    const shadowOffset = gridSize * 0.22;
     ctx.save();
-    ctx.translate(cx + shadowOffset, cy + shadowOffset * 1.15);
+    ctx.translate(cx + shadowOffset, cy + shadowOffset * 1.2);
     ctx.rotate(angleMap[direction]);
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
-    ctx.shadowBlur = gridSize * 0.28;
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.88)';
+    ctx.shadowBlur = gridSize * 0.65;
     if (length >= 16) {
-      this.drawHeadHorns(ctx, radius, 'rgba(10, 12, 12, 0.52)');
+      this.drawHeadHorns(ctx, radius, 'rgba(8, 10, 10, 0.68)');
     }
-    this.drawFierceSkull(ctx, radius, jawAngle, 'rgba(10, 12, 12, 0.52)');
+    this.drawFierceSkull(ctx, radius, jawAngle, 'rgba(8, 10, 10, 0.68)');
     ctx.restore();
     ctx.save();
     ctx.translate(cx, cy);

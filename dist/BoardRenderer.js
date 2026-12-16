@@ -26,17 +26,21 @@ export class BoardRenderer {
             ctx.lineTo(size, pos);
             ctx.stroke();
         }
-        const vignette = ctx.createRadialGradient(size / 2, size / 2, size * 0.3, size / 2, size / 2, size * 0.72);
+        const vignette = ctx.createRadialGradient(size / 2, size / 2, size * 0.26, size / 2, size / 2, size * 0.72);
         vignette.addColorStop(0, 'rgba(29, 32, 33, 0)');
-        vignette.addColorStop(1, 'rgba(13, 15, 16, 0.52)');
+        vignette.addColorStop(1, 'rgba(10, 12, 13, 0.65)');
         ctx.fillStyle = vignette;
         ctx.fillRect(0, 0, size, size);
         this.drawObstacles(ctx, obstacles, gridSize, tint);
         const borderInset = gridSize * 0.12;
         const borderAlpha = visualLength >= 16 ? 0.42 : 0.24;
+        ctx.save();
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+        ctx.shadowBlur = gridSize * 0.45;
         ctx.strokeStyle = this.rgba(tint, borderAlpha);
         ctx.lineWidth = Math.max(1.5, gridSize * 0.08);
         ctx.strokeRect(borderInset, borderInset, size - borderInset * 2, size - borderInset * 2);
+        ctx.restore();
     }
     drawObstacles(ctx, obstacles, gridSize, tint) {
         if (obstacles.length === 0) {
@@ -44,24 +48,47 @@ export class BoardRenderer {
         }
         const pad = gridSize * 0.08;
         const innerSize = gridSize - pad * 2;
-        const shadowOffset = gridSize * 0.12;
+        const shadowOffset = gridSize * 0.22;
         const radius = gridSize * 0.22;
         ctx.save();
-        ctx.fillStyle = 'rgba(10, 12, 12, 0.52)';
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+        ctx.shadowBlur = gridSize * 0.65;
+        ctx.shadowOffsetX = shadowOffset;
+        ctx.shadowOffsetY = shadowOffset * 1.2;
+        ctx.fillStyle = 'rgba(8, 10, 10, 0.72)';
         obstacles.forEach(wall => {
-            this.roundRect(ctx, wall.x * gridSize + pad + shadowOffset, wall.y * gridSize + pad + shadowOffset, innerSize, innerSize, radius);
+            this.roundRect(ctx, wall.x * gridSize + pad, wall.y * gridSize + pad, innerSize, innerSize, radius);
             ctx.fill();
         });
+        ctx.restore();
+        ctx.save();
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+        ctx.shadowBlur = gridSize * 0.24;
+        ctx.shadowOffsetX = shadowOffset * 0.55;
+        ctx.shadowOffsetY = shadowOffset * 0.65;
+        ctx.fillStyle = 'rgba(8, 10, 10, 0.65)';
+        obstacles.forEach(wall => {
+            this.roundRect(ctx, wall.x * gridSize + pad, wall.y * gridSize + pad, innerSize, innerSize, radius);
+            ctx.fill();
+        });
+        ctx.restore();
+        ctx.save();
         obstacles.forEach(wall => {
             const x = wall.x * gridSize + pad;
             const y = wall.y * gridSize + pad;
             ctx.fillStyle = '#3c3836';
             this.roundRect(ctx, x, y, innerSize, innerSize, radius);
             ctx.fill();
-            ctx.fillStyle = '#504945';
-            this.roundRect(ctx, x + gridSize * 0.06, y + gridSize * 0.06, innerSize - gridSize * 0.16, innerSize - gridSize * 0.16, radius * 0.7);
+            ctx.fillStyle = '#282828';
+            this.roundRect(ctx, x + gridSize * 0.05, y + gridSize * 0.1, innerSize - gridSize * 0.08, innerSize - gridSize * 0.12, radius * 0.85);
             ctx.fill();
-            ctx.strokeStyle = this.rgba(tint, 0.35);
+            ctx.fillStyle = '#504945';
+            this.roundRect(ctx, x + gridSize * 0.05, y + gridSize * 0.05, innerSize - gridSize * 0.14, innerSize - gridSize * 0.16, radius * 0.72);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(235, 219, 178, 0.09)';
+            this.roundRect(ctx, x + gridSize * 0.08, y + gridSize * 0.07, innerSize - gridSize * 0.24, innerSize * 0.28, radius * 0.5);
+            ctx.fill();
+            ctx.strokeStyle = this.rgba(tint, 0.36);
             ctx.lineWidth = Math.max(1, gridSize * 0.05);
             this.roundRect(ctx, x, y, innerSize, innerSize, radius);
             ctx.stroke();

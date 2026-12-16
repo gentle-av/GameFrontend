@@ -33,6 +33,7 @@ body {
   font-size: clamp(1.1rem, 4vw, 1.35rem);
   font-weight: 600;
   color: #ebdbb2;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
 }
 
 #game-area {
@@ -52,6 +53,9 @@ body {
   background-color: #1d2021;
   border: 2px solid #504945;
   border-radius: 6px;
+  box-shadow:
+    0 14px 34px rgba(0, 0, 0, 0.72),
+    0 4px 12px rgba(0, 0, 0, 0.55);
   touch-action: none;
 }
 
@@ -74,10 +78,12 @@ body {
   background-color: #3c3836;
   border: 2px solid #504945;
   border-radius: 12px;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.55);
   cursor: pointer;
   transition:
     background-color 0.08s ease,
-    transform 0.05s ease;
+    transform 0.05s ease,
+    box-shadow 0.08s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -90,6 +96,7 @@ body {
   background-color: #fe8019;
   border-color: #d65d0e;
   color: #1d2021;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
   transform: scale(0.95);
 }
 
@@ -109,6 +116,7 @@ body {
   background-color: #32302f;
   border: 2px solid #3c3836;
   border-radius: 12px;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
 }
 
 .dpad-right {
@@ -130,6 +138,7 @@ body {
   background-color: #fe8019;
   border: none;
   border-radius: 6px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6);
   cursor: pointer;
 }
 
