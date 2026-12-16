@@ -96,6 +96,7 @@ export class SnakeGame {
   private handleFoodEaten(): void {
     this.score += 10 * this.levelManager.getLevel();
     this.snake.grow();
+    this.renderer.triggerBite();
     if (this.snake.getLength() + 1 > this.levelManager.getMaxSnakeLength()) {
       this.snake.trimToInitialLength();
       this.levelManager.nextLevel();

@@ -2,10 +2,11 @@ import { Direction, Point } from './Types.js';
 
 export class Snake {
   private segments: Point[] = [];
-  private previousSegments: Point[] = [];
+  private pathHistory: Point[] = [];
   private direction: Direction = 'RIGHT';
   private nextDirection: Direction = 'RIGHT';
   private growPending: boolean = false;
+  private stepCount: number = 0;
 
   constructor() {
     this.reset();
@@ -17,16 +18,34 @@ export class Snake {
       { x: 9, y: 10 },
       { x: 8, y: 10 }
     ];
-    this.previousSegments = this.segments.map(segment => ({ ...segment }));
+    this.rebuildPathHistory();
     this.direction = 'RIGHT';
     this.nextDirection = 'RIGHT';
     this.growPending = false;
+    this.stepCount = 0;
+  }
+
+  private rebuildPathHistory(): void {
+    this.pathHistory = this.segments.map(segment => ({ ...segment }));
+    const tail = this.segments[this.segments.length - 1];
+    const beforeTail = this.segments[this.segments.length - 2] ?? tail;
+    this.pathHistory.push({
+      x: tail.x + (tail.x - beforeTail.x),
+      y: tail.y + (tail.y - beforeTail.y)
+    });
   }
 
   public trimToInitialLength(): void {
     this.segments = this.segments.slice(0, 3);
-    this.previousSegments = this.previousSegments.slice(0, 3);
     this.growPending = false;
+    this.trimPathHistory();
+  }
+
+  private trimPathHistory(): void {
+    const maxNodes = this.segments.length + 3;
+    if (this.pathHistory.length > maxNodes) {
+      this.pathHistory = this.pathHistory.slice(0, maxNodes);
+    }
   }
 
   public setDirection(requested: Direction): void {
@@ -44,7 +63,6 @@ export class Snake {
 
   private reverse(): void {
     this.segments.reverse();
-    this.previousSegments = this.segments.map(segment => ({ ...segment }));
     if (this.segments.length < 2) {
       return;
     }
@@ -57,6 +75,7 @@ export class Snake {
     if (head.y < neck.y) newDirection = 'UP';
     this.direction = newDirection;
     this.nextDirection = newDirection;
+    this.rebuildPathHistory();
   }
 
   public getNextHead(): Point {
@@ -69,17 +88,17 @@ export class Snake {
   }
 
   public move(): void {
-    this.previousSegments = this.segments.map(segment => ({ ...segment }));
     this.direction = this.nextDirection;
     const head = this.getNextHead();
     this.segments.unshift(head);
+    this.pathHistory.unshift({ ...head });
+    this.stepCount += 1;
     if (this.growPending) {
       this.growPending = false;
-      const tail = this.previousSegments[this.previousSegments.length - 1];
-      this.previousSegments.push({ ...tail });
     } else {
       this.segments.pop();
     }
+    this.trimPathHistory();
   }
 
   public grow(): void {
@@ -94,19 +113,51 @@ export class Snake {
     return this.direction;
   }
 
+  public getStepCount(): number {
+    return this.stepCount;
+  }
+
   public getSegments(): Point[] {
     return this.segments;
   }
 
   public getInterpolatedSegments(progress: number): Point[] {
     const t = Math.min(1, Math.max(0, progress));
-    return this.segments.map((current, index) => {
-      const prev = this.previousSegments[index] ?? current;
-      return {
-        x: prev.x + (current.x - prev.x) * t,
-        y: prev.y + (current.y - prev.y) * t
-      };
-    });
+    if (this.pathHistory.length < 2) {
+      return this.segments.map(segment => ({ ...segment }));
+    }
+    const currentHead = this.pathHistory[0];
+    const prevHead = this.pathHistory[1];
+    const animatedHead: Point = {
+      x: prevHead.x + (currentHead.x - prevHead.x) * t,
+      y: prevHead.y + (currentHead.y - prevHead.y) * t
+    };
+    const track: Point[] = [animatedHead, ...this.pathHistory.slice(1)];
+    const result: Point[] = [animatedHead];
+    let targetDistance = 1;
+    let accumulated = 0;
+    for (let i = 0; i < track.length - 1 && result.length < this.segments.length; i++) {
+      const start = track[i];
+      const end = track[i + 1];
+      const segLen = Math.hypot(end.x - start.x, end.y - start.y);
+      if (segLen === 0) {
+        continue;
+      }
+      while (accumulated + segLen >= targetDistance && result.length < this.segments.length) {
+        const localT = (targetDistance - accumulated) / segLen;
+        result.push({
+          x: start.x + (end.x - start.x) * localT,
+          y: start.y + (end.y - start.y) * localT
+        });
+        targetDistance += 1;
+      }
+      accumulated += segLen;
+    }
+    while (result.length < this.segments.length) {
+      const last = result[result.length - 1];
+      result.push({ ...last });
+    }
+    return result;
   }
 
   public getLength(): number {

@@ -7,12 +7,12 @@ export class LevelManager {
   private speedStepMs: number = 12;
   private minSpeedMs: number = 45;
   private palettes: LevelPalette[] = [
-    { head: '#fb923c', body: '#f97316' },
-    { head: '#4ade80', body: '#22c55e' },
-    { head: '#38bdf8', body: '#0ea5e9' },
-    { head: '#c084fc', body: '#a855f7' },
-    { head: '#f472b6', body: '#ec4899' },
-    { head: '#facc15', body: '#eab308' }
+    { head: '#fe8019', body: '#d65d0e' },
+    { head: '#b8bb26', body: '#98971a' },
+    { head: '#83a598', body: '#458588' },
+    { head: '#d3869b', body: '#b16286' },
+    { head: '#8ec07c', body: '#689d6a' },
+    { head: '#fabd2f', body: '#d79921' }
   ];
 
   public reset(): void {
