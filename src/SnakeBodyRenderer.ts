@@ -16,7 +16,8 @@ export class SnakeBodyRenderer {
     points: Point[],
     palette: LevelPalette,
     gridSize: number,
-    phase: number
+    phase: number,
+    visualLength: number
   ): void {
     if (points.length === 0) {
       return;
@@ -28,7 +29,7 @@ export class SnakeBodyRenderer {
     if (total === 1) {
       const x = points[0].x * gridSize + half;
       const y = points[0].y * gridSize + half;
-      const r = this.getSegmentRadius(0, 1, gridSize, phase);
+      const r = this.getSegmentRadius(0, visualLength, gridSize, phase);
       ctx.fillStyle = 'rgba(10, 12, 12, 0.42)';
       ctx.beginPath();
       ctx.arc(x + shadowOffset, y + shadowOffset, r, 0, Math.PI * 2);
@@ -44,8 +45,8 @@ export class SnakeBodyRenderer {
     for (let i = total - 1; i >= 1; i--) {
       const current = points[i];
       const next = points[i - 1];
-      const r1 = this.getSegmentRadius(i, total, gridSize, phase);
-      const r2 = this.getSegmentRadius(i - 1, total, gridSize, phase);
+      const r1 = this.getSegmentRadius(i, visualLength, gridSize, phase);
+      const r2 = this.getSegmentRadius(i - 1, visualLength, gridSize, phase);
       this.drawTaperedCapsule(
         ctx,
         current.x * gridSize + half + shadowOffset,
@@ -60,8 +61,8 @@ export class SnakeBodyRenderer {
     for (let i = total - 1; i >= 1; i--) {
       const current = points[i];
       const next = points[i - 1];
-      const r1 = this.getSegmentRadius(i, total, gridSize, phase) + gridSize * 0.06;
-      const r2 = this.getSegmentRadius(i - 1, total, gridSize, phase) + gridSize * 0.06;
+      const r1 = this.getSegmentRadius(i, visualLength, gridSize, phase) + gridSize * 0.06;
+      const r2 = this.getSegmentRadius(i - 1, visualLength, gridSize, phase) + gridSize * 0.06;
       this.drawTaperedCapsule(
         ctx,
         current.x * gridSize + half,
@@ -75,9 +76,9 @@ export class SnakeBodyRenderer {
     for (let i = total - 1; i >= 1; i--) {
       const current = points[i];
       const next = points[i - 1];
-      const r1 = this.getSegmentRadius(i, total, gridSize, phase);
-      const r2 = this.getSegmentRadius(i - 1, total, gridSize, phase);
-      ctx.fillStyle = this.getSegmentColor(i, total, palette, phase);
+      const r1 = this.getSegmentRadius(i, visualLength, gridSize, phase);
+      const r2 = this.getSegmentRadius(i - 1, visualLength, gridSize, phase);
+      ctx.fillStyle = this.getSegmentColor(i, visualLength, palette, phase);
       this.drawTaperedCapsule(
         ctx,
         current.x * gridSize + half,
@@ -91,9 +92,9 @@ export class SnakeBodyRenderer {
     for (let i = total - 1; i >= 1; i--) {
       const current = points[i];
       const next = points[i - 1];
-      const r1 = this.getSegmentRadius(i, total, gridSize, phase) * 0.42;
-      const r2 = this.getSegmentRadius(i - 1, total, gridSize, phase) * 0.42;
-      ctx.fillStyle = total >= 16 ? '#fbf1c7' : palette.head;
+      const r1 = this.getSegmentRadius(i, visualLength, gridSize, phase) * 0.42;
+      const r2 = this.getSegmentRadius(i - 1, visualLength, gridSize, phase) * 0.42;
+      ctx.fillStyle = visualLength >= 16 ? '#fbf1c7' : palette.head;
       this.drawTaperedCapsule(
         ctx,
         current.x * gridSize + half,
@@ -104,29 +105,30 @@ export class SnakeBodyRenderer {
         r2
       );
     }
-    if (total >= 12) {
-      this.drawDorsalMarkings(ctx, points, palette, gridSize, phase);
+    if (visualLength >= 12) {
+      this.drawDorsalMarkings(ctx, points, palette, gridSize, phase, visualLength);
     }
     ctx.restore();
   }
 
-  private getSegmentRadius(index: number, total: number, gridSize: number, phase: number): number {
-    const growthBonus = Math.min(0.12, Math.max(0, (total - 3) * 0.007));
+  private getSegmentRadius(index: number, visualLength: number, gridSize: number, phase: number): number {
+    const growthBonus = Math.min(0.12, Math.max(0, (visualLength - 3) * 0.007));
     const maxRadius = (gridSize * (1.04 + growthBonus)) / 2;
     const minRadius = maxRadius * 0.36;
     const wave = Math.sin(phase * 2.3 - index * 1.4);
     const normalized = (wave + 1) / 2;
-    const tailFactor = total > 1 ? 1 - (index / (total - 1)) * 0.28 : 1;
+    const span = Math.max(1, visualLength - 1);
+    const tailFactor = Math.max(0.65, 1 - (index / span) * 0.28);
     const baseRadius = minRadius + (maxRadius - minRadius) * normalized;
     return baseRadius * tailFactor;
   }
 
-  private getSegmentColor(index: number, total: number, palette: LevelPalette, phase: number): string {
-    if (total >= 16) {
+  private getSegmentColor(index: number, visualLength: number, palette: LevelPalette, phase: number): string {
+    if (visualLength >= 16) {
       const colorIndex = Math.floor(Math.abs(index * 0.7 - phase * 0.6)) % this.gruvboxSpectrum.length;
       return this.gruvboxSpectrum[colorIndex];
     }
-    if (total >= 12) {
+    if (visualLength >= 12) {
       if (index % 3 === 0) {
         return palette.accent;
       }
@@ -135,7 +137,7 @@ export class SnakeBodyRenderer {
       }
       return palette.body;
     }
-    if (total >= 7) {
+    if (visualLength >= 7) {
       return index % 2 === 0 ? palette.body : palette.stripe;
     }
     return palette.body;
@@ -146,7 +148,8 @@ export class SnakeBodyRenderer {
     points: Point[],
     palette: LevelPalette,
     gridSize: number,
-    phase: number
+    phase: number,
+    visualLength: number
   ): void {
     const half = gridSize / 2;
     const total = points.length;
@@ -155,7 +158,7 @@ export class SnakeBodyRenderer {
       const prev = points[i - 1];
       const cx = current.x * gridSize + half;
       const cy = current.y * gridSize + half;
-      const radius = this.getSegmentRadius(i, total, gridSize, phase);
+      const radius = this.getSegmentRadius(i, visualLength, gridSize, phase);
       const angle = Math.atan2(prev.y - current.y, prev.x - current.x);
       ctx.save();
       ctx.translate(cx, cy);
@@ -170,7 +173,7 @@ export class SnakeBodyRenderer {
         ctx.closePath();
         ctx.fill();
       }
-      if (total >= 16 && i % 2 === 0) {
+      if (visualLength >= 16 && i % 2 === 0) {
         ctx.fillStyle = palette.accent;
         [-1, 1].forEach(side => {
           ctx.beginPath();

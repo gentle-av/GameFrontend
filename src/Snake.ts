@@ -6,6 +6,7 @@ export class Snake {
   private direction: Direction = 'RIGHT';
   private nextDirection: Direction = 'RIGHT';
   private growPending: boolean = false;
+  private growingThisTick: boolean = false;
   private stepCount: number = 0;
 
   constructor() {
@@ -22,6 +23,7 @@ export class Snake {
     this.direction = 'RIGHT';
     this.nextDirection = 'RIGHT';
     this.growPending = false;
+    this.growingThisTick = false;
     this.stepCount = 0;
   }
 
@@ -38,11 +40,12 @@ export class Snake {
   public trimToInitialLength(): void {
     this.segments = this.segments.slice(0, 3);
     this.growPending = false;
+    this.growingThisTick = false;
     this.trimPathHistory();
   }
 
   private trimPathHistory(): void {
-    const maxNodes = this.segments.length + 3;
+    const maxNodes = this.segments.length + 4;
     if (this.pathHistory.length > maxNodes) {
       this.pathHistory = this.pathHistory.slice(0, maxNodes);
     }
@@ -75,6 +78,7 @@ export class Snake {
     if (head.y < neck.y) newDirection = 'UP';
     this.direction = newDirection;
     this.nextDirection = newDirection;
+    this.growingThisTick = false;
     this.rebuildPathHistory();
   }
 
@@ -95,7 +99,9 @@ export class Snake {
     this.stepCount += 1;
     if (this.growPending) {
       this.growPending = false;
+      this.growingThisTick = true;
     } else {
+      this.growingThisTick = false;
       this.segments.pop();
     }
     this.trimPathHistory();
@@ -119,6 +125,14 @@ export class Snake {
 
   public getSegments(): Point[] {
     return this.segments;
+  }
+
+  public getVisualLength(progress: number): number {
+    const t = Math.min(1, Math.max(0, progress));
+    if (this.growingThisTick) {
+      return this.segments.length - 1 + t;
+    }
+    return this.segments.length;
   }
 
   public getInterpolatedSegments(progress: number): Point[] {
@@ -156,6 +170,15 @@ export class Snake {
     while (result.length < this.segments.length) {
       const last = result[result.length - 1];
       result.push({ ...last });
+    }
+    if (this.growingThisTick && result.length >= 2) {
+      const beforeTail = result[result.length - 2];
+      const tail = result[result.length - 1];
+      const ease = 1 - Math.pow(1 - t, 2);
+      result[result.length - 1] = {
+        x: beforeTail.x + (tail.x - beforeTail.x) * ease,
+        y: beforeTail.y + (tail.y - beforeTail.y) * ease
+      };
     }
     return result;
   }
