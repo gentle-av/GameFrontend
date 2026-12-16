@@ -2,9 +2,9 @@ export class LevelManager {
     constructor() {
         this.level = 1;
         this.maxSnakeLength = 20;
-        this.baseSpeedMs = 240;
-        this.speedStepMs = 12;
-        this.minSpeedMs = 45;
+        this.baseSpeedTilesPerSec = 1000 / 300;
+        this.speedStepTilesPerSec = 0.55;
+        this.maxSpeedTilesPerSec = 1000 / 45;
         this.palettes = [
             { head: '#fe8019', body: '#d65d0e', stripe: '#fabd2f', accent: '#fbf1c7' },
             { head: '#b8bb26', body: '#98971a', stripe: '#8ec07c', accent: '#fabd2f' },
@@ -42,8 +42,8 @@ export class LevelManager {
         return this.maxSnakeLength;
     }
     getTickInterval() {
-        const calculated = this.baseSpeedMs - (this.level - 1) * this.speedStepMs;
-        return Math.max(this.minSpeedMs, calculated);
+        const currentSpeed = Math.min(this.maxSpeedTilesPerSec, this.baseSpeedTilesPerSec + (this.level - 1) * this.speedStepTilesPerSec);
+        return 1000 / currentSpeed;
     }
     getPalette() {
         return this.palettes[this.currentPaletteIndex];

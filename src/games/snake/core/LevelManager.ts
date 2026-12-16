@@ -3,9 +3,9 @@ import { LevelPalette } from './Types.js';
 export class LevelManager {
   private level: number = 1;
   private maxSnakeLength: number = 20;
-  private baseSpeedMs: number = 240;
-  private speedStepMs: number = 12;
-  private minSpeedMs: number = 45;
+  private baseSpeedTilesPerSec: number = 1000 / 300;
+  private speedStepTilesPerSec: number = 0.55;
+  private maxSpeedTilesPerSec: number = 1000 / 45;
   private palettes: LevelPalette[] = [
     { head: '#fe8019', body: '#d65d0e', stripe: '#fabd2f', accent: '#fbf1c7' },
     { head: '#b8bb26', body: '#98971a', stripe: '#8ec07c', accent: '#fabd2f' },
@@ -51,8 +51,11 @@ export class LevelManager {
   }
 
   public getTickInterval(): number {
-    const calculated = this.baseSpeedMs - (this.level - 1) * this.speedStepMs;
-    return Math.max(this.minSpeedMs, calculated);
+    const currentSpeed = Math.min(
+      this.maxSpeedTilesPerSec,
+      this.baseSpeedTilesPerSec + (this.level - 1) * this.speedStepTilesPerSec
+    );
+    return 1000 / currentSpeed;
   }
 
   public getPalette(): LevelPalette {
