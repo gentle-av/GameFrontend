@@ -56,11 +56,15 @@ export class GameRenderer {
     food: Food,
     palette: LevelPalette,
     progress: number = 1,
-    isGameOver: boolean = false,
+    deathProgress: number = 0,
     level: number = 1,
-    obstacles: Point[] = []
+    obstacles: Point[] = [],
+    impactPoint: Point | null = null
   ): void {
+    const isDead = deathProgress > 0 || impactPoint !== null;
     const visualLength = snake.getVisualLength(progress);
+    this.ctx.save();
+    this.applyImpactShake(deathProgress, isDead);
     this.boardRenderer.render(
       this.ctx,
       this.canvas.width,
@@ -72,12 +76,23 @@ export class GameRenderer {
       obstacles
     );
     const foodPos = food.getPosition();
-    const phase = snake.getStepCount() + progress;
+    const pulseDecay = isDead ? Math.max(0, 1 - deathProgress * 4) : 1;
+    const phase = snake.getStepCount() + progress * pulseDecay;
     this.foodRenderer.render(this.ctx, foodPos, this.gridSize, phase);
     const points = snake.getInterpolatedSegments(progress);
-    this.bodyRenderer.render(this.ctx, points, palette, this.gridSize, phase, visualLength);
+    this.bodyRenderer.render(
+      this.ctx,
+      points,
+      palette,
+      this.gridSize,
+      phase,
+      visualLength,
+      deathProgress
+    );
     if (points.length > 0) {
-      const mouthOpen = isGameOver ? 0.15 : this.calculateMouthOpenness(points[0], foodPos);
+      const mouthOpen = isDead
+        ? Math.max(0.18, 0.78 * Math.max(0, 1 - deathProgress * 3.5))
+        : this.calculateMouthOpenness(points[0], foodPos);
       this.headRenderer.render(
         this.ctx,
         points[0],
@@ -86,13 +101,67 @@ export class GameRenderer {
         this.gridSize,
         mouthOpen,
         phase,
-        isGameOver,
-        visualLength
+        isDead,
+        visualLength,
+        deathProgress
       );
     }
-    if (this.biteTimer > 0 && !isGameOver) {
+    if (impactPoint && deathProgress < 0.24) {
+      this.drawImpactEffect(impactPoint, deathProgress / 0.24);
+    }
+    this.ctx.restore();
+    if (this.biteTimer > 0 && !isDead) {
       this.biteTimer = Math.max(0, this.biteTimer - 0.08);
     }
+  }
+
+  private applyImpactShake(deathProgress: number, isDead: boolean): void {
+    if (!isDead || deathProgress >= 0.14) {
+      return;
+    }
+    const intensity = (1 - deathProgress / 0.14) * this.gridSize * 0.42;
+    const angle = deathProgress * 180;
+    const dx = Math.cos(angle) * intensity;
+    const dy = Math.sin(angle * 1.3) * intensity;
+    this.ctx.translate(dx, dy);
+  }
+
+  private drawImpactEffect(impactPoint: Point, t: number): void {
+    const half = this.gridSize / 2;
+    const cx = impactPoint.x * this.gridSize + half;
+    const cy = impactPoint.y * this.gridSize + half;
+    const alpha = Math.max(0, 1 - t);
+    const ease = 1 - Math.pow(1 - t, 3);
+    this.ctx.save();
+    const flash = this.ctx.createRadialGradient(cx, cy, 0, cx, cy, this.gridSize * (1.2 + ease * 1.8));
+    flash.addColorStop(0, `rgba(251, 73, 52, ${alpha * 0.65})`);
+    flash.addColorStop(0.5, `rgba(254, 128, 25, ${alpha * 0.3})`);
+    flash.addColorStop(1, 'rgba(251, 73, 52, 0)');
+    this.ctx.fillStyle = flash;
+    this.ctx.beginPath();
+    this.ctx.arc(cx, cy, this.gridSize * (1.2 + ease * 1.8), 0, Math.PI * 2);
+    this.ctx.fill();
+    this.ctx.strokeStyle = `rgba(251, 241, 199, ${alpha * 0.9})`;
+    this.ctx.lineWidth = Math.max(1.5, this.gridSize * 0.12 * (1 - t));
+    this.ctx.beginPath();
+    this.ctx.arc(cx, cy, this.gridSize * (0.25 + ease * 1.35), 0, Math.PI * 2);
+    this.ctx.stroke();
+    const sparkCount = 8;
+    for (let i = 0; i < sparkCount; i++) {
+      const angle = (Math.PI * 2 * i) / sparkCount + 0.35;
+      const innerR = this.gridSize * (0.2 + ease * 0.55);
+      const outerR = innerR + this.gridSize * (0.45 * (1 - t * 0.5));
+      this.ctx.strokeStyle = i % 2 === 0
+        ? `rgba(250, 189, 47, ${alpha})`
+        : `rgba(251, 73, 52, ${alpha})`;
+      this.ctx.lineWidth = Math.max(1.5, this.gridSize * 0.09);
+      this.ctx.lineCap = 'round';
+      this.ctx.beginPath();
+      this.ctx.moveTo(cx + Math.cos(angle) * innerR, cy + Math.sin(angle) * innerR);
+      this.ctx.lineTo(cx + Math.cos(angle) * outerR, cy + Math.sin(angle) * outerR);
+      this.ctx.stroke();
+    }
+    this.ctx.restore();
   }
 
   private calculateMouthOpenness(head: Point, foodPos: Point): number {

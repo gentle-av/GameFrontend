@@ -11,13 +11,17 @@ export class SnakeHeadRenderer {
     mouthOpen: number,
     phase: number,
     isGameOver: boolean,
-    length: number
+    length: number,
+    deathProgress: number = 0
   ): void {
     const half = gridSize / 2;
     const cx = head.x * gridSize + half;
     const cy = head.y * gridSize + half;
     const growthScale = 1.05 + Math.min(0.14, Math.max(0, (length - 3) * 0.008));
-    const radius = (gridSize * growthScale) / 2;
+    const headAsh = Math.min(1, deathProgress * 1.25);
+    const easeShrink = 1 - Math.pow(1 - headAsh, 2);
+    const headShrink = 1 - easeShrink * 0.24;
+    const radius = ((gridSize * growthScale) / 2) * headShrink;
     const angleMap: Record<Direction, number> = {
       RIGHT: 0,
       DOWN: Math.PI / 2,
@@ -25,12 +29,13 @@ export class SnakeHeadRenderer {
       UP: -Math.PI / 2
     };
     const jawAngle = 0.06 + mouthOpen * 0.68;
-    const shadowOffset = gridSize * 0.22;
+    const flatten = 1 - deathProgress * 0.55;
+    const shadowOffset = gridSize * 0.22 * flatten;
     ctx.save();
     ctx.translate(cx + shadowOffset, cy + shadowOffset * 1.2);
     ctx.rotate(angleMap[direction]);
     ctx.shadowColor = 'rgba(0, 0, 0, 0.88)';
-    ctx.shadowBlur = gridSize * 0.65;
+    ctx.shadowBlur = gridSize * 0.65 * flatten;
     if (length >= 16) {
       this.drawHeadHorns(ctx, radius, 'rgba(8, 10, 10, 0.68)');
     }
@@ -43,21 +48,37 @@ export class SnakeHeadRenderer {
       this.drawForkedTongue(ctx, radius, gridSize, phase, mouthOpen);
     }
     if (length >= 16) {
-      this.drawHeadHorns(ctx, radius, palette.accent);
+      this.drawHeadHorns(ctx, radius, this.blendToAsh(palette.accent, headAsh, 0.45));
     }
-    ctx.fillStyle = '#9d0006';
+    ctx.fillStyle = this.blendToAsh('#9d0006', headAsh, 0.26);
     ctx.beginPath();
     ctx.arc(0, 0, radius * 0.9, 0, Math.PI * 2);
     ctx.fill();
-    this.drawFangs(ctx, radius, jawAngle, mouthOpen);
-    this.drawFierceSkull(ctx, radius, jawAngle, palette.head);
-    this.drawNostrils(ctx, radius, gridSize, jawAngle);
-    if (isGameOver) {
-      this.drawCrashedEyes(ctx, radius, gridSize, jawAngle);
-    } else {
-      this.drawFierceEyes(ctx, radius, gridSize, jawAngle);
-    }
+    this.drawFangs(ctx, radius, jawAngle, mouthOpen, headAsh);
+    this.drawFierceSkull(ctx, radius, jawAngle, this.blendToAsh(palette.head, headAsh, 0.42));
+    this.drawNostrils(ctx, radius, gridSize * headShrink, jawAngle);
+    this.drawFierceEyes(ctx, radius, gridSize * headShrink, jawAngle, headAsh);
     ctx.restore();
+  }
+
+  private blendToAsh(hex: string, factor: number, shade: number): string {
+    const t = Math.min(1, Math.max(0, factor));
+    const clean = hex.replace('#', '');
+    const num = parseInt(clean, 16);
+    const r = (num >> 16) & 255;
+    const g = (num >> 8) & 255;
+    const b = num & 255;
+    if (t <= 0) {
+      return `rgb(${r}, ${g}, ${b})`;
+    }
+    const luma = r * 0.299 + g * 0.587 + b * 0.114;
+    const ashR = luma * 0.42 + 146 * shade;
+    const ashG = luma * 0.4 + 131 * shade;
+    const ashB = luma * 0.38 + 116 * shade;
+    const outR = Math.round(r + (ashR - r) * t);
+    const outG = Math.round(g + (ashG - g) * t);
+    const outB = Math.round(b + (ashB - b) * t);
+    return `rgb(${outR}, ${outG}, ${outB})`;
   }
 
   private drawHeadHorns(ctx: CanvasRenderingContext2D, radius: number, color: string): void {
@@ -135,12 +156,13 @@ export class SnakeHeadRenderer {
     ctx: CanvasRenderingContext2D,
     radius: number,
     jawAngle: number,
-    mouthOpen: number
+    mouthOpen: number,
+    headAsh: number
   ): void {
     if (mouthOpen <= 0.05) {
       return;
     }
-    ctx.fillStyle = '#fbf1c7';
+    ctx.fillStyle = this.blendToAsh('#fbf1c7', headAsh, 0.55);
     const outerBase = radius * 0.88;
     const outerTip = radius * 0.52;
     const innerBase = radius * 0.62;
@@ -198,21 +220,22 @@ export class SnakeHeadRenderer {
     ctx: CanvasRenderingContext2D,
     radius: number,
     gridSize: number,
-    jawAngle: number
+    jawAngle: number,
+    headAsh: number
   ): void {
     const scale = gridSize / 20;
     const eyeX = radius * 0.12;
     const eyeY = Math.max(radius * 0.52, Math.sin(jawAngle) * radius * 0.65 + 2.4 * scale);
     [-1, 1].forEach(side => {
       const y = side * eyeY;
-      ctx.fillStyle = '#fb4934';
+      ctx.fillStyle = this.blendToAsh('#fb4934', headAsh, 0.3);
       ctx.beginPath();
       ctx.moveTo(eyeX - 2.6 * scale, y + side * 0.5 * scale);
       ctx.lineTo(eyeX + 2.6 * scale, y - side * 1.4 * scale);
       ctx.lineTo(eyeX + 1.2 * scale, y + side * 2.4 * scale);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = '#fabd2f';
+      ctx.fillStyle = this.blendToAsh('#fabd2f', headAsh, 0.22);
       ctx.beginPath();
       ctx.ellipse(eyeX + 0.5 * scale, y + side * 0.3 * scale, 1.4 * scale, 0.65 * scale, -side * 0.25, 0, Math.PI * 2);
       ctx.fill();
@@ -222,30 +245,6 @@ export class SnakeHeadRenderer {
       ctx.beginPath();
       ctx.moveTo(eyeX - 3.2 * scale, y + side * 2.8 * scale);
       ctx.lineTo(eyeX + 3.4 * scale, y - side * 1.9 * scale);
-      ctx.stroke();
-    });
-  }
-
-  private drawCrashedEyes(
-    ctx: CanvasRenderingContext2D,
-    radius: number,
-    gridSize: number,
-    jawAngle: number
-  ): void {
-    const scale = gridSize / 20;
-    const eyeX = radius * 0.12;
-    const eyeY = Math.max(radius * 0.52, Math.sin(jawAngle) * radius * 0.65 + 2.4 * scale);
-    const arm = 2.1 * scale;
-    ctx.strokeStyle = '#1d2021';
-    ctx.lineWidth = 1.9 * scale;
-    ctx.lineCap = 'round';
-    [-1, 1].forEach(side => {
-      const y = side * eyeY;
-      ctx.beginPath();
-      ctx.moveTo(eyeX - arm, y - arm);
-      ctx.lineTo(eyeX + arm, y + arm);
-      ctx.moveTo(eyeX - arm, y + arm);
-      ctx.lineTo(eyeX + arm, y - arm);
       ctx.stroke();
     });
   }

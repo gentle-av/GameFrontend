@@ -14,6 +14,9 @@ export class SnakeGame {
         this.lastTickTime = 0;
         this.lastProgress = 0.5;
         this.isGameOver = false;
+        this.deathStartTime = 0;
+        this.impactPoint = null;
+        this.deathDurationMs = 5000;
         this.scoreElement = scoreElement;
         this.levelElement = levelElement;
         this.restartButton = restartButton;
@@ -32,10 +35,12 @@ export class SnakeGame {
         this.score = 0;
         this.lastProgress = 0.5;
         this.isGameOver = false;
+        this.deathStartTime = 0;
+        this.impactPoint = null;
         this.restartButton.classList.add('hidden');
         this.food.spawn(this.snake, this.obstacles);
         this.updateHud();
-        this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), this.lastProgress, false, this.levelManager.getLevel(), this.obstacles);
+        this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), this.lastProgress, 0, this.levelManager.getLevel(), this.obstacles, null);
         this.startLoop();
     }
     startLoop() {
@@ -47,6 +52,15 @@ export class SnakeGame {
     }
     frame(now) {
         if (this.isGameOver) {
+            const deathElapsed = now - this.deathStartTime;
+            const deathProgress = Math.min(1, Math.max(0, deathElapsed / this.deathDurationMs));
+            this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), this.lastProgress, deathProgress, this.levelManager.getLevel(), this.obstacles, this.impactPoint);
+            if (deathProgress < 1) {
+                this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
+            }
+            else {
+                this.rafId = null;
+            }
             return;
         }
         const tickInterval = this.levelManager.getTickInterval();
@@ -59,7 +73,7 @@ export class SnakeGame {
             }
         }
         this.lastProgress = (now - this.lastTickTime) / this.levelManager.getTickInterval();
-        this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), this.lastProgress, false, this.levelManager.getLevel(), this.obstacles);
+        this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), this.lastProgress, 0, this.levelManager.getLevel(), this.obstacles, null);
         this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
     }
     tick() {
@@ -70,7 +84,7 @@ export class SnakeGame {
             nextHead.y >= this.tileCount;
         const hitObstacle = this.obstacles.some(wall => wall.x === nextHead.x && wall.y === nextHead.y);
         if (hitWall || hitObstacle || this.snake.checkSelfCollision(nextHead)) {
-            this.endGame();
+            this.endGame(nextHead);
             return;
         }
         this.snake.move();
@@ -95,14 +109,22 @@ export class SnakeGame {
         this.scoreElement.textContent = this.score.toString();
         this.levelElement.textContent = this.levelManager.getLevel().toString();
     }
-    endGame() {
+    endGame(collisionTarget) {
         this.isGameOver = true;
+        this.deathStartTime = performance.now();
+        const head = this.snake.getHead();
+        this.impactPoint = {
+            x: (head.x + collisionTarget.x) / 2,
+            y: (head.y + collisionTarget.y) / 2
+        };
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+            navigator.vibrate([45, 30, 80]);
+        }
+        this.restartButton.classList.remove('hidden');
         if (this.rafId !== null) {
             cancelAnimationFrame(this.rafId);
-            this.rafId = null;
         }
-        this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), this.lastProgress, true, this.levelManager.getLevel(), this.obstacles);
-        this.restartButton.classList.remove('hidden');
+        this.rafId = requestAnimationFrame(now => this.frame(now));
     }
 }
 //# sourceMappingURL=SnakeGame.js.map

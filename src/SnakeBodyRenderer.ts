@@ -17,7 +17,8 @@ export class SnakeBodyRenderer {
     palette: LevelPalette,
     gridSize: number,
     phase: number,
-    visualLength: number
+    visualLength: number,
+    deathProgress: number = 0
   ): void {
     if (points.length === 0) {
       return;
@@ -28,22 +29,22 @@ export class SnakeBodyRenderer {
     if (total === 1) {
       const x = points[0].x * gridSize + half;
       const y = points[0].y * gridSize + half;
-      const r = this.getSegmentRadius(0, visualLength, gridSize, phase);
-      this.drawSingleShadow(ctx, x, y, r, gridSize);
-      ctx.fillStyle = palette.body;
+      const r = this.getSegmentRadius(0, visualLength, gridSize, phase, deathProgress);
+      this.drawSingleShadow(ctx, x, y, r, gridSize, deathProgress);
+      ctx.fillStyle = this.blendToAsh(palette.body, deathProgress, 0.35);
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
       return;
     }
-    this.drawDropShadow(ctx, points, gridSize, phase, visualLength);
+    this.drawDropShadow(ctx, points, gridSize, phase, visualLength, deathProgress);
     ctx.fillStyle = '#1d2021';
     for (let i = total - 1; i >= 1; i--) {
       const current = points[i];
       const next = points[i - 1];
-      const r1 = this.getSegmentRadius(i, visualLength, gridSize, phase) + gridSize * 0.06;
-      const r2 = this.getSegmentRadius(i - 1, visualLength, gridSize, phase) + gridSize * 0.06;
+      const r1 = this.getSegmentRadius(i, visualLength, gridSize, phase, deathProgress) + gridSize * 0.05;
+      const r2 = this.getSegmentRadius(i - 1, visualLength, gridSize, phase, deathProgress) + gridSize * 0.05;
       this.drawTaperedCapsule(
         ctx,
         current.x * gridSize + half,
@@ -57,9 +58,11 @@ export class SnakeBodyRenderer {
     for (let i = total - 1; i >= 1; i--) {
       const current = points[i];
       const next = points[i - 1];
-      const r1 = this.getSegmentRadius(i, visualLength, gridSize, phase);
-      const r2 = this.getSegmentRadius(i - 1, visualLength, gridSize, phase);
-      ctx.fillStyle = this.getSegmentColor(i, visualLength, palette, phase);
+      const r1 = this.getSegmentRadius(i, visualLength, gridSize, phase, deathProgress);
+      const r2 = this.getSegmentRadius(i - 1, visualLength, gridSize, phase, deathProgress);
+      const rawColor = this.getSegmentColor(i, visualLength, palette, phase);
+      const waveFade = this.getSegmentDeathFactor(i, total, deathProgress);
+      ctx.fillStyle = this.blendToAsh(rawColor, waveFade, 0.36);
       this.drawTaperedCapsule(
         ctx,
         current.x * gridSize + half,
@@ -71,12 +74,12 @@ export class SnakeBodyRenderer {
       );
     }
     ctx.fillStyle = 'rgba(10, 12, 13, 0.34)';
-    const bellyShift = gridSize * 0.08;
+    const bellyShift = gridSize * 0.06 * (1 - deathProgress * 0.5);
     for (let i = total - 1; i >= 1; i--) {
       const current = points[i];
       const next = points[i - 1];
-      const r1 = this.getSegmentRadius(i, visualLength, gridSize, phase) * 0.88;
-      const r2 = this.getSegmentRadius(i - 1, visualLength, gridSize, phase) * 0.88;
+      const r1 = this.getSegmentRadius(i, visualLength, gridSize, phase, deathProgress) * 0.88;
+      const r2 = this.getSegmentRadius(i - 1, visualLength, gridSize, phase, deathProgress) * 0.88;
       this.drawTaperedCapsule(
         ctx,
         current.x * gridSize + half + bellyShift,
@@ -87,13 +90,15 @@ export class SnakeBodyRenderer {
         r2
       );
     }
-    const ridgeShift = -gridSize * 0.04;
+    const ridgeShift = -gridSize * 0.03 * (1 - deathProgress * 0.5);
     for (let i = total - 1; i >= 1; i--) {
       const current = points[i];
       const next = points[i - 1];
-      const r1 = this.getSegmentRadius(i, visualLength, gridSize, phase) * 0.4;
-      const r2 = this.getSegmentRadius(i - 1, visualLength, gridSize, phase) * 0.4;
-      ctx.fillStyle = visualLength >= 16 ? '#fbf1c7' : palette.head;
+      const r1 = this.getSegmentRadius(i, visualLength, gridSize, phase, deathProgress) * 0.4;
+      const r2 = this.getSegmentRadius(i - 1, visualLength, gridSize, phase, deathProgress) * 0.4;
+      const ridgeBase = visualLength >= 16 ? '#fbf1c7' : palette.head;
+      const waveFade = this.getSegmentDeathFactor(i, total, deathProgress);
+      ctx.fillStyle = this.blendToAsh(ridgeBase, waveFade, 0.52);
       this.drawTaperedCapsule(
         ctx,
         current.x * gridSize + half + ridgeShift,
@@ -105,9 +110,38 @@ export class SnakeBodyRenderer {
       );
     }
     if (visualLength >= 12) {
-      this.drawDorsalMarkings(ctx, points, palette, gridSize, phase, visualLength);
+      this.drawDorsalMarkings(ctx, points, palette, gridSize, phase, visualLength, deathProgress);
     }
     ctx.restore();
+  }
+
+  private getSegmentDeathFactor(index: number, total: number, deathProgress: number): number {
+    if (deathProgress <= 0) {
+      return 0;
+    }
+    const normalizedPos = total > 1 ? index / (total - 1) : 0;
+    const delayed = deathProgress * 1.35 - normalizedPos * 0.35;
+    return Math.min(1, Math.max(0, delayed));
+  }
+
+  private blendToAsh(hex: string, factor: number, shade: number): string {
+    const t = Math.min(1, Math.max(0, factor));
+    const clean = hex.replace('#', '');
+    const num = parseInt(clean, 16);
+    const r = (num >> 16) & 255;
+    const g = (num >> 8) & 255;
+    const b = num & 255;
+    if (t <= 0) {
+      return `rgb(${r}, ${g}, ${b})`;
+    }
+    const luma = r * 0.299 + g * 0.587 + b * 0.114;
+    const ashR = luma * 0.42 + 146 * shade;
+    const ashG = luma * 0.4 + 131 * shade;
+    const ashB = luma * 0.38 + 116 * shade;
+    const outR = Math.round(r + (ashR - r) * t);
+    const outG = Math.round(g + (ashG - g) * t);
+    const outB = Math.round(b + (ashB - b) * t);
+    return `rgb(${outR}, ${outG}, ${outB})`;
   }
 
   private drawSingleShadow(
@@ -115,12 +149,14 @@ export class SnakeBodyRenderer {
     x: number,
     y: number,
     r: number,
-    gridSize: number
+    gridSize: number,
+    deathProgress: number
   ): void {
-    const offset = gridSize * 0.2;
+    const flatten = 1 - deathProgress * 0.55;
+    const offset = gridSize * 0.2 * flatten;
     ctx.save();
     ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
-    ctx.shadowBlur = gridSize * 0.55;
+    ctx.shadowBlur = gridSize * 0.55 * flatten;
     ctx.shadowOffsetX = offset;
     ctx.shadowOffsetY = offset * 1.15;
     ctx.fillStyle = 'rgba(8, 10, 10, 0.65)';
@@ -135,24 +171,26 @@ export class SnakeBodyRenderer {
     points: Point[],
     gridSize: number,
     phase: number,
-    visualLength: number
+    visualLength: number,
+    deathProgress: number
   ): void {
     const half = gridSize / 2;
     const total = points.length;
-    const baseOffset = gridSize * 0.2;
+    const flatten = 1 - deathProgress * 0.55;
+    const baseOffset = gridSize * 0.2 * flatten;
     ctx.save();
     ctx.shadowColor = 'rgba(0, 0, 0, 0.82)';
-    ctx.shadowBlur = gridSize * 0.62;
+    ctx.shadowBlur = gridSize * 0.62 * flatten;
     ctx.shadowOffsetX = baseOffset;
     ctx.shadowOffsetY = baseOffset * 1.2;
     ctx.fillStyle = 'rgba(8, 10, 10, 0.6)';
     for (let i = total - 1; i >= 1; i--) {
       const current = points[i];
       const next = points[i - 1];
-      const r1 = this.getSegmentRadius(i, visualLength, gridSize, phase);
-      const r2 = this.getSegmentRadius(i - 1, visualLength, gridSize, phase);
-      const lift1 = (r1 / gridSize) * gridSize * 0.1;
-      const lift2 = (r2 / gridSize) * gridSize * 0.1;
+      const r1 = this.getSegmentRadius(i, visualLength, gridSize, phase, deathProgress);
+      const r2 = this.getSegmentRadius(i - 1, visualLength, gridSize, phase, deathProgress);
+      const lift1 = (r1 / gridSize) * gridSize * 0.1 * flatten;
+      const lift2 = (r2 / gridSize) * gridSize * 0.1 * flatten;
       this.drawTaperedCapsule(
         ctx,
         current.x * gridSize + half + lift1,
@@ -166,15 +204,15 @@ export class SnakeBodyRenderer {
     ctx.restore();
     ctx.save();
     ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
-    ctx.shadowBlur = gridSize * 0.24;
+    ctx.shadowBlur = gridSize * 0.24 * flatten;
     ctx.shadowOffsetX = baseOffset * 0.5;
     ctx.shadowOffsetY = baseOffset * 0.6;
     ctx.fillStyle = 'rgba(8, 10, 10, 0.55)';
     for (let i = total - 1; i >= 1; i--) {
       const current = points[i];
       const next = points[i - 1];
-      const r1 = this.getSegmentRadius(i, visualLength, gridSize, phase) * 0.95;
-      const r2 = this.getSegmentRadius(i - 1, visualLength, gridSize, phase) * 0.95;
+      const r1 = this.getSegmentRadius(i, visualLength, gridSize, phase, deathProgress) * 0.95;
+      const r2 = this.getSegmentRadius(i - 1, visualLength, gridSize, phase, deathProgress) * 0.95;
       this.drawTaperedCapsule(
         ctx,
         current.x * gridSize + half,
@@ -188,7 +226,13 @@ export class SnakeBodyRenderer {
     ctx.restore();
   }
 
-  private getSegmentRadius(index: number, visualLength: number, gridSize: number, phase: number): number {
+  private getSegmentRadius(
+    index: number,
+    visualLength: number,
+    gridSize: number,
+    phase: number,
+    deathProgress: number = 0
+  ): number {
     const growthBonus = Math.min(0.12, Math.max(0, (visualLength - 3) * 0.007));
     const maxRadius = (gridSize * (1.04 + growthBonus)) / 2;
     const minRadius = maxRadius * 0.36;
@@ -196,8 +240,12 @@ export class SnakeBodyRenderer {
     const normalized = (wave + 1) / 2;
     const span = Math.max(1, visualLength - 1);
     const tailFactor = Math.max(0.65, 1 - (index / span) * 0.28);
+    const total = Math.ceil(visualLength);
+    const fade = this.getSegmentDeathFactor(index, total, deathProgress);
+    const easeShrink = 1 - Math.pow(1 - fade, 2);
+    const shrinkFactor = 1 - easeShrink * 0.38;
     const baseRadius = minRadius + (maxRadius - minRadius) * normalized;
-    return baseRadius * tailFactor;
+    return baseRadius * tailFactor * shrinkFactor;
   }
 
   private getSegmentColor(index: number, visualLength: number, palette: LevelPalette, phase: number): string {
@@ -226,7 +274,8 @@ export class SnakeBodyRenderer {
     palette: LevelPalette,
     gridSize: number,
     phase: number,
-    visualLength: number
+    visualLength: number,
+    deathProgress: number
   ): void {
     const half = gridSize / 2;
     const total = points.length;
@@ -235,13 +284,14 @@ export class SnakeBodyRenderer {
       const prev = points[i - 1];
       const cx = current.x * gridSize + half;
       const cy = current.y * gridSize + half;
-      const radius = this.getSegmentRadius(i, visualLength, gridSize, phase);
+      const radius = this.getSegmentRadius(i, visualLength, gridSize, phase, deathProgress);
       const angle = Math.atan2(prev.y - current.y, prev.x - current.x);
+      const waveFade = this.getSegmentDeathFactor(i, total, deathProgress);
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(angle);
       if (i % 2 === 1) {
-        ctx.fillStyle = '#282828';
+        ctx.fillStyle = this.blendToAsh('#282828', waveFade, 0.25);
         ctx.beginPath();
         ctx.moveTo(radius * 0.55, 0);
         ctx.lineTo(0, radius * 0.48);
@@ -251,7 +301,7 @@ export class SnakeBodyRenderer {
         ctx.fill();
       }
       if (visualLength >= 16 && i % 2 === 0) {
-        ctx.fillStyle = palette.accent;
+        ctx.fillStyle = this.blendToAsh(palette.accent, waveFade, 0.45);
         [-1, 1].forEach(side => {
           ctx.beginPath();
           ctx.moveTo(radius * 0.15, side * radius * 0.85);
