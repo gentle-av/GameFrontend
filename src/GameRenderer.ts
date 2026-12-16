@@ -57,7 +57,8 @@ export class GameRenderer {
     palette: LevelPalette,
     progress: number = 1,
     isGameOver: boolean = false,
-    level: number = 1
+    level: number = 1,
+    obstacles: Point[] = []
   ): void {
     const visualLength = snake.getVisualLength(progress);
     this.boardRenderer.render(
@@ -67,7 +68,8 @@ export class GameRenderer {
       this.gridSize,
       palette,
       level,
-      visualLength
+      visualLength,
+      obstacles
     );
     const foodPos = food.getPosition();
     const phase = snake.getStepCount() + progress;

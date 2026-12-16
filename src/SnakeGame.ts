@@ -1,8 +1,10 @@
+import { BoardGenerator } from './BoardGenerator.js';
 import { Food } from './Food.js';
 import { GameRenderer } from './GameRenderer.js';
 import { InputController } from './InputController.js';
 import { LevelManager } from './LevelManager.js';
 import { Snake } from './Snake.js';
+import { Point } from './Types.js';
 
 export class SnakeGame {
   private tileCount: number = 20;
@@ -10,10 +12,12 @@ export class SnakeGame {
   private snake: Snake;
   private food: Food;
   private levelManager: LevelManager;
+  private boardGenerator: BoardGenerator;
   private renderer: GameRenderer;
   private scoreElement: HTMLElement;
   private levelElement: HTMLElement;
   private restartButton: HTMLButtonElement;
+  private obstacles: Point[] = [];
   private score: number = 0;
   private rafId: number | null = null;
   private lastTickTime: number = 0;
@@ -33,6 +37,7 @@ export class SnakeGame {
     this.snake = new Snake();
     this.food = new Food(this.tileCount);
     this.levelManager = new LevelManager();
+    this.boardGenerator = new BoardGenerator(this.tileCount);
     this.renderer = new GameRenderer(canvas, this.gridSize);
     new InputController(direction => this.snake.setDirection(direction), dpadElement, canvas);
     this.restartButton.addEventListener('click', () => this.start());
@@ -41,11 +46,12 @@ export class SnakeGame {
   public start(): void {
     this.snake.reset();
     this.levelManager.reset();
+    this.obstacles = this.boardGenerator.generate(this.snake.getSegments());
     this.score = 0;
     this.lastProgress = 0.5;
     this.isGameOver = false;
     this.restartButton.classList.add('hidden');
-    this.food.spawn(this.snake);
+    this.food.spawn(this.snake, this.obstacles);
     this.updateHud();
     this.renderer.render(
       this.snake,
@@ -53,7 +59,8 @@ export class SnakeGame {
       this.levelManager.getPalette(),
       this.lastProgress,
       false,
-      this.levelManager.getLevel()
+      this.levelManager.getLevel(),
+      this.obstacles
     );
     this.startLoop();
   }
@@ -86,7 +93,8 @@ export class SnakeGame {
       this.levelManager.getPalette(),
       this.lastProgress,
       false,
-      this.levelManager.getLevel()
+      this.levelManager.getLevel(),
+      this.obstacles
     );
     this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
   }
@@ -98,7 +106,10 @@ export class SnakeGame {
       nextHead.x >= this.tileCount ||
       nextHead.y < 0 ||
       nextHead.y >= this.tileCount;
-    if (hitWall || this.snake.checkSelfCollision(nextHead)) {
+    const hitObstacle = this.obstacles.some(
+      wall => wall.x === nextHead.x && wall.y === nextHead.y
+    );
+    if (hitWall || hitObstacle || this.snake.checkSelfCollision(nextHead)) {
       this.endGame();
       return;
     }
@@ -118,7 +129,7 @@ export class SnakeGame {
       this.snake.trimToInitialLength();
       this.levelManager.nextLevel();
     }
-    this.food.spawn(this.snake);
+    this.food.spawn(this.snake, this.obstacles);
     this.updateHud();
   }
 
@@ -139,7 +150,8 @@ export class SnakeGame {
       this.levelManager.getPalette(),
       this.lastProgress,
       true,
-      this.levelManager.getLevel()
+      this.levelManager.getLevel(),
+      this.obstacles
     );
     this.restartButton.classList.remove('hidden');
   }

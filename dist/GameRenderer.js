@@ -35,9 +35,9 @@ export class GameRenderer {
     triggerBite() {
         this.biteTimer = 1;
     }
-    render(snake, food, palette, progress = 1, isGameOver = false, level = 1) {
+    render(snake, food, palette, progress = 1, isGameOver = false, level = 1, obstacles = []) {
         const visualLength = snake.getVisualLength(progress);
-        this.boardRenderer.render(this.ctx, this.canvas.width, this.tileCount, this.gridSize, palette, level, visualLength);
+        this.boardRenderer.render(this.ctx, this.canvas.width, this.tileCount, this.gridSize, palette, level, visualLength, obstacles);
         const foodPos = food.getPosition();
         const phase = snake.getStepCount() + progress;
         this.foodRenderer.render(this.ctx, foodPos, this.gridSize, phase);

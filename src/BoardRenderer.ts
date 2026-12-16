@@ -1,4 +1,4 @@
-import { LevelPalette } from './Types.js';
+import { LevelPalette, Point } from './Types.js';
 
 interface RgbColor {
   r: number;
@@ -17,7 +17,8 @@ export class BoardRenderer {
     gridSize: number,
     palette: LevelPalette,
     level: number,
-    visualLength: number
+    visualLength: number,
+    obstacles: Point[]
   ): void {
     const tint = this.hexToRgb(palette.body);
     const tintStrength = 0.06 + ((level - 1) % 3) * 0.025;
@@ -58,11 +59,83 @@ export class BoardRenderer {
     vignette.addColorStop(1, 'rgba(13, 15, 16, 0.52)');
     ctx.fillStyle = vignette;
     ctx.fillRect(0, 0, size, size);
+    this.drawObstacles(ctx, obstacles, gridSize, tint);
     const borderInset = gridSize * 0.12;
     const borderAlpha = visualLength >= 16 ? 0.42 : 0.24;
     ctx.strokeStyle = this.rgba(tint, borderAlpha);
     ctx.lineWidth = Math.max(1.5, gridSize * 0.08);
     ctx.strokeRect(borderInset, borderInset, size - borderInset * 2, size - borderInset * 2);
+  }
+
+  private drawObstacles(
+    ctx: CanvasRenderingContext2D,
+    obstacles: Point[],
+    gridSize: number,
+    tint: RgbColor
+  ): void {
+    if (obstacles.length === 0) {
+      return;
+    }
+    const pad = gridSize * 0.08;
+    const innerSize = gridSize - pad * 2;
+    const shadowOffset = gridSize * 0.12;
+    const radius = gridSize * 0.22;
+    ctx.save();
+    ctx.fillStyle = 'rgba(10, 12, 12, 0.52)';
+    obstacles.forEach(wall => {
+      this.roundRect(
+        ctx,
+        wall.x * gridSize + pad + shadowOffset,
+        wall.y * gridSize + pad + shadowOffset,
+        innerSize,
+        innerSize,
+        radius
+      );
+      ctx.fill();
+    });
+    obstacles.forEach(wall => {
+      const x = wall.x * gridSize + pad;
+      const y = wall.y * gridSize + pad;
+      ctx.fillStyle = '#3c3836';
+      this.roundRect(ctx, x, y, innerSize, innerSize, radius);
+      ctx.fill();
+      ctx.fillStyle = '#504945';
+      this.roundRect(
+        ctx,
+        x + gridSize * 0.06,
+        y + gridSize * 0.06,
+        innerSize - gridSize * 0.16,
+        innerSize - gridSize * 0.16,
+        radius * 0.7
+      );
+      ctx.fill();
+      ctx.strokeStyle = this.rgba(tint, 0.35);
+      ctx.lineWidth = Math.max(1, gridSize * 0.05);
+      this.roundRect(ctx, x, y, innerSize, innerSize, radius);
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  private roundRect(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    radius: number
+  ): void {
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.lineTo(x + width - radius, y);
+    ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+    ctx.lineTo(x + width, y + height - radius);
+    ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+    ctx.lineTo(x + radius, y + height);
+    ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+    ctx.lineTo(x, y + radius);
+    ctx.quadraticCurveTo(x, y, x + radius, y);
+    ctx.closePath();
   }
 
   private drawCornerMarks(
