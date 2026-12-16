@@ -1,6 +1,7 @@
 import { BoardRenderer } from './BoardRenderer.js';
 import { Food } from './Food.js';
 import { FoodRenderer } from './FoodRenderer.js';
+import { GameOverRenderer } from './GameOverRenderer.js';
 import { Snake } from './Snake.js';
 import { SnakeBodyRenderer } from './SnakeBodyRenderer.js';
 import { SnakeHeadRenderer } from './SnakeHeadRenderer.js';
@@ -17,6 +18,7 @@ export class GameRenderer {
   private foodRenderer: FoodRenderer;
   private bodyRenderer: SnakeBodyRenderer;
   private headRenderer: SnakeHeadRenderer;
+  private gameOverRenderer: GameOverRenderer;
 
   constructor(canvas: HTMLCanvasElement, gridSize: number) {
     this.canvas = canvas;
@@ -31,6 +33,7 @@ export class GameRenderer {
     this.foodRenderer = new FoodRenderer();
     this.bodyRenderer = new SnakeBodyRenderer();
     this.headRenderer = new SnakeHeadRenderer();
+    this.gameOverRenderer = new GameOverRenderer();
     this.setupResolution();
     window.addEventListener('resize', () => this.setupResolution());
   }
@@ -59,7 +62,8 @@ export class GameRenderer {
     deathProgress: number = 0,
     level: number = 1,
     obstacles: Point[] = [],
-    impactPoint: Point | null = null
+    impactPoint: Point | null = null,
+    score: number = 0
   ): void {
     const isDead = deathProgress > 0 || impactPoint !== null;
     const visualLength = snake.getVisualLength(progress);
@@ -109,6 +113,15 @@ export class GameRenderer {
     if (impactPoint && deathProgress < 0.24) {
       this.drawImpactEffect(impactPoint, deathProgress / 0.24);
     }
+    if (isDead) {
+      this.gameOverRenderer.render(
+        this.ctx,
+        this.canvas.width,
+        this.gridSize,
+        score,
+        deathProgress
+      );
+    }
     this.ctx.restore();
     if (this.biteTimer > 0 && !isDead) {
       this.biteTimer = Math.max(0, this.biteTimer - 0.08);
@@ -133,7 +146,14 @@ export class GameRenderer {
     const alpha = Math.max(0, 1 - t);
     const ease = 1 - Math.pow(1 - t, 3);
     this.ctx.save();
-    const flash = this.ctx.createRadialGradient(cx, cy, 0, cx, cy, this.gridSize * (1.2 + ease * 1.8));
+    const flash = this.ctx.createRadialGradient(
+      cx,
+      cy,
+      0,
+      cx,
+      cy,
+      this.gridSize * (1.2 + ease * 1.8)
+    );
     flash.addColorStop(0, `rgba(251, 73, 52, ${alpha * 0.65})`);
     flash.addColorStop(0.5, `rgba(254, 128, 25, ${alpha * 0.3})`);
     flash.addColorStop(1, 'rgba(251, 73, 52, 0)');
@@ -151,9 +171,10 @@ export class GameRenderer {
       const angle = (Math.PI * 2 * i) / sparkCount + 0.35;
       const innerR = this.gridSize * (0.2 + ease * 0.55);
       const outerR = innerR + this.gridSize * (0.45 * (1 - t * 0.5));
-      this.ctx.strokeStyle = i % 2 === 0
-        ? `rgba(250, 189, 47, ${alpha})`
-        : `rgba(251, 73, 52, ${alpha})`;
+      this.ctx.strokeStyle =
+        i % 2 === 0
+          ? `rgba(250, 189, 47, ${alpha})`
+          : `rgba(251, 73, 52, ${alpha})`;
       this.ctx.lineWidth = Math.max(1.5, this.gridSize * 0.09);
       this.ctx.lineCap = 'round';
       this.ctx.beginPath();

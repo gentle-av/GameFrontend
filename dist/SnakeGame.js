@@ -40,7 +40,7 @@ export class SnakeGame {
         this.restartButton.classList.add('hidden');
         this.food.spawn(this.snake, this.obstacles);
         this.updateHud();
-        this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), this.lastProgress, 0, this.levelManager.getLevel(), this.obstacles, null);
+        this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), this.lastProgress, 0, this.levelManager.getLevel(), this.obstacles, null, this.score);
         this.startLoop();
     }
     startLoop() {
@@ -54,7 +54,7 @@ export class SnakeGame {
         if (this.isGameOver) {
             const deathElapsed = now - this.deathStartTime;
             const deathProgress = Math.min(1, Math.max(0, deathElapsed / this.deathDurationMs));
-            this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), this.lastProgress, deathProgress, this.levelManager.getLevel(), this.obstacles, this.impactPoint);
+            this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), this.lastProgress, deathProgress, this.levelManager.getLevel(), this.obstacles, this.impactPoint, this.score);
             if (deathProgress < 1) {
                 this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
             }
@@ -73,7 +73,7 @@ export class SnakeGame {
             }
         }
         this.lastProgress = (now - this.lastTickTime) / this.levelManager.getTickInterval();
-        this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), this.lastProgress, 0, this.levelManager.getLevel(), this.obstacles, null);
+        this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), this.lastProgress, 0, this.levelManager.getLevel(), this.obstacles, null, this.score);
         this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
     }
     tick() {

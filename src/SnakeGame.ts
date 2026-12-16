@@ -66,7 +66,8 @@ export class SnakeGame {
       0,
       this.levelManager.getLevel(),
       this.obstacles,
-      null
+      null,
+      this.score
     );
     this.startLoop();
   }
@@ -91,7 +92,8 @@ export class SnakeGame {
         deathProgress,
         this.levelManager.getLevel(),
         this.obstacles,
-        this.impactPoint
+        this.impactPoint,
+        this.score
       );
       if (deathProgress < 1) {
         this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
@@ -118,7 +120,8 @@ export class SnakeGame {
       0,
       this.levelManager.getLevel(),
       this.obstacles,
-      null
+      null,
+      this.score
     );
     this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
   }
