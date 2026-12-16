@@ -1,6 +1,6 @@
 import { Food } from './Food.js';
 import { Snake } from './Snake.js';
-import { LevelPalette } from './Types.js';
+import { Direction, LevelPalette, Point } from './Types.js';
 
 export class GameRenderer {
   private canvas: HTMLCanvasElement;
@@ -17,24 +17,100 @@ export class GameRenderer {
     this.gridSize = gridSize;
   }
 
-  public render(snake: Snake, food: Food, palette: LevelPalette): void {
+  public render(snake: Snake, food: Food, palette: LevelPalette, progress: number = 1): void {
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    const foodPos = food.getPosition();
+    this.drawFood(food.getPosition());
+    const points = snake.getInterpolatedSegments(progress);
+    this.drawSnakeBody(points, palette);
+    if (points.length > 0) {
+      this.drawSnakeHead(points[0], snake.getDirection(), palette);
+    }
+  }
+
+  private drawFood(foodPos: Point): void {
+    const half = this.gridSize / 2;
+    const cx = foodPos.x * this.gridSize + half;
+    const cy = foodPos.y * this.gridSize + half;
+    const radius = half - 2;
     this.ctx.fillStyle = '#ef4444';
-    this.ctx.fillRect(
-      foodPos.x * this.gridSize,
-      foodPos.y * this.gridSize,
-      this.gridSize - 2,
-      this.gridSize - 2
-    );
-    snake.getSegments().forEach((segment, index) => {
-      this.ctx.fillStyle = index === 0 ? palette.head : palette.body;
-      this.ctx.fillRect(
-        segment.x * this.gridSize,
-        segment.y * this.gridSize,
-        this.gridSize - 2,
-        this.gridSize - 2
-      );
+    this.ctx.beginPath();
+    this.ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    this.ctx.fill();
+    this.ctx.fillStyle = '#fca5a5';
+    this.ctx.beginPath();
+    this.ctx.arc(cx - radius * 0.3, cy - radius * 0.3, radius * 0.25, 0, Math.PI * 2);
+    this.ctx.fill();
+  }
+
+  private drawSnakeBody(points: Point[], palette: LevelPalette): void {
+    if (points.length === 0) {
+      return;
+    }
+    const half = this.gridSize / 2;
+    this.ctx.save();
+    this.ctx.strokeStyle = palette.body;
+    this.ctx.lineWidth = this.gridSize - 3;
+    this.ctx.lineCap = 'round';
+    this.ctx.lineJoin = 'round';
+    this.ctx.beginPath();
+    points.forEach((point, index) => {
+      const px = point.x * this.gridSize + half;
+      const py = point.y * this.gridSize + half;
+      if (index === 0) {
+        this.ctx.moveTo(px, py);
+      } else {
+        this.ctx.lineTo(px, py);
+      }
     });
+    if (points.length === 1) {
+      const px = points[0].x * this.gridSize + half;
+      const py = points[0].y * this.gridSize + half;
+      this.ctx.lineTo(px + 0.01, py);
+    }
+    this.ctx.stroke();
+    this.ctx.restore();
+  }
+
+  private drawSnakeHead(head: Point, direction: Direction, palette: LevelPalette): void {
+    const half = this.gridSize / 2;
+    const cx = head.x * this.gridSize + half;
+    const cy = head.y * this.gridSize + half;
+    const radius = (this.gridSize - 2) / 2;
+    this.ctx.fillStyle = palette.head;
+    this.ctx.beginPath();
+    this.ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    this.ctx.fill();
+    const eyeOffsetForward = radius * 0.35;
+    const eyeOffsetSide = radius * 0.42;
+    let dx1 = 0;
+    let dy1 = 0;
+    let dx2 = 0;
+    let dy2 = 0;
+    if (direction === 'RIGHT') {
+      dx1 = eyeOffsetForward;
+      dy1 = -eyeOffsetSide;
+      dx2 = eyeOffsetForward;
+      dy2 = eyeOffsetSide;
+    } else if (direction === 'LEFT') {
+      dx1 = -eyeOffsetForward;
+      dy1 = -eyeOffsetSide;
+      dx2 = -eyeOffsetForward;
+      dy2 = eyeOffsetSide;
+    } else if (direction === 'UP') {
+      dx1 = -eyeOffsetSide;
+      dy1 = -eyeOffsetForward;
+      dx2 = eyeOffsetSide;
+      dy2 = -eyeOffsetForward;
+    } else {
+      dx1 = -eyeOffsetSide;
+      dy1 = eyeOffsetForward;
+      dx2 = eyeOffsetSide;
+      dy2 = eyeOffsetForward;
+    }
+    this.ctx.fillStyle = '#18181b';
+    this.ctx.beginPath();
+    this.ctx.arc(cx + dx1, cy + dy1, 2, 0, Math.PI * 2);
+    this.ctx.arc(cx + dx2, cy + dy2, 2, 0, Math.PI * 2);
+    this.ctx.fill();
   }
 }
