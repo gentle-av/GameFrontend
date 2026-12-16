@@ -26,6 +26,7 @@ export class SnakeGame {
   private deathStartTime: number = 0;
   private impactPoint: Point | null = null;
   private readonly deathDurationMs: number = 5000;
+  private inputController: InputController | null = null;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -42,8 +43,16 @@ export class SnakeGame {
     this.levelManager = new LevelManager();
     this.boardGenerator = new BoardGenerator(this.tileCount);
     this.renderer = new GameRenderer(canvas, this.gridSize);
-    new InputController(direction => this.snake.setDirection(direction), dpadElement, canvas);
+    this.inputController = new InputController(direction => this.snake.setDirection(direction), dpadElement, canvas);
     this.restartButton.addEventListener('click', () => this.start());
+  }
+
+  public destroy(): void {
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    this.inputController?.destroy();
   }
 
   public start(): void {

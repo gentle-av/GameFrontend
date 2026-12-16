@@ -6,15 +6,22 @@ export class InputController {
         this.swipeStartX = null;
         this.swipeStartY = null;
         this.swipeThreshold = 24;
+        this.abortController = new AbortController();
         this.onDirectionChange = onDirectionChange;
-        window.addEventListener('keydown', (event) => this.handleKeyDown(event));
+        const { signal } = this.abortController;
+        window.addEventListener('keydown', (event) => this.handleKeyDown(event), {
+            signal
+        });
         if (dpadElement) {
             this.dpadElement = dpadElement;
-            this.bindDpadSlide(dpadElement);
+            this.bindDpadSlide(dpadElement, signal);
         }
         if (swipeTarget) {
-            this.bindSwipe(swipeTarget);
+            this.bindSwipe(swipeTarget, signal);
         }
+    }
+    destroy() {
+        this.abortController.abort();
     }
     emitDirection(direction) {
         this.onDirectionChange(direction);
@@ -22,7 +29,7 @@ export class InputController {
             navigator.vibrate(12);
         }
     }
-    bindDpadSlide(dpadElement) {
+    bindDpadSlide(dpadElement, signal) {
         const updateFromPoint = (clientX, clientY) => {
             const target = document.elementFromPoint(clientX, clientY);
             const button = target?.closest('[data-dir]');
@@ -48,15 +55,15 @@ export class InputController {
             event.preventDefault();
             this.isDpadSliding = true;
             updateFromPoint(event.clientX, event.clientY);
-        });
+        }, { signal });
         window.addEventListener('pointermove', (event) => {
             if (!this.isDpadSliding) {
                 return;
             }
             updateFromPoint(event.clientX, event.clientY);
-        });
-        window.addEventListener('pointerup', stopSlide);
-        window.addEventListener('pointercancel', stopSlide);
+        }, { signal });
+        window.addEventListener('pointerup', stopSlide, { signal });
+        window.addEventListener('pointercancel', stopSlide, { signal });
     }
     highlightButton(activeDir) {
         if (!this.dpadElement) {
@@ -72,14 +79,14 @@ export class InputController {
             }
         });
     }
-    bindSwipe(target) {
+    bindSwipe(target, signal) {
         target.addEventListener('pointerdown', (event) => {
             if (this.isDpadSliding) {
                 return;
             }
             this.swipeStartX = event.clientX;
             this.swipeStartY = event.clientY;
-        });
+        }, { signal });
         target.addEventListener('pointermove', (event) => {
             if (this.swipeStartX === null || this.swipeStartY === null || this.isDpadSliding) {
                 return;
@@ -93,13 +100,13 @@ export class InputController {
             this.swipeStartX = event.clientX;
             this.swipeStartY = event.clientY;
             this.emitDirection(direction);
-        });
+        }, { signal });
         const resetSwipe = () => {
             this.swipeStartX = null;
             this.swipeStartY = null;
         };
-        target.addEventListener('pointerup', resetSwipe);
-        target.addEventListener('pointercancel', resetSwipe);
+        target.addEventListener('pointerup', resetSwipe, { signal });
+        target.addEventListener('pointercancel', resetSwipe, { signal });
     }
     isValidDirection(value) {
         return value === 'UP' || value === 'DOWN' || value === 'LEFT' || value === 'RIGHT';
@@ -117,6 +124,7 @@ export class InputController {
         };
         const direction = keyMap[event.code];
         if (direction) {
+            event.preventDefault();
             this.onDirectionChange(direction);
         }
     }

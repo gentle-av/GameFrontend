@@ -1,19 +1,23 @@
-import { SnakeGame } from './SnakeGame.js';
-function initGame() {
-    const canvas = document.getElementById('game-canvas');
-    const scoreElement = document.getElementById('score');
-    const levelElement = document.getElementById('level');
-    const restartButton = document.getElementById('restart-btn');
-    const dpadElement = document.getElementById('dpad');
-    if (canvas && scoreElement && levelElement && restartButton) {
-        const game = new SnakeGame(canvas, scoreElement, levelElement, restartButton, dpadElement);
-        game.start();
+import { GameRegistry } from './portal/GameRegistry.js';
+import { PortalApp } from './portal/PortalApp.js';
+import { SnakeModule } from './games/snake/SnakeModule.js';
+function bootstrap() {
+    const lobby = document.getElementById('portal-lobby');
+    const stage = document.getElementById('portal-stage');
+    const title = document.getElementById('portal-title');
+    const homeBtn = document.getElementById('portal-home-btn');
+    if (!lobby || !stage || !title || !homeBtn) {
+        return;
     }
+    const registry = new GameRegistry();
+    registry.register(new SnakeModule());
+    const portal = new PortalApp(registry, lobby, stage, title, homeBtn);
+    portal.init();
 }
 if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initGame);
+    document.addEventListener('DOMContentLoaded', bootstrap);
 }
 else {
-    initGame();
+    bootstrap();
 }
 //# sourceMappingURL=main.js.map

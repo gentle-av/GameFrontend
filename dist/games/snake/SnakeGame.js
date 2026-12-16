@@ -1,9 +1,9 @@
-import { BoardGenerator } from './BoardGenerator.js';
-import { Food } from './Food.js';
-import { GameRenderer } from './GameRenderer.js';
-import { InputController } from './InputController.js';
-import { LevelManager } from './LevelManager.js';
-import { Snake } from './Snake.js';
+import { BoardGenerator } from './core/BoardGenerator.js';
+import { Food } from './core/Food.js';
+import { GameRenderer } from './renderers/GameRenderer.js';
+import { InputController } from './input/InputController.js';
+import { LevelManager } from './core/LevelManager.js';
+import { Snake } from './core/Snake.js';
 export class SnakeGame {
     constructor(canvas, scoreElement, levelElement, restartButton, dpadElement) {
         this.tileCount = 20;
@@ -17,6 +17,7 @@ export class SnakeGame {
         this.deathStartTime = 0;
         this.impactPoint = null;
         this.deathDurationMs = 5000;
+        this.inputController = null;
         this.scoreElement = scoreElement;
         this.levelElement = levelElement;
         this.restartButton = restartButton;
@@ -25,8 +26,15 @@ export class SnakeGame {
         this.levelManager = new LevelManager();
         this.boardGenerator = new BoardGenerator(this.tileCount);
         this.renderer = new GameRenderer(canvas, this.gridSize);
-        new InputController(direction => this.snake.setDirection(direction), dpadElement, canvas);
+        this.inputController = new InputController(direction => this.snake.setDirection(direction), dpadElement, canvas);
         this.restartButton.addEventListener('click', () => this.start());
+    }
+    destroy() {
+        if (this.rafId !== null) {
+            cancelAnimationFrame(this.rafId);
+            this.rafId = null;
+        }
+        this.inputController?.destroy();
     }
     start() {
         this.snake.reset();
