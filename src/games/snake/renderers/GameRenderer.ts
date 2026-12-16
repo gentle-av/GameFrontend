@@ -1,11 +1,11 @@
 import { BoardRenderer } from './BoardRenderer.js';
-import { Food } from './Food.js';
+import { Food } from '../core/Food.js';
 import { FoodRenderer } from './FoodRenderer.js';
 import { GameOverRenderer } from './GameOverRenderer.js';
-import { Snake } from './Snake.js';
+import { Snake } from '../core/Snake.js';
 import { SnakeBodyRenderer } from './SnakeBodyRenderer.js';
 import { SnakeHeadRenderer } from './SnakeHeadRenderer.js';
-import { LevelPalette, Point } from './Types.js';
+import { LevelPalette, Point } from '../core//Types.js';
 
 export class GameRenderer {
   private canvas: HTMLCanvasElement;

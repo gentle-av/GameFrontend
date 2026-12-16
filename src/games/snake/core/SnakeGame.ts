@@ -1,7 +1,7 @@
 import { BoardGenerator } from './BoardGenerator.js';
 import { Food } from './Food.js';
-import { GameRenderer } from './GameRenderer.js';
-import { InputController } from './InputController.js';
+import { GameRenderer } from '../renderers/GameRenderer.js';
+import { InputController } from '../input/InputController.js';
 import { LevelManager } from './LevelManager.js';
 import { Snake } from './Snake.js';
 import { Point } from './Types.js';

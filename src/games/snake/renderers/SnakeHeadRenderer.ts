@@ -1,4 +1,4 @@
-import { Direction, LevelPalette, Point } from './Types.js';
+import { Direction, LevelPalette, Point } from '../core/Types.js';
 
 export class SnakeHeadRenderer {
 

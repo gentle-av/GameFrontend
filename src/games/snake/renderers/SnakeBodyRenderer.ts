@@ -1,4 +1,4 @@
-import { LevelPalette, Point } from './Types.js';
+import { LevelPalette, Point } from '../core/Types.js';
 
 export class SnakeBodyRenderer {
   private gruvboxSpectrum: string[] = [
