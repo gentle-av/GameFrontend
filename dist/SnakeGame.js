@@ -31,7 +31,7 @@ export class SnakeGame {
         this.restartButton.classList.add('hidden');
         this.food.spawn(this.snake);
         this.updateHud();
-        this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), this.lastProgress, false);
+        this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), this.lastProgress, false, this.levelManager.getLevel());
         this.startLoop();
     }
     startLoop() {
@@ -55,7 +55,7 @@ export class SnakeGame {
             }
         }
         this.lastProgress = (now - this.lastTickTime) / this.levelManager.getTickInterval();
-        this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), this.lastProgress, false);
+        this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), this.lastProgress, false, this.levelManager.getLevel());
         this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
     }
     tick() {
@@ -96,7 +96,7 @@ export class SnakeGame {
             cancelAnimationFrame(this.rafId);
             this.rafId = null;
         }
-        this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), this.lastProgress, true);
+        this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), this.lastProgress, true, this.levelManager.getLevel());
         this.restartButton.classList.remove('hidden');
     }
 }

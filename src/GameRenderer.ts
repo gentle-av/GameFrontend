@@ -56,14 +56,23 @@ export class GameRenderer {
     food: Food,
     palette: LevelPalette,
     progress: number = 1,
-    isGameOver: boolean = false
+    isGameOver: boolean = false,
+    level: number = 1
   ): void {
-    this.boardRenderer.render(this.ctx, this.canvas.width, this.tileCount, this.gridSize);
+    const visualLength = snake.getVisualLength(progress);
+    this.boardRenderer.render(
+      this.ctx,
+      this.canvas.width,
+      this.tileCount,
+      this.gridSize,
+      palette,
+      level,
+      visualLength
+    );
     const foodPos = food.getPosition();
     const phase = snake.getStepCount() + progress;
     this.foodRenderer.render(this.ctx, foodPos, this.gridSize, phase);
     const points = snake.getInterpolatedSegments(progress);
-    const visualLength = snake.getVisualLength(progress);
     this.bodyRenderer.render(this.ctx, points, palette, this.gridSize, phase, visualLength);
     if (points.length > 0) {
       const mouthOpen = isGameOver ? 0.15 : this.calculateMouthOpenness(points[0], foodPos);
