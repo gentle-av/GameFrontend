@@ -4,24 +4,37 @@ import { GameRegistry } from './GameRegistry.js';
 export class PortalApp {
   private registry: GameRegistry;
   private lobbyElement: HTMLElement;
+  private modalElement: HTMLElement;
+  private modalTitleElement: HTMLElement;
   private stageElement: HTMLElement;
-  private titleElement: HTMLElement;
-  private homeButton: HTMLButtonElement;
+  private closeButton: HTMLButtonElement;
   private activeGame: GameModule | null = null;
 
   constructor(
     registry: GameRegistry,
     lobbyElement: HTMLElement,
+    modalElement: HTMLElement,
+    modalTitleElement: HTMLElement,
     stageElement: HTMLElement,
-    titleElement: HTMLElement,
-    homeButton: HTMLButtonElement
+    closeButton: HTMLButtonElement
   ) {
     this.registry = registry;
     this.lobbyElement = lobbyElement;
+    this.modalElement = modalElement;
+    this.modalTitleElement = modalTitleElement;
     this.stageElement = stageElement;
-    this.titleElement = titleElement;
-    this.homeButton = homeButton;
-    this.homeButton.addEventListener('click', () => this.showLobby());
+    this.closeButton = closeButton;
+    this.closeButton.addEventListener('click', () => this.closeModal());
+    this.modalElement.addEventListener('click', (event: MouseEvent) => {
+      if (event.target === this.modalElement) {
+        this.closeModal();
+      }
+    });
+    window.addEventListener('keydown', (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && this.activeGame) {
+        this.closeModal();
+      }
+    });
   }
 
   public init(): void {
@@ -30,21 +43,18 @@ export class PortalApp {
     if (initialId && this.registry.get(initialId)?.available) {
       this.launchGame(initialId);
     } else {
-      this.showLobby();
+      this.closeModal();
     }
   }
 
-  public showLobby(): void {
+  public closeModal(): void {
     if (this.activeGame) {
       this.activeGame.unmount();
       this.activeGame = null;
     }
     document.body.classList.remove('in-game');
     this.stageElement.innerHTML = '';
-    this.stageElement.classList.add('hidden');
-    this.lobbyElement.classList.remove('hidden');
-    this.homeButton.classList.add('hidden');
-    this.titleElement.textContent = 'ИГРОВОЙ ПОРТАЛ';
+    this.modalElement.classList.add('hidden');
     history.replaceState(null, '', window.location.pathname);
   }
 
@@ -58,11 +68,9 @@ export class PortalApp {
     }
     this.activeGame = module;
     document.body.classList.add('in-game');
-    this.lobbyElement.classList.add('hidden');
-    this.stageElement.classList.remove('hidden');
-    this.homeButton.classList.remove('hidden');
-    this.titleElement.textContent = module.title.toUpperCase();
+    this.modalTitleElement.textContent = module.title.toUpperCase();
     this.stageElement.innerHTML = '';
+    this.modalElement.classList.remove('hidden');
     module.mount(this.stageElement);
     history.replaceState(null, '', `#${module.id}`);
   }
@@ -72,8 +80,6 @@ export class PortalApp {
     this.registry.getAll().forEach(module => {
       const card = document.createElement('article');
       card.className = module.available ? 'game-card' : 'game-card game-card-soon';
-      const header = document.createElement('div');
-      header.className = 'game-card-header';
       const icon = document.createElement('div');
       icon.className = 'game-card-icon';
       if (module.renderIcon) {
@@ -84,19 +90,10 @@ export class PortalApp {
       const title = document.createElement('h2');
       title.className = 'game-card-title';
       title.textContent = module.title;
-      header.append(icon, title);
-      const desc = document.createElement('p');
-      desc.className = 'game-card-desc';
-      desc.textContent = module.description;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'game-card-play';
-      btn.textContent = module.available ? 'Играть' : 'Скоро';
-      btn.disabled = !module.available;
+      card.append(icon, title);
       if (module.available) {
-        btn.addEventListener('click', () => this.launchGame(module.id));
+        card.addEventListener('click', () => this.launchGame(module.id));
       }
-      card.append(header, desc, btn);
       this.lobbyElement.appendChild(card);
     });
   }

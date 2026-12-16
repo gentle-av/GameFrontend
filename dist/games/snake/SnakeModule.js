@@ -1,10 +1,13 @@
 import { SnakeGame } from './SnakeGame.js';
+import { BoardRenderer } from './renderers/BoardRenderer.js';
+import { FoodRenderer } from './renderers/FoodRenderer.js';
+import { SnakeBodyRenderer } from './renderers/SnakeBodyRenderer.js';
 import { SnakeHeadRenderer } from './renderers/SnakeHeadRenderer.js';
 export class SnakeModule {
     constructor() {
         this.id = 'snake';
         this.title = 'Змейка';
-        this.description = 'Классическая аркада с препятствиями и уровнями.';
+        this.description = '';
         this.icon = '';
         this.available = true;
         this.game = null;
@@ -13,7 +16,9 @@ export class SnakeModule {
         const canvas = document.createElement('canvas');
         canvas.className = 'game-card-icon-canvas';
         const dpr = window.devicePixelRatio || 1;
-        const size = Math.round(44 * dpr);
+        const tileCount = 6;
+        const gridSize = Math.round((128 * dpr) / tileCount);
+        const size = gridSize * tileCount;
         canvas.width = size;
         canvas.height = size;
         const ctx = canvas.getContext('2d');
@@ -24,10 +29,22 @@ export class SnakeModule {
                 stripe: '#fabd2f',
                 accent: '#fbf1c7'
             };
-            const headSize = size * 0.62;
-            const offsetCells = (size - headSize) / (2 * headSize);
+            const boardRenderer = new BoardRenderer();
+            boardRenderer.render(ctx, size, tileCount, gridSize, palette, 1, 7, []);
+            const foodRenderer = new FoodRenderer();
+            foodRenderer.render(ctx, { x: 4, y: 1 }, gridSize, 0.8);
+            const snakePoints = [
+                { x: 3, y: 2 },
+                { x: 2, y: 2 },
+                { x: 2, y: 3 },
+                { x: 2, y: 4 },
+                { x: 1, y: 4 },
+                { x: 1, y: 5 }
+            ];
+            const bodyRenderer = new SnakeBodyRenderer();
+            bodyRenderer.render(ctx, snakePoints, palette, gridSize, 1.2, snakePoints.length, 0);
             const headRenderer = new SnakeHeadRenderer();
-            headRenderer.render(ctx, { x: offsetCells - 0.14, y: offsetCells }, 'RIGHT', palette, headSize, 0.55, 0.95, false, 10, 0);
+            headRenderer.render(ctx, snakePoints[0], 'RIGHT', palette, gridSize, 0.55, 1.2, false, snakePoints.length, 0);
         }
         container.appendChild(canvas);
     }

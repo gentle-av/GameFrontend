@@ -12,15 +12,29 @@
   <body>
     <div id="portal-root">
       <header id="portal-header">
-        <button type="button" id="portal-home-btn" class="portal-nav-btn">
-          <span>◈</span> Аркада
-        </button>
         <h1 id="portal-title">ИГРОВОЙ ПОРТАЛ</h1>
       </header>
 
       <main id="portal-lobby"></main>
-      <section id="portal-stage" class="hidden"></section>
     </div>
+
+    <div id="game-modal" class="game-modal hidden">
+      <div class="game-modal-dialog">
+        <div class="game-modal-header">
+          <h2 id="game-modal-title" class="game-modal-title"></h2>
+          <button
+            type="button"
+            id="game-modal-close"
+            class="game-modal-close"
+            aria-label="Закрыть"
+          >
+            ✕
+          </button>
+        </div>
+        <section id="portal-stage" class="game-modal-body"></section>
+      </div>
+    </div>
+
     <script type="module" src="./dist/main.js"></script>
   </body>
 </html>

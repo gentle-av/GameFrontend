@@ -4,15 +4,16 @@ import { SnakeModule } from './games/snake/SnakeModule.js';
 
 function bootstrap(): void {
   const lobby = document.getElementById('portal-lobby');
+  const modal = document.getElementById('game-modal');
+  const modalTitle = document.getElementById('game-modal-title');
   const stage = document.getElementById('portal-stage');
-  const title = document.getElementById('portal-title');
-  const homeBtn = document.getElementById('portal-home-btn') as HTMLButtonElement | null;
-  if (!lobby || !stage || !title || !homeBtn) {
+  const closeBtn = document.getElementById('game-modal-close') as HTMLButtonElement | null;
+  if (!lobby || !modal || !modalTitle || !stage || !closeBtn) {
     return;
   }
   const registry = new GameRegistry();
   registry.register(new SnakeModule());
-  const portal = new PortalApp(registry, lobby, stage, title, homeBtn);
+  const portal = new PortalApp(registry, lobby, modal, modalTitle, stage, closeBtn);
   portal.init();
 }
 
