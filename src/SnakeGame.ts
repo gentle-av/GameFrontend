@@ -17,6 +17,7 @@ export class SnakeGame {
   private score: number = 0;
   private rafId: number | null = null;
   private lastTickTime: number = 0;
+  private lastProgress: number = 0.5;
   private isGameOver: boolean = false;
 
   constructor(
@@ -33,7 +34,7 @@ export class SnakeGame {
     this.food = new Food(this.tileCount);
     this.levelManager = new LevelManager();
     this.renderer = new GameRenderer(canvas, this.gridSize);
-    new InputController(direction => this.snake.setDirection(direction), dpadElement);
+    new InputController(direction => this.snake.setDirection(direction), dpadElement, canvas);
     this.restartButton.addEventListener('click', () => this.start());
   }
 
@@ -41,11 +42,12 @@ export class SnakeGame {
     this.snake.reset();
     this.levelManager.reset();
     this.score = 0;
+    this.lastProgress = 0.5;
     this.isGameOver = false;
     this.restartButton.classList.add('hidden');
     this.food.spawn(this.snake);
     this.updateHud();
-    this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), 1);
+    this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), this.lastProgress, false);
     this.startLoop();
   }
 
@@ -70,8 +72,8 @@ export class SnakeGame {
         return;
       }
     }
-    const progress = (now - this.lastTickTime) / this.levelManager.getTickInterval();
-    this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), progress);
+    this.lastProgress = (now - this.lastTickTime) / this.levelManager.getTickInterval();
+    this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), this.lastProgress, false);
     this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
   }
 
@@ -117,7 +119,7 @@ export class SnakeGame {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
-    this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), 1);
+    this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), this.lastProgress, true);
     this.restartButton.classList.remove('hidden');
   }
 }

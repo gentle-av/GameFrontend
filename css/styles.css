@@ -12,8 +12,9 @@ body {
   background-color: #282828;
   color: #ebdbb2;
   font-family: system-ui, sans-serif;
-  touch-action: manipulation;
-  overflow-x: hidden;
+  touch-action: none;
+  overflow: hidden;
+  user-select: none;
 }
 
 #app {
@@ -51,15 +52,16 @@ body {
   background-color: #1d2021;
   border: 2px solid #504945;
   border-radius: 6px;
+  touch-action: none;
 }
 
 #dpad {
   display: grid;
-  grid-template-columns: repeat(3, clamp(54px, 16vw, 72px));
-  grid-template-rows: repeat(3, clamp(54px, 16vw, 72px));
+  grid-template-columns: repeat(3, clamp(58px, 18vw, 76px));
+  grid-template-rows: repeat(3, clamp(58px, 18vw, 76px));
   gap: 6px;
   user-select: none;
-  touch-action: manipulation;
+  touch-action: none;
 }
 
 .dpad-btn {
@@ -74,7 +76,7 @@ body {
   border-radius: 12px;
   cursor: pointer;
   transition:
-    background-color 0.1s ease,
+    background-color 0.08s ease,
     transform 0.05s ease;
   -webkit-tap-highlight-color: transparent;
 }
@@ -83,7 +85,8 @@ body {
   background-color: #504945;
 }
 
-.dpad-btn:active {
+.dpad-btn:active,
+.dpad-btn.active {
   background-color: #fe8019;
   border-color: #d65d0e;
   color: #1d2021;
@@ -139,10 +142,6 @@ body {
 }
 
 @media (min-width: 650px) {
-  #hud {
-    align-self: flex-start;
-  }
-
   #restart-btn {
     width: auto;
   }
