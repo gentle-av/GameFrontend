@@ -42,8 +42,7 @@ export class GameOverRenderer {
     ctx.strokeText(title, 0, 0);
     const textGradient = ctx.createLinearGradient(0, -titleSize * 0.55, 0, titleSize * 0.55);
     textGradient.addColorStop(0, '#fbf1c7');
-    textGradient.addColorStop(0.45,
-      '#fb4934');
+    textGradient.addColorStop(0.45, '#fb4934');
     textGradient.addColorStop(1, '#9d0006');
     ctx.fillStyle = textGradient;
     ctx.fillText(title, 0, 0);
@@ -51,10 +50,10 @@ export class GameOverRenderer {
     if (subAppear > 0) {
       const subSize = Math.round(gridSize * 0.68);
       ctx.globalAlpha = ease * subAppear;
-      ctx.font = 700 + ${ subSize }px Georgia, "Times New Roman", serif;
+      ctx.font = `700 ${subSize}px Georgia, "Times New Roman", serif`;
       ctx.lineWidth = Math.max(1.5, gridSize * 0.08);
       ctx.strokeStyle = '#1d2021';
-      const subtitle = ГЕРОЙ ПАЛ • ЭТАЖ: ${ floor } • СЧЁТ: ${ score };
+      const subtitle = `ГЕРОЙ ПАЛ • ЭТАЖ: ${floor} • СЧЁТ: ${score}`;
       ctx.strokeText(subtitle, 0, titleSize * 0.92);
       ctx.fillStyle = '#d5c4a1';
       ctx.fillText(subtitle, 0, titleSize * 0.92);

@@ -17,6 +17,9 @@ export class DungeonGame {
   private readonly stepAnimDurationMs: number = 135;
   private deathStartTime: number = 0;
   private readonly deathDurationMs: number = 4500;
+  private descentStartTime: number = 0;
+  private readonly descentDurationMs: number = 360;
+
   constructor(
     canvas: HTMLCanvasElement,
     hpElement: HTMLElement,
@@ -48,6 +51,7 @@ export class DungeonGame {
     this.world.reset();
     this.stepAnimStart = 0;
     this.deathStartTime = 0;
+    this.descentStartTime = 0;
     this.restartButton.classList.add('hidden');
     this.updateHud();
     this.startLoop();
@@ -65,11 +69,24 @@ export class DungeonGame {
       this.stepAnimStart > 0
         ? Math.min(1, (now - this.stepAnimStart) / this.stepAnimDurationMs)
         : 1;
+    let descentProgress = 0;
+    if (this.descentStartTime > 0) {
+      const descentDelay = this.stepAnimDurationMs * 0.55;
+      const elapsedAfterStep = Math.max(0, now - this.descentStartTime - descentDelay);
+      descentProgress = Math.min(1, elapsedAfterStep / this.descentDurationMs);
+      if (descentProgress >= 1) {
+        this.descentStartTime = 0;
+        this.stepAnimStart = 0;
+        this.world.completeFloorDescent(now);
+        this.updateHud();
+        descentProgress = 0;
+      }
+    }
     const deathProgress =
       this.world.isGameOver() && this.deathStartTime > 0
         ? Math.min(1, (now - this.deathStartTime) / this.deathDurationMs)
         : 0;
-    this.renderer.render(this.world, moveProgress, now, deathProgress);
+    this.renderer.render(this.world, moveProgress, now, deathProgress, descentProgress);
     if (!this.world.isGameOver() || deathProgress < 1) {
       this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
     } else {
@@ -78,7 +95,7 @@ export class DungeonGame {
   }
 
   private handleAction(action: DungeonAction): void {
-    if (this.world.isGameOver()) {
+    if (this.world.isGameOver() || this.descentStartTime > 0) {
       return;
     }
     const now = performance.now();
@@ -87,6 +104,12 @@ export class DungeonGame {
       return;
     }
     this.stepAnimStart = now;
+    if (this.world.isReadyToDescend()) {
+      this.descentStartTime = now;
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate([15, 25, 20]);
+      }
+    }
     this.updateHud();
     if (this.world.isGameOver()) {
       this.deathStartTime = now;
@@ -100,8 +123,8 @@ export class DungeonGame {
   private updateHud(): void {
     const player = this.world.getPlayer();
     const keyTag = player.hasKey ? ' • 🔑' : '';
-    this.hpElement.textContent = ${ player.hp }/${player.maxHp};
-    this.statsElement.textContent = ⚔${ player.atk } 🛡${ player.def }${ keyTag };
+    this.hpElement.textContent = `${player.hp}/${player.maxHp}`;
+    this.statsElement.textContent = `⚔${player.atk} 🛡${player.def}${keyTag}`;
     this.floorElement.textContent = this.world.getFloor().toString();
     this.scoreElement.textContent = this.world.getScore().toString();
   }

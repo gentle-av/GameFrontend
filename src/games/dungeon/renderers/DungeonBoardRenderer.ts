@@ -94,30 +94,80 @@ export class DungeonBoardRenderer {
     hasKey: boolean,
     phase: number
   ): void {
-    const half = gridSize / 2;
-    const cx = exitPos.x * gridSize + half;
-    const cy = exitPos.y * gridSize + half;
-    const pulse = 1 + Math.sin(phase * 3.4) * 0.07;
-    const radius = gridSize * 0.38 * pulse;
+    const pad = gridSize * 0.14;
+    const x = exitPos.x * gridSize + pad;
+    const y = exitPos.y * gridSize + pad;
+    const w = gridSize - pad * 2;
+    const h = gridSize - pad * 2;
+    const radius = gridSize * 0.16;
     ctx.save();
-    const grad = ctx.createRadialGradient(cx, cy, radius * 0.12, cx, cy, radius * 1.35);
     if (hasKey) {
-      grad.addColorStop(0, 'rgba(251, 241, 199, 0.95)');
-      grad.addColorStop(0.45, 'rgba(211, 134, 155, 0.78)');
-      grad.addColorStop(1, 'rgba(177, 98, 134, 0)');
-    } else {
-      grad.addColorStop(0, 'rgba(146, 131, 116, 0.5)');
-      grad.addColorStop(0.6, 'rgba(80, 73, 69, 0.45)');
-      grad.addColorStop(1, 'rgba(60, 56, 54, 0)');
+      const pulse = 1 + Math.sin(phase * 3.2) * 0.12;
+      const cx = exitPos.x * gridSize + gridSize / 2;
+      const cy = exitPos.y * gridSize + gridSize / 2;
+      const aura = ctx.createRadialGradient(cx, cy, gridSize * 0.1, cx, cy, gridSize * 0.85 * pulse);
+      aura.addColorStop(0, 'rgba(250, 189, 47, 0.42)');
+      aura.addColorStop(0.6, 'rgba(211, 134, 155, 0.18)');
+      aura.addColorStop(1, 'rgba(211, 134, 155, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(cx, cy, gridSize * 0.85 * pulse, 0, Math.PI * 2);
+      ctx.fill();
     }
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius * 1.35, 0, Math.PI * 2);
+    ctx.fillStyle = '#0d0f10';
+    this.roundRect(ctx, x, y, w, h, radius);
     ctx.fill();
-    ctx.strokeStyle = hasKey ? '#fabd2f' : '#7c6f64';
-    ctx.lineWidth = Math.max(1.5, gridSize * 0.08);
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius * 0.72, 0, Math.PI * 2);
+    ctx.save();
+    this.roundRect(ctx, x, y, w, h, radius);
+    ctx.clip();
+    const steps = 5;
+    const wallSide = w * 0.14;
+    const topWall = h * 0.12;
+    ctx.fillStyle = '#282828';
+    ctx.fillRect(x, y, wallSide, h);
+    ctx.fillRect(x + w - wallSide, y, wallSide, h);
+    ctx.fillStyle = '#1d2021';
+    ctx.fillRect(x, y, w, topWall);
+    const stairX = x + wallSide;
+    const stairW = w - wallSide * 2;
+    const stairTop = y + topWall;
+    const stairH = h - topWall;
+    for (let i = 0; i < steps; i++) {
+      const t0 = i / steps;
+      const t1 = (i + 1) / steps;
+      const sy = stairTop + stairH * t0;
+      const sh = stairH * (t1 - t0);
+      const shrink = t0 * stairW * 0.18;
+      const sx = stairX + shrink;
+      const sw = stairW - shrink * 2;
+      const depthFade = 1 - t0 * 0.72;
+      const baseR = Math.round(80 * depthFade);
+      const baseG = Math.round(73 * depthFade);
+      const baseB = Math.round(69 * depthFade);
+      ctx.fillStyle = `rgb(${baseR}, ${baseG}, ${baseB})`;
+      ctx.fillRect(sx, sy, sw, sh * 0.68);
+      ctx.fillStyle = `rgba(235, 219, 178, ${0.14 * depthFade})`;
+      ctx.fillRect(sx, sy, sw, Math.max(1, sh * 0.14));
+      ctx.fillStyle = `rgb(${Math.round(baseR * 0.45)}, ${Math.round(baseG * 0.45)}, ${Math.round(baseB * 0.45)})`;
+      ctx.fillRect(sx, sy + sh * 0.68, sw, sh * 0.32);
+    }
+    const pitGrad = ctx.createLinearGradient(0, stairTop, 0, y + h);
+    if (hasKey) {
+      const shimmer = 0.45 + Math.sin(phase * 3.6) * 0.15;
+      pitGrad.addColorStop(0, 'rgba(13, 15, 16, 0.05)');
+      pitGrad.addColorStop(0.55, `rgba(211, 134, 155, ${shimmer * 0.55})`);
+      pitGrad.addColorStop(1, `rgba(250, 189, 47, ${shimmer})`);
+    } else {
+      pitGrad.addColorStop(0, 'rgba(13, 15, 16, 0.1)');
+      pitGrad.addColorStop(0.5, 'rgba(13, 15, 16, 0.62)');
+      pitGrad.addColorStop(1, 'rgba(8, 9, 10, 0.94)');
+    }
+    ctx.fillStyle = pitGrad;
+    ctx.fillRect(x, y, w, h);
+    ctx.restore();
+    ctx.strokeStyle = hasKey ? '#fabd2f' : '#665c54';
+    ctx.lineWidth = Math.max(1.5, gridSize * 0.075);
+    this.roundRect(ctx, x, y, w, h, radius);
     ctx.stroke();
     ctx.restore();
   }

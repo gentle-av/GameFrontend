@@ -30,10 +30,13 @@ export class DungeonGenerator {
       `${exitPos.x},${exitPos.y}`
     ]);
     const items: DungeonItem[] = [];
-    const keyRoom = rooms[Math.max(1, Math.floor(rooms.length / 2))];
-    const keySpot = this.pickFreeCellInRoom(tiles, keyRoom, occupied);
-    occupied.add(`${keySpot.x},${keySpot.y}`);
-    items.push({ id: this.nextEntityId++, kind: 'KEY', x: keySpot.x, y: keySpot.y });
+    const hasBoss = floor >= 2;
+    if (!hasBoss) {
+      const keyRoom = rooms[Math.max(1, Math.floor(rooms.length / 2))];
+      const keySpot = this.pickFreeCellInRoom(tiles, keyRoom, occupied);
+      occupied.add(`${keySpot.x},${keySpot.y}`);
+      items.push({ id: this.nextEntityId++, kind: 'KEY', x: keySpot.x, y: keySpot.y });
+    }
     const potionCount = 2 + (floor % 2);
     for (let i = 0; i < potionCount; i++) {
       const room = rooms[1 + ((i * 2) % Math.max(1, rooms.length - 1))];
@@ -50,7 +53,7 @@ export class DungeonGenerator {
       x: gearSpot.x,
       y: gearSpot.y
     });
-    const enemies = this.spawnEnemies(tiles, rooms, floor, occupied);
+    const enemies = this.spawnEnemies(tiles, rooms, floor, occupied, hasBoss);
     return { tiles, playerStart, exitPos, enemies, items };
   }
 
@@ -139,9 +142,18 @@ export class DungeonGenerator {
     tiles: TileType[][],
     rooms: RoomRect[],
     floor: number,
-    occupied: Set<string>
+    occupied: Set<string>,
+    hasBoss: boolean
   ): EnemyEntity[] {
     const enemies: EnemyEntity[] = [];
+    if (hasBoss) {
+      const bossRoom = rooms[rooms.length - 1];
+      const bossSpot = this.pickFreeCellInRoom(tiles, bossRoom, occupied);
+      occupied.add(`${bossSpot.x},${bossSpot.y}`);
+      const boss = this.createEnemy('BOSS', bossSpot, floor);
+      boss.dropsKey = true;
+      enemies.push(boss);
+    }
     const totalEnemies = Math.min(9, 3 + floor);
     for (let i = 0; i < totalEnemies; i++) {
       const room = rooms[1 + (i % Math.max(1, rooms.length - 1))];
@@ -158,17 +170,41 @@ export class DungeonGenerator {
   }
 
   private pickEnemyKind(floor: number, index: number): EnemyKind {
-    if (floor >= 3 && index % 3 === 0) {
+    if (floor >= 3 && index % 4 === 0) {
       return 'DEMON';
+    }
+    if (floor >= 2 && index % 4 === 1) {
+      return 'GHOST';
+    }
+    if (index % 3 === 2) {
+      return 'MAGE';
     }
     if (floor >= 2 && index % 2 === 1) {
       return 'SKELETON';
     }
-    return Math.random() < 0.45 && floor > 1 ? 'SKELETON' : 'SLIME';
+    return Math.random() < 0.35 ? 'MAGE' : 'SLIME';
   }
 
   private createEnemy(kind: EnemyKind, pos: Point, floor: number): EnemyEntity {
     const scale = Math.floor((floor - 1) / 2);
+    if (kind === 'BOSS') {
+      const hp = 18 + scale * 4;
+      return {
+        id: this.nextEntityId++,
+        kind,
+        x: pos.x,
+        y: pos.y,
+        prevX: pos.x,
+        prevY: pos.y,
+        hp,
+        maxHp: hp,
+        atk: 5 + scale,
+        def: 2 + Math.floor(scale / 2),
+        scoreValue: 150 * floor,
+        lungeX: 0,
+        lungeY: 0
+      };
+    }
     if (kind === 'DEMON') {
       const hp = 12 + scale * 3;
       return {
@@ -183,6 +219,42 @@ export class DungeonGenerator {
         atk: 5 + scale,
         def: 2 + Math.floor(scale / 2),
         scoreValue: 80 * floor,
+        lungeX: 0,
+        lungeY: 0
+      };
+    }
+    if (kind === 'GHOST') {
+      const hp = 7 + scale * 2;
+      return {
+        id: this.nextEntityId++,
+        kind,
+        x: pos.x,
+        y: pos.y,
+        prevX: pos.x,
+        prevY: pos.y,
+        hp,
+        maxHp: hp,
+        atk: 4 + scale,
+        def: 0,
+        scoreValue: 60 * floor,
+        lungeX: 0,
+        lungeY: 0
+      };
+    }
+    if (kind === 'MAGE') {
+      const hp = 6 + scale * 2;
+      return {
+        id: this.nextEntityId++,
+        kind,
+        x: pos.x,
+        y: pos.y,
+        prevX: pos.x,
+        prevY: pos.y,
+        hp,
+        maxHp: hp,
+        atk: 4 + scale,
+        def: 0,
+        scoreValue: 55 * floor,
         lungeX: 0,
         lungeY: 0
       };

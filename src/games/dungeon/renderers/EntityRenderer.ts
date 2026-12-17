@@ -1,4 +1,5 @@
 import { DungeonItem, EnemyEntity, FloatingText, PlayerState, Point } from '../core/Types.js';
+import { ProjectileEffect } from '../core/Types.js';
 
 export class EntityRenderer {
 
@@ -90,8 +91,11 @@ export class EntityRenderer {
     const cx = vx * gridSize + half;
     const cy = vy * gridSize + half;
     const pulse = 1 + Math.sin(phase * 4 + enemy.id) * 0.06;
-    const radius = gridSize * 0.37 * pulse;
-    this.drawShadow(ctx, cx, cy + radius * 0.65, radius * 0.92, gridSize);
+    const baseScale = enemy.kind === 'BOSS' ? 0.45 : 0.37;
+    const radius = gridSize * baseScale * pulse;
+    if (enemy.kind !== 'GHOST') {
+      this.drawShadow(ctx, cx, cy + radius * 0.65, radius * 0.92, gridSize);
+    }
     ctx.save();
     if (enemy.kind === 'SLIME') {
       const grad = ctx.createRadialGradient(cx - radius * 0.25, cy - radius * 0.25, 1, cx, cy, radius);
@@ -120,6 +124,73 @@ export class EntityRenderer {
       ctx.arc(cx - radius * 0.28, cy - radius * 0.12, radius * 0.18, 0, Math.PI * 2);
       ctx.arc(cx + radius * 0.28, cy - radius * 0.12, radius * 0.18, 0, Math.PI * 2);
       ctx.fill();
+    } else if (enemy.kind === 'MAGE') {
+      ctx.fillStyle = '#b16286';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - radius * 1.05);
+      ctx.lineTo(cx + radius * 0.85, cy + radius * 0.78);
+      ctx.lineTo(cx - radius * 0.85, cy + radius * 0.78);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#d3869b';
+      ctx.beginPath();
+      ctx.arc(cx, cy - radius * 0.15, radius * 0.48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fabd2f';
+      ctx.beginPath();
+      ctx.arc(cx - radius * 0.16, cy - radius * 0.18, radius * 0.11, 0, Math.PI * 2);
+      ctx.arc(cx + radius * 0.16, cy - radius * 0.18, radius * 0.11, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (enemy.kind === 'GHOST') {
+      const floatY = cy + Math.sin(phase * 3.6 + enemy.id) * gridSize * 0.08;
+      ctx.globalAlpha = 0.78;
+      const grad = ctx.createRadialGradient(cx, floatY - radius * 0.2, 1, cx, floatY, radius * 1.1);
+      grad.addColorStop(0, '#fbf1c7');
+      grad.addColorStop(0.55, '#83a598');
+      grad.addColorStop(1, 'rgba(69, 133, 136, 0.15)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, floatY - radius * 0.1, radius * 0.86, Math.PI, 0);
+      ctx.lineTo(cx + radius * 0.86, floatY + radius * 0.75);
+      ctx.lineTo(cx + radius * 0.3, floatY + radius * 0.45);
+      ctx.lineTo(cx, floatY + radius * 0.78);
+      ctx.lineTo(cx - radius * 0.3, floatY + radius * 0.45);
+      ctx.lineTo(cx - radius * 0.86, floatY + radius * 0.75);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#1d2021';
+      ctx.beginPath();
+      ctx.arc(cx - radius * 0.26, floatY - radius * 0.12, radius * 0.14, 0, Math.PI * 2);
+      ctx.arc(cx + radius * 0.26, floatY - radius * 0.12, radius * 0.14, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (enemy.kind === 'BOSS') {
+      const grad = ctx.createRadialGradient(cx - radius * 0.2, cy - radius * 0.2, 1, cx, cy, radius);
+      grad.addColorStop(0, '#fabd2f');
+      grad.addColorStop(0.45, '#fb4934');
+      grad.addColorStop(1, '#79241f');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy + radius * 0.06, radius * 0.92, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fabd2f';
+      ctx.lineWidth = Math.max(1.5, gridSize * 0.08);
+      ctx.stroke();
+      ctx.fillStyle = '#fabd2f';
+      ctx.beginPath();
+      ctx.moveTo(cx - radius * 0.58, cy - radius * 0.58);
+      ctx.lineTo(cx - radius * 0.42, cy - radius * 1.08);
+      ctx.lineTo(cx - radius * 0.15, cy - radius * 0.72);
+      ctx.lineTo(cx, cy - radius * 1.15);
+      ctx.lineTo(cx + radius * 0.15, cy - radius * 0.72);
+      ctx.lineTo(cx + radius * 0.42, cy - radius * 1.08);
+      ctx.lineTo(cx + radius * 0.58, cy - radius * 0.58);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fbf1c7';
+      ctx.beginPath();
+      ctx.arc(cx - radius * 0.3, cy, radius * 0.16, 0, Math.PI * 2);
+      ctx.arc(cx + radius * 0.3, cy, radius * 0.16, 0, Math.PI * 2);
+      ctx.fill();
     } else {
       const grad = ctx.createRadialGradient(cx - radius * 0.2, cy - radius * 0.2, 1, cx, cy, radius);
       grad.addColorStop(0, '#fe8019');
@@ -145,15 +216,39 @@ export class EntityRenderer {
       ctx.fill();
     }
     if (enemy.hp < enemy.maxHp) {
-      const barW = gridSize * 0.74;
+      const barW = gridSize * (enemy.kind === 'BOSS' ? 0.9 : 0.74);
       const barH = Math.max(2.5, gridSize * 0.1);
       const bx = cx - barW / 2;
       const by = cy - radius - barH * 1.8;
       ctx.fillStyle = '#1d2021';
       ctx.fillRect(bx, by, barW, barH);
-      ctx.fillStyle = '#fb4934';
+      ctx.fillStyle = enemy.kind === 'BOSS' ? '#fabd2f' : '#fb4934';
       ctx.fillRect(bx, by, barW * Math.max(0, enemy.hp / enemy.maxHp), barH);
     }
+    ctx.restore();
+  }
+
+  public renderProjectiles(
+    ctx: CanvasRenderingContext2D,
+    projectiles: ProjectileEffect[],
+    gridSize: number,
+    now: number
+  ): void {
+    const half = gridSize / 2;
+    ctx.save();
+    projectiles.forEach(proj => {
+      const t = Math.min(1, Math.max(0, (now - proj.startTime) / proj.durationMs));
+      const x = (proj.fromX + (proj.toX - proj.fromX) * t) * gridSize + half;
+      const y = (proj.fromY + (proj.toY - proj.fromY) * t) * gridSize + half;
+      const glow = ctx.createRadialGradient(x, y, 1, x, y, gridSize * 0.34);
+      glow.addColorStop(0, '#fbf1c7');
+      glow.addColorStop(0.45, proj.color);
+      glow.addColorStop(1, 'rgba(211, 134, 155, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(x, y, gridSize * 0.34, 0, Math.PI * 2);
+      ctx.fill();
+    });
     ctx.restore();
   }
 
@@ -163,17 +258,27 @@ export class EntityRenderer {
     visualPos: Point,
     gridSize: number,
     phase: number,
-    deathProgress: number
+    deathProgress: number,
+    descentProgress: number = 0
   ): void {
+    const descendT = Math.min(1, Math.max(0, descentProgress));
+    const descendEase = descendT * descendT;
     const half = gridSize / 2;
     const cx = visualPos.x * gridSize + half;
-    const cy = visualPos.y * gridSize + half;
-    const shrink = 1 - Math.min(1, deathProgress * 1.4) * 0.32;
-    const breathe = 1 + Math.sin(phase * 3.1) * 0.04;
+    const cy = visualPos.y * gridSize + half + descendEase * gridSize * 0.24;
+    const shrink =
+      (1 - Math.min(1, deathProgress * 1.4) * 0.32) * (1 - descendEase * 0.68);
+    const breathe = 1 + Math.sin(phase * 3.1) * 0.04 * (1 - descendT);
     const radius = gridSize * 0.39 * breathe * shrink;
-    this.drawShadow(ctx, cx, cy + radius * 0.68, radius * 0.95, gridSize);
+    const shadowAlpha = Math.max(0.2, 1 - deathProgress * 0.7) * (1 - descendEase);
+    if (shadowAlpha > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = shadowAlpha;
+      this.drawShadow(ctx, cx, cy + radius * 0.68, radius * 0.95, gridSize);
+      ctx.restore();
+    }
     ctx.save();
-    ctx.globalAlpha = Math.max(0.25, 1 - deathProgress * 0.7);
+    ctx.globalAlpha = Math.max(0.25, 1 - deathProgress * 0.7) * (1 - descendEase * 0.95);
     const bodyGrad = ctx.createRadialGradient(
       cx - radius * 0.25,
       cy - radius * 0.25,
@@ -191,7 +296,7 @@ export class EntityRenderer {
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#1d2021';
-    ctx.lineWidth = Math.max(1.4, gridSize * 0.07);
+    ctx.lineWidth = Math.max(1.4, gridSize * 0.07 * (1 - descendEase * 0.5));
     ctx.stroke();
     const eyeShift = player.facingX * radius * 0.22;
     ctx.fillStyle = '#1d2021';

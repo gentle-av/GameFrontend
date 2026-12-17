@@ -7,6 +7,7 @@ import {
   FloorPalette,
   PlayerState,
   Point,
+  ProjectileEffect,
   TileType,
   VisibilityState
 } from './Types.js';
@@ -34,6 +35,8 @@ export class DungeonWorld {
     { tint: '#d3869b', torch: '#fb4934', accent: '#fabd2f' },
     { tint: '#fabd2f', torch: '#fe8019', accent: '#fbf1c7' }
   ];
+  private projectiles: ProjectileEffect[] = [];
+  private nextDropId: number = 10000;
 
   constructor() {
     this.generator = new DungeonGenerator(this.size);
@@ -62,6 +65,7 @@ export class DungeonWorld {
     this.turnCount = 0;
     this.isDead = false;
     this.floatingTexts = [];
+    this.projectiles = [];
     this.player = this.createInitialPlayer();
     this.buildFloor();
   }
@@ -134,7 +138,7 @@ export class DungeonWorld {
     this.collectItemAt(targetX, targetY, now);
     if (targetX === this.exitPos.x && targetY === this.exitPos.y) {
       if (this.player.hasKey) {
-        this.advanceFloor(now);
+        this.updateVisibility();
         return true;
       }
       this.addFloatingText(targetX, targetY, 'НУЖЕН КЛЮЧ', '#fabd2f', now);
@@ -142,6 +146,19 @@ export class DungeonWorld {
     this.processEnemyTurns(now);
     this.updateVisibility();
     return true;
+  }
+
+  public completeFloorDescent(now: number): void {
+    this.advanceFloor(now);
+  }
+
+  public isReadyToDescend(): boolean {
+    return (
+      !this.isDead &&
+      this.player.hasKey &&
+      this.player.x === this.exitPos.x &&
+      this.player.y === this.exitPos.y
+    );
   }
 
   private attackEnemy(enemy: EnemyEntity, now: number): void {
@@ -152,7 +169,16 @@ export class DungeonWorld {
       this.score += enemy.scoreValue;
       this.enemies = this.enemies.filter(item => item.id !== enemy.id);
       this.addFloatingText(enemy.x, enemy.y, `+${enemy.scoreValue}`, '#b8bb26', now);
+      if (enemy.dropsKey) {
+        this.dropBossLoot(enemy.x, enemy.y, now);
+      }
     }
+  }
+
+  private dropBossLoot(x: number, y: number, now: number): void {
+    this.items = this.items.filter(item => !(item.x === x && item.y === y));
+    this.items.push({ id: this.nextDropId++, kind: 'KEY', x, y });
+    this.addFloatingText(x, y, 'КЛЮЧ ВЫПАЛ!', '#fabd2f', now);
   }
 
   private collectItemAt(x: number, y: number, now: number): void {
@@ -198,27 +224,95 @@ export class DungeonWorld {
       }
       const dist = Math.hypot(this.player.x - enemy.x, this.player.y - enemy.y);
       const manhattan = Math.abs(this.player.x - enemy.x) + Math.abs(this.player.y - enemy.y);
+      if (enemy.kind === 'MAGE') {
+        this.processMageTurn(enemy, manhattan, dist, now);
+        continue;
+      }
+      if (enemy.kind === 'GHOST') {
+        this.processGhostTurn(enemy, manhattan, dist, now);
+        continue;
+      }
       if (manhattan === 1) {
         enemy.lungeX = (this.player.x - enemy.x) * 0.42;
         enemy.lungeY = (this.player.y - enemy.y) * 0.42;
-        const dmg = Math.max(1, enemy.atk - this.player.def);
-        this.player.hp = Math.max(0, this.player.hp - dmg);
-        this.addFloatingText(this.player.x, this.player.y, `-${dmg}`, '#fb4934', now);
-        if (this.player.hp <= 0) {
-          this.isDead = true;
-        }
+        this.dealDamageToPlayer(enemy.atk, now);
         continue;
       }
-      const aggroRange = enemy.kind === 'SLIME' ? 4.2 : 6.5;
+      const aggroRange = enemy.kind === 'SLIME' ? 4.2 : enemy.kind === 'BOSS' ? 5.5 : 6.5;
       if (dist <= aggroRange && this.hasLineOfSight(enemy.x, enemy.y, this.player.x, this.player.y)) {
-        this.moveEnemyTowardPlayer(enemy);
+        this.moveEnemyTowardPlayer(enemy, false);
       } else if (enemy.kind === 'SLIME' && Math.random() < 0.45) {
         this.moveEnemyRandomly(enemy);
       }
     }
   }
 
-  private moveEnemyTowardPlayer(enemy: EnemyEntity): void {
+  private processMageTurn(
+    enemy: EnemyEntity,
+    manhattan: number,
+    dist: number,
+    now: number
+  ): void {
+    const aligned = enemy.x === this.player.x || enemy.y === this.player.y;
+    const hasSight = this.hasLineOfSight(enemy.x, enemy.y, this.player.x, this.player.y);
+    if (aligned && manhattan >= 2 && manhattan <= 3 && hasSight) {
+      this.projectiles.push({
+        fromX: enemy.x,
+        fromY: enemy.y,
+        toX: this.player.x,
+        toY: this.player.y,
+        color: '#d3869b',
+        startTime: now,
+        durationMs: 220
+      });
+      this.dealDamageToPlayer(enemy.atk, now);
+      return;
+    }
+    if (manhattan === 1) {
+      const retreatX = enemy.x + Math.sign(enemy.x - this.player.x);
+      const retreatY = enemy.y + Math.sign(enemy.y - this.player.y);
+      if (this.canEnemyOccupy(retreatX, retreatY, false)) {
+        enemy.x = retreatX;
+        enemy.y = retreatY;
+        return;
+      }
+      enemy.lungeX = (this.player.x - enemy.x) * 0.35;
+      enemy.lungeY = (this.player.y - enemy.y) * 0.35;
+      this.dealDamageToPlayer(Math.max(1, enemy.atk - 1), now);
+      return;
+    }
+    if (dist <= 6.5 && hasSight) {
+      this.moveEnemyTowardPlayer(enemy, false);
+    }
+  }
+
+  private processGhostTurn(
+    enemy: EnemyEntity,
+    manhattan: number,
+    dist: number,
+    now: number
+  ): void {
+    if (manhattan === 1) {
+      enemy.lungeX = (this.player.x - enemy.x) * 0.44;
+      enemy.lungeY = (this.player.y - enemy.y) * 0.44;
+      this.dealDamageToPlayer(enemy.atk, now);
+      return;
+    }
+    if (dist <= 5.2) {
+      this.moveEnemyTowardPlayer(enemy, true);
+    }
+  }
+
+  private dealDamageToPlayer(rawAtk: number, now: number): void {
+    const dmg = Math.max(1, rawAtk - this.player.def);
+    this.player.hp = Math.max(0, this.player.hp - dmg);
+    this.addFloatingText(this.player.x, this.player.y, `-${dmg}`, '#fb4934', now);
+    if (this.player.hp <= 0) {
+      this.isDead = true;
+    }
+  }
+
+  private moveEnemyTowardPlayer(enemy: EnemyEntity, phaseWalls: boolean): void {
     const dx = this.player.x - enemy.x;
     const dy = this.player.y - enemy.y;
     const candidates: Point[] =
@@ -235,7 +329,7 @@ export class DungeonWorld {
       if (step.x === enemy.x && step.y === enemy.y) {
         continue;
       }
-      if (this.canEnemyOccupy(step.x, step.y)) {
+      if (this.canEnemyOccupy(step.x, step.y, phaseWalls)) {
         enemy.x = step.x;
         enemy.y = step.y;
         return;
@@ -253,14 +347,17 @@ export class DungeonWorld {
     const dir = dirs[Math.floor(Math.random() * dirs.length)];
     const nx = enemy.x + dir.x;
     const ny = enemy.y + dir.y;
-    if (this.canEnemyOccupy(nx, ny)) {
+    if (this.canEnemyOccupy(nx, ny, false)) {
       enemy.x = nx;
       enemy.y = ny;
     }
   }
 
-  private canEnemyOccupy(x: number, y: number): boolean {
-    if (!this.isWalkable(x, y)) {
+  private canEnemyOccupy(x: number, y: number, phaseWalls: boolean): boolean {
+    if (x <= 0 || x >= this.size - 1 || y <= 0 || y >= this.size - 1) {
+      return false;
+    }
+    if (!phaseWalls && !this.isWalkable(x, y)) {
       return false;
     }
     if (this.player.x === x && this.player.y === y) {
@@ -336,6 +433,11 @@ export class DungeonWorld {
   public getActiveFloatingTexts(now: number): FloatingText[] {
     this.floatingTexts = this.floatingTexts.filter(item => now - item.startTime < item.durationMs);
     return this.floatingTexts;
+  }
+
+  public getActiveProjectiles(now: number): ProjectileEffect[] {
+    this.projectiles = this.projectiles.filter(item => now - item.startTime < item.durationMs);
+    return this.projectiles;
   }
 
   public getTiles(): TileType[][] {

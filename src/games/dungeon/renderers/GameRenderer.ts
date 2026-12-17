@@ -43,7 +43,8 @@ export class GameRenderer {
     world: DungeonWorld,
     moveProgress: number,
     now: number,
-    deathProgress: number
+    deathProgress: number,
+    descentProgress: number = 0
   ): void {
     const phase = now / 1000;
     const player = world.getPlayer();
@@ -86,13 +87,20 @@ export class GameRenderer {
         this.entityRenderer.renderEnemy(this.ctx, enemy, this.gridSize, moveProgress, phase);
       }
     });
+    this.entityRenderer.renderProjectiles(
+      this.ctx,
+      world.getActiveProjectiles(now),
+      this.gridSize,
+      now
+    );
     this.entityRenderer.renderPlayer(
       this.ctx,
       player,
       playerVisualPos,
       this.gridSize,
       phase,
-      deathProgress
+      deathProgress,
+      descentProgress
     );
     this.entityRenderer.renderFloatingTexts(
       this.ctx,

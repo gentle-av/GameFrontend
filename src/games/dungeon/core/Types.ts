@@ -5,7 +5,7 @@ export interface Point {
 export type DungeonAction = 'UP' | 'DOWN' | 'LEFT' | 'RIGHT' | 'WAIT';
 export type TileType = 'WALL' | 'FLOOR';
 export type VisibilityState = 'HIDDEN' | 'EXPLORED' | 'VISIBLE';
-export type EnemyKind = 'SLIME' | 'SKELETON' | 'DEMON';
+export type EnemyKind = 'SLIME' | 'SKELETON' | 'DEMON' | 'MAGE' | 'GHOST' | 'BOSS';
 export type ItemKind = 'POTION' | 'SWORD' | 'SHIELD' | 'KEY';
 
 export interface PlayerState {
@@ -35,6 +35,7 @@ export interface EnemyEntity {
   scoreValue: number;
   lungeX: number;
   lungeY: number;
+  dropsKey?: boolean;
 }
 
 export interface DungeonItem {
@@ -42,6 +43,16 @@ export interface DungeonItem {
   kind: ItemKind;
   x: number;
   y: number;
+}
+
+export interface ProjectileEffect {
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  color: string;
+  startTime: number;
+  durationMs: number;
 }
 
 export interface FloatingText {
