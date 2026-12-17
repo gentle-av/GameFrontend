@@ -1,0 +1,225 @@
+import { DungeonItem, EnemyEntity, EnemyKind, Point, RoomRect, TileType } from './Types.js';
+
+export interface GeneratedFloor {
+  tiles: TileType[][];
+  playerStart: Point;
+  exitPos: Point;
+  enemies: EnemyEntity[];
+  items: DungeonItem[];
+}
+
+export class DungeonGenerator {
+  private readonly size: number;
+  private nextEntityId: number = 1;
+
+  constructor(size: number) {
+    this.size = size;
+  }
+
+  public generate(floor: number): GeneratedFloor {
+    const tiles: TileType[][] = Array.from({ length: this.size }, () =>
+      Array<TileType>(this.size).fill('WALL')
+    );
+    const rooms = this.carveRooms(tiles);
+    this.connectRooms(tiles, rooms);
+    const playerStart = this.roomCenter(rooms[0]);
+    const exitRoom = rooms[rooms.length - 1];
+    const exitPos = this.roomCenter(exitRoom);
+    const occupied = new Set<string>([
+      `${playerStart.x},${playerStart.y}`,
+      `${exitPos.x},${exitPos.y}`
+    ]);
+    const items: DungeonItem[] = [];
+    const keyRoom = rooms[Math.max(1, Math.floor(rooms.length / 2))];
+    const keySpot = this.pickFreeCellInRoom(tiles, keyRoom, occupied);
+    occupied.add(`${keySpot.x},${keySpot.y}`);
+    items.push({ id: this.nextEntityId++, kind: 'KEY', x: keySpot.x, y: keySpot.y });
+    const potionCount = 2 + (floor % 2);
+    for (let i = 0; i < potionCount; i++) {
+      const room = rooms[1 + ((i * 2) % Math.max(1, rooms.length - 1))];
+      const spot = this.pickFreeCellInRoom(tiles, room, occupied);
+      occupied.add(`${spot.x},${spot.y}`);
+      items.push({ id: this.nextEntityId++, kind: 'POTION', x: spot.x, y: spot.y });
+    }
+    const gearRoom = rooms[Math.max(1, rooms.length - 2)];
+    const gearSpot = this.pickFreeCellInRoom(tiles, gearRoom, occupied);
+    occupied.add(`${gearSpot.x},${gearSpot.y}`);
+    items.push({
+      id: this.nextEntityId++,
+      kind: floor % 2 === 1 ? 'SWORD' : 'SHIELD',
+      x: gearSpot.x,
+      y: gearSpot.y
+    });
+    const enemies = this.spawnEnemies(tiles, rooms, floor, occupied);
+    return { tiles, playerStart, exitPos, enemies, items };
+  }
+
+  private carveRooms(tiles: TileType[][]): RoomRect[] {
+    const rooms: RoomRect[] = [];
+    const targetRooms = 5;
+    for (let attempt = 0; attempt < 90 && rooms.length < targetRooms; attempt++) {
+      const w = 4 + Math.floor(Math.random() * 3);
+      const h = 4 + Math.floor(Math.random() * 3);
+      const x = 1 + Math.floor(Math.random() * (this.size - w - 2));
+      const y = 1 + Math.floor(Math.random() * (this.size - h - 2));
+      const candidate: RoomRect = { x, y, w, h };
+      const overlaps = rooms.some(
+        other =>
+          candidate.x - 1 < other.x + other.w &&
+          candidate.x + candidate.w + 1 > other.x &&
+          candidate.y - 1 < other.y + other.h &&
+          candidate.y + candidate.h + 1 > other.y
+      );
+      if (!overlaps) {
+        rooms.push(candidate);
+        for (let ry = y; ry < y + h; ry++) {
+          for (let rx = x; rx < x + w; rx++) {
+            tiles[ry][rx] = 'FLOOR';
+          }
+        }
+      }
+    }
+    if (rooms.length < 2) {
+      const fallbackA: RoomRect = { x: 2, y: 2, w: 5, h: 5 };
+      const fallbackB: RoomRect = { x: 12, y: 12, w: 5, h: 5 };
+      [fallbackA, fallbackB].forEach(room => {
+        for (let ry = room.y; ry < room.y + room.h; ry++) {
+          for (let rx = room.x; rx < room.x + room.w; rx++) {
+            tiles[ry][rx] = 'FLOOR';
+          }
+        }
+      });
+      return [fallbackA, fallbackB];
+    }
+    return rooms;
+  }
+
+  private connectRooms(tiles: TileType[][], rooms: RoomRect[]): void {
+    for (let i = 1; i < rooms.length; i++) {
+      const a = this.roomCenter(rooms[i - 1]);
+      const b = this.roomCenter(rooms[i]);
+      let cx = a.x;
+      let cy = a.y;
+      while (cx !== b.x) {
+        tiles[cy][cx] = 'FLOOR';
+        cx += cx < b.x ? 1 : -1;
+      }
+      while (cy !== b.y) {
+        tiles[cy][cx] = 'FLOOR';
+        cy += cy < b.y ? 1 : -1;
+      }
+      tiles[cy][cx] = 'FLOOR';
+    }
+  }
+
+  private roomCenter(room: RoomRect): Point {
+    return {
+      x: Math.floor(room.x + room.w / 2),
+      y: Math.floor(room.y + room.h / 2)
+    };
+  }
+
+  private pickFreeCellInRoom(tiles: TileType[][], room: RoomRect, occupied: Set<string>): Point {
+    const candidates: Point[] = [];
+    for (let ry = room.y; ry < room.y + room.h; ry++) {
+      for (let rx = room.x; rx < room.x + room.w; rx++) {
+        const key = `${rx},${ry}`;
+        if (tiles[ry][rx] === 'FLOOR' && !occupied.has(key)) {
+          candidates.push({ x: rx, y: ry });
+        }
+      }
+    }
+    if (candidates.length > 0) {
+      return candidates[Math.floor(Math.random() * candidates.length)];
+    }
+    return this.roomCenter(room);
+  }
+
+  private spawnEnemies(
+    tiles: TileType[][],
+    rooms: RoomRect[],
+    floor: number,
+    occupied: Set<string>
+  ): EnemyEntity[] {
+    const enemies: EnemyEntity[] = [];
+    const totalEnemies = Math.min(9, 3 + floor);
+    for (let i = 0; i < totalEnemies; i++) {
+      const room = rooms[1 + (i % Math.max(1, rooms.length - 1))];
+      const spot = this.pickFreeCellInRoom(tiles, room, occupied);
+      const key = `${spot.x},${spot.y}`;
+      if (occupied.has(key)) {
+        continue;
+      }
+      occupied.add(key);
+      const kind = this.pickEnemyKind(floor, i);
+      enemies.push(this.createEnemy(kind, spot, floor));
+    }
+    return enemies;
+  }
+
+  private pickEnemyKind(floor: number, index: number): EnemyKind {
+    if (floor >= 3 && index % 3 === 0) {
+      return 'DEMON';
+    }
+    if (floor >= 2 && index % 2 === 1) {
+      return 'SKELETON';
+    }
+    return Math.random() < 0.45 && floor > 1 ? 'SKELETON' : 'SLIME';
+  }
+
+  private createEnemy(kind: EnemyKind, pos: Point, floor: number): EnemyEntity {
+    const scale = Math.floor((floor - 1) / 2);
+    if (kind === 'DEMON') {
+      const hp = 12 + scale * 3;
+      return {
+        id: this.nextEntityId++,
+        kind,
+        x: pos.x,
+        y: pos.y,
+        prevX: pos.x,
+        prevY: pos.y,
+        hp,
+        maxHp: hp,
+        atk: 5 + scale,
+        def: 2 + Math.floor(scale / 2),
+        scoreValue: 80 * floor,
+        lungeX: 0,
+        lungeY: 0
+      };
+    }
+    if (kind === 'SKELETON') {
+      const hp = 8 + scale * 2;
+      return {
+        id: this.nextEntityId++,
+        kind,
+        x: pos.x,
+        y: pos.y,
+        prevX: pos.x,
+        prevY: pos.y,
+        hp,
+        maxHp: hp,
+        atk: 4 + scale,
+        def: 1 + Math.floor(scale / 2),
+        scoreValue: 45 * floor,
+        lungeX: 0,
+        lungeY: 0
+      };
+    }
+    const hp = 5 + scale * 2;
+    return {
+      id: this.nextEntityId++,
+      kind: 'SLIME',
+      x: pos.x,
+      y: pos.y,
+      prevX: pos.x,
+      prevY: pos.y,
+      hp,
+      maxHp: hp,
+      atk: 2 + scale,
+      def: 0,
+      scoreValue: 25 * floor,
+      lungeX: 0,
+      lungeY: 0
+    };
+  }
+}
