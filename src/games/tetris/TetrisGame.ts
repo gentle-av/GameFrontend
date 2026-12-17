@@ -1,0 +1,274 @@
+import { Board } from './core/Board.js';
+import { LevelManager } from './core/LevelManager.js';
+import { Tetromino } from './core/Tetromino.js';
+import { ClearingLine, TetrominoType } from './core/Types.js';
+import { InputController, TetrisAction } from './input/InputController.js';
+import { GameRenderer } from './renderers/GameRenderer.js';
+
+export class TetrisGame {
+  private board: Board;
+  private levelManager: LevelManager;
+  private renderer: GameRenderer;
+  private scoreElement: HTMLElement;
+  private levelElement: HTMLElement;
+  private linesElement: HTMLElement;
+  private restartButton: HTMLButtonElement;
+  private inputController: InputController | null = null;
+  private activePiece: Tetromino | null = null;
+  private nextType: TetrominoType = 'T';
+  private score: number = 0;
+  private rafId: number | null = null;
+  private lastDropTime: number = 0;
+  private softDropping: boolean = false;
+  private lockDelayStart: number | null = null;
+  private readonly lockDelayMs: number = 420;
+  private clearingLines: ClearingLine[] = [];
+  private clearStartTime: number = 0;
+  private readonly clearDurationMs: number = 320;
+  private isGameOver: boolean = false;
+  private deathStartTime: number = 0;
+  private readonly deathDurationMs: number = 4000;
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    nextCanvas: HTMLCanvasElement,
+    scoreElement: HTMLElement,
+    levelElement: HTMLElement,
+    linesElement: HTMLElement,
+    restartButton: HTMLButtonElement
+  ) {
+    this.scoreElement = scoreElement;
+    this.levelElement = levelElement;
+    this.linesElement = linesElement;
+    this.restartButton = restartButton;
+    this.board = new Board();
+    this.levelManager = new LevelManager();
+    this.renderer = new GameRenderer(canvas, nextCanvas);
+    this.inputController = new InputController(action => this.handleAction(action), canvas);
+    this.restartButton.addEventListener('click', () => this.start());
+  }
+
+  public destroy(): void {
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    this.inputController?.destroy();
+  }
+
+  public start(): void {
+    this.board.reset();
+    this.levelManager.reset();
+    this.score = 0;
+    this.softDropping = false;
+    this.lockDelayStart = null;
+    this.clearingLines = [];
+    this.isGameOver = false;
+    this.deathStartTime = 0;
+    this.restartButton.classList.add('hidden');
+    this.nextType = this.levelManager.nextPieceType();
+    this.spawnNextPiece();
+    this.updateHud();
+    this.startLoop();
+  }
+
+  private startLoop(): void {
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+    }
+    this.lastDropTime = performance.now();
+    this.rafId = requestAnimationFrame(now => this.frame(now));
+  }
+
+  private frame(now: number): void {
+    const phase = now / 1000;
+    if (this.isGameOver) {
+      const deathProgress = Math.min(1, (now - this.deathStartTime) / this.deathDurationMs);
+      this.renderer.render(
+        this.board,
+        null,
+        this.nextType,
+        0,
+        phase,
+        this.levelManager.getLevel(),
+        this.score,
+        [],
+        0,
+        deathProgress
+      );
+      if (deathProgress < 1) {
+        this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
+      } else {
+        this.rafId = null;
+      }
+      return;
+    }
+    if (this.clearingLines.length > 0) {
+      const clearProgress = Math.min(1, (now - this.clearStartTime) / this.clearDurationMs);
+      this.renderer.render(
+        this.board,
+        null,
+        this.nextType,
+        0,
+        phase,
+        this.levelManager.getLevel(),
+        this.score,
+        this.clearingLines,
+        clearProgress,
+        0
+      );
+      if (clearProgress >= 1) {
+        this.finishLineClear(now);
+      }
+      this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
+      return;
+    }
+    const interval = this.softDropping
+      ? Math.min(55, this.levelManager.getDropInterval() * 0.14)
+      : this.levelManager.getDropInterval();
+    const elapsed = now - this.lastDropTime;
+    if (elapsed >= interval) {
+      this.lastDropTime = now - (elapsed % interval);
+      this.stepDown(now);
+    }
+    const fallProgress = (now - this.lastDropTime) / interval;
+    this.renderer.render(
+      this.board,
+      this.activePiece,
+      this.nextType,
+      fallProgress,
+      phase,
+      this.levelManager.getLevel(),
+      this.score,
+      [],
+      0,
+      0
+    );
+    this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
+  }
+
+  private stepDown(now: number): void {
+    if (!this.activePiece) {
+      return;
+    }
+    if (this.board.isValidPosition(this.activePiece, 0, 1)) {
+      this.activePiece.y += 1;
+      this.lockDelayStart = null;
+      if (this.softDropping) {
+        this.score += 1;
+        this.updateHud();
+      }
+      return;
+    }
+    if (this.lockDelayStart === null) {
+      this.lockDelayStart = now;
+    } else if (now - this.lockDelayStart >= this.lockDelayMs) {
+      this.lockActivePiece(now);
+    }
+  }
+
+  private lockActivePiece(now: number): void {
+    if (!this.activePiece) {
+      return;
+    }
+    const lockedBlocks = this.board.lockPiece(this.activePiece);
+    this.renderer.triggerHardDropImpact(lockedBlocks);
+    this.lockDelayStart = null;
+    const fullLines = this.board.findFullLines();
+    if (fullLines.length > 0) {
+      this.clearingLines = fullLines;
+      this.clearStartTime = now;
+      this.activePiece = null;
+      return;
+    }
+    this.spawnNextPiece();
+  }
+
+  private finishLineClear(now: number): void {
+    const count = this.clearingLines.length;
+    this.board.removeLines(this.clearingLines.map(line => line.y));
+    this.score += this.levelManager.addClearedLines(count);
+    this.clearingLines = [];
+    this.lastDropTime = now;
+    this.updateHud();
+    this.spawnNextPiece();
+  }
+
+  private spawnNextPiece(): void {
+    const piece = new Tetromino(this.nextType, 3, -1);
+    if (!this.board.isValidPosition(piece, 0, 1)) {
+      this.endGame();
+      return;
+    }
+    if (this.board.isValidPosition(piece, 0, 1)) {
+      piece.y = 0;
+    }
+    this.activePiece = piece;
+    this.nextType = this.levelManager.nextPieceType();
+    this.lastDropTime = performance.now();
+  }
+
+  private handleAction(action: TetrisAction): void {
+    if (this.isGameOver || this.clearingLines.length > 0 || !this.activePiece) {
+      return;
+    }
+    if (action === 'LEFT') {
+      if (this.board.isValidPosition(this.activePiece, -1, 0)) {
+        this.activePiece.x -= 1;
+        this.lockDelayStart = null;
+      }
+    } else if (action === 'RIGHT') {
+      if (this.board.isValidPosition(this.activePiece, 1, 0)) {
+        this.activePiece.x += 1;
+        this.lockDelayStart = null;
+      }
+    } else if (action === 'ROTATE_CW') {
+      this.tryRotate(1);
+    } else if (action === 'ROTATE_CCW') {
+      this.tryRotate(-1);
+    } else if (action === 'SOFT_DROP_START') {
+      this.softDropping = true;
+    } else if (action === 'SOFT_DROP_END') {
+      this.softDropping = false;
+    } else if (action === 'HARD_DROP') {
+      const targetY = this.board.getGhostY(this.activePiece);
+      const distance = Math.max(0, targetY - this.activePiece.y);
+      this.activePiece.y = targetY;
+      this.score += distance * 2;
+      this.updateHud();
+      this.lockActivePiece(performance.now());
+    }
+  }
+
+  private tryRotate(dir: number): void {
+    if (!this.activePiece) {
+      return;
+    }
+    const nextRot = ((this.activePiece.rotation + dir) % 4 + 4) % 4;
+    const kicks = [0, -1, 1, -2, 2];
+    for (const kickX of kicks) {
+      if (this.board.isValidPosition(this.activePiece, kickX, 0, nextRot)) {
+        this.activePiece.x += kickX;
+        this.activePiece.rotation = nextRot;
+        this.lockDelayStart = null;
+        return;
+      }
+    }
+  }
+
+  private updateHud(): void {
+    this.scoreElement.textContent = this.score.toString();
+    this.levelElement.textContent = this.levelManager.getLevel().toString();
+    this.linesElement.textContent = this.levelManager.getLines().toString();
+  }
+
+  private endGame(): void {
+    this.isGameOver = true;
+    this.deathStartTime = performance.now();
+    this.activePiece = null;
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate([50, 30, 90]);
+    }
+    this.restartButton.classList.remove('hidden');
+  }
+}
