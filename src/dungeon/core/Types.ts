@@ -1,0 +1,67 @@
+export interface Point {
+  x: number;
+  y: number;
+}
+export type DungeonAction = 'UP' | 'DOWN' | 'LEFT' | 'RIGHT' | 'WAIT';
+export type TileType = 'WALL' | 'FLOOR';
+export type VisibilityState = 'HIDDEN' | 'EXPLORED' | 'VISIBLE';
+export type EnemyKind = 'SLIME' | 'SKELETON' | 'DEMON';
+export type ItemKind = 'POTION' | 'SWORD' | 'SHIELD' | 'KEY';
+
+export interface PlayerState {
+  x: number;
+  y: number;
+  prevX: number;
+  prevY: number;
+  hp: number;
+  maxHp: number;
+  atk: number;
+  def: number;
+  hasKey: boolean;
+  facingX: number;
+}
+
+export interface EnemyEntity {
+  id: number;
+  kind: EnemyKind;
+  x: number;
+  y: number;
+  prevX: number;
+  prevY: number;
+  hp: number;
+  maxHp: number;
+  atk: number;
+  def: number;
+  scoreValue: number;
+  lungeX: number;
+  lungeY: number;
+}
+
+export interface DungeonItem {
+  id: number;
+  kind: ItemKind;
+  x: number;
+  y: number;
+}
+
+export interface FloatingText {
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  startTime: number;
+  durationMs: number;
+}
+
+export interface FloorPalette {
+  tint: string;
+  torch: string;
+  accent: string;
+}
+
+export interface RoomRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
