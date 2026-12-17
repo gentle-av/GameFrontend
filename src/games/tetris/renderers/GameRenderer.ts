@@ -66,6 +66,7 @@ export class GameRenderer {
     activePiece: Tetromino | null,
     nextType: TetrominoType,
     fallProgress: number,
+    rotationAngle: number,
     phase: number,
     level: number,
     score: number,
@@ -94,12 +95,18 @@ export class GameRenderer {
       });
     }
     if (activePiece && !isDead && clearingLines.length === 0) {
-      const ghostY = board.getGhostY(activePiece);
-      const ghostBlocks = activePiece.getBlocks(0, ghostY - activePiece.y);
-      this.pieceRenderer.renderGhostBlocks(this.ctx, ghostBlocks, activePiece.type, this.cellSize, phase);
       const canFallFurther = board.isValidPosition(activePiece, 0, 1);
       const smoothY = canFallFurther ? Math.min(1, Math.max(0, fallProgress)) : 0;
       const interpolatedBlocks = activePiece.getBlocks(0, smoothY);
+      const pivot = activePiece.getPivotOffset();
+      const pivotPxX = (activePiece.x + pivot.x) * this.cellSize;
+      const pivotPxY = (activePiece.y + smoothY + pivot.y) * this.cellSize;
+      this.ctx.save();
+      if (Math.abs(rotationAngle) > 0.001) {
+        this.ctx.translate(pivotPxX, pivotPxY);
+        this.ctx.rotate(rotationAngle);
+        this.ctx.translate(-pivotPxX, -pivotPxY);
+      }
       this.pieceRenderer.renderPieceBlocks(
         this.ctx,
         interpolatedBlocks,
@@ -110,6 +117,7 @@ export class GameRenderer {
         0,
         true
       );
+      this.ctx.restore();
     }
     if (this.dropImpactTimer > 0) {
       this.renderDropImpact();

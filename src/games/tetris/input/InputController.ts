@@ -98,6 +98,10 @@ export class InputController {
           this.didSwipe = true;
           this.swipeStartY = event.clientY;
           this.emit('SOFT_DROP_START', 8);
+        } else if (dy <= -stepY && Math.abs(dy) > Math.abs(dx) && !this.didSwipe) {
+          this.didSwipe = true;
+          this.swipeStartY = event.clientY;
+          this.emit('ROTATE_CW', 14);
         }
       },
       { signal }
@@ -110,7 +114,7 @@ export class InputController {
           const totalDx = event.clientX - this.pointerDownX;
           const totalDy = event.clientY - this.pointerDownY;
           const elapsed = performance.now() - this.pointerDownTime;
-          if (!this.didSwipe && Math.hypot(totalDx, totalDy) < 14 && elapsed < 260) {
+          if (!this.didSwipe && Math.hypot(totalDx, totalDy) < 22 && elapsed < 350) {
             this.emit('ROTATE_CW', 14);
           } else if (totalDy > 95 && elapsed < 240 && Math.abs(totalDy) > Math.abs(totalDx) * 1.6) {
             this.emit('HARD_DROP', 24);

@@ -28,6 +28,10 @@ export class TetrisGame {
   private isGameOver: boolean = false;
   private deathStartTime: number = 0;
   private readonly deathDurationMs: number = 4000;
+  private visualRotationOffset: number = 0;
+  private rotationAnimStart: number = 0;
+  private rotationAnimFrom: number = 0;
+  private readonly rotationAnimDurationMs: number = 140;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -62,6 +66,8 @@ export class TetrisGame {
     this.score = 0;
     this.softDropping = false;
     this.lockDelayStart = null;
+    this.visualRotationOffset = 0;
+    this.rotationAnimFrom = 0;
     this.clearingLines = [];
     this.isGameOver = false;
     this.deathStartTime = 0;
@@ -89,6 +95,7 @@ export class TetrisGame {
         null,
         this.nextType,
         0,
+        0,
         phase,
         this.levelManager.getLevel(),
         this.score,
@@ -110,6 +117,7 @@ export class TetrisGame {
         null,
         this.nextType,
         0,
+        0,
         phase,
         this.levelManager.getLevel(),
         this.score,
@@ -128,15 +136,16 @@ export class TetrisGame {
       : this.levelManager.getDropInterval();
     const elapsed = now - this.lastDropTime;
     if (elapsed >= interval) {
-      this.lastDropTime = now - (elapsed % interval);
-      this.stepDown(now);
+      this.lastTickTimeFix(now, elapsed, interval);
     }
     const fallProgress = (now - this.lastDropTime) / interval;
+    this.updateRotationAnimation(now);
     this.renderer.render(
       this.board,
       this.activePiece,
       this.nextType,
       fallProgress,
+      this.visualRotationOffset,
       phase,
       this.levelManager.getLevel(),
       this.score,
@@ -145,6 +154,21 @@ export class TetrisGame {
       0
     );
     this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
+  }
+
+  private lastTickTimeFix(now: number, elapsed: number, interval: number): void {
+    this.lastDropTime = now - (elapsed % interval);
+    this.stepDown(now);
+  }
+
+  private updateRotationAnimation(now: number): void {
+    if (Math.abs(this.visualRotationOffset) <= 0.0001) {
+      this.visualRotationOffset = 0;
+      return;
+    }
+    const t = Math.min(1, (now - this.rotationAnimStart) / this.rotationAnimDurationMs);
+    const ease = 1 - Math.pow(1 - t, 3);
+    this.visualRotationOffset = this.rotationAnimFrom * (1 - ease);
   }
 
   private stepDown(now: number): void {
@@ -204,6 +228,8 @@ export class TetrisGame {
       piece.y = 0;
     }
     this.activePiece = piece;
+    this.visualRotationOffset = 0;
+    this.rotationAnimFrom = 0;
     this.nextType = this.levelManager.nextPieceType();
     this.lastDropTime = performance.now();
   }
@@ -251,6 +277,9 @@ export class TetrisGame {
         this.activePiece.x += kickX;
         this.activePiece.rotation = nextRot;
         this.lockDelayStart = null;
+        this.rotationAnimFrom = this.visualRotationOffset - dir * (Math.PI / 2);
+        this.visualRotationOffset = this.rotationAnimFrom;
+        this.rotationAnimStart = performance.now();
         return;
       }
     }

@@ -20,6 +20,10 @@ export class TetrisGame {
         this.isGameOver = false;
         this.deathStartTime = 0;
         this.deathDurationMs = 4000;
+        this.visualRotationOffset = 0;
+        this.rotationAnimStart = 0;
+        this.rotationAnimFrom = 0;
+        this.rotationAnimDurationMs = 140;
         this.scoreElement = scoreElement;
         this.levelElement = levelElement;
         this.linesElement = linesElement;
@@ -43,6 +47,8 @@ export class TetrisGame {
         this.score = 0;
         this.softDropping = false;
         this.lockDelayStart = null;
+        this.visualRotationOffset = 0;
+        this.rotationAnimFrom = 0;
         this.clearingLines = [];
         this.isGameOver = false;
         this.deathStartTime = 0;
@@ -63,7 +69,7 @@ export class TetrisGame {
         const phase = now / 1000;
         if (this.isGameOver) {
             const deathProgress = Math.min(1, (now - this.deathStartTime) / this.deathDurationMs);
-            this.renderer.render(this.board, null, this.nextType, 0, phase, this.levelManager.getLevel(), this.score, [], 0, deathProgress);
+            this.renderer.render(this.board, null, this.nextType, 0, 0, phase, this.levelManager.getLevel(), this.score, [], 0, deathProgress);
             if (deathProgress < 1) {
                 this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
             }
@@ -74,7 +80,7 @@ export class TetrisGame {
         }
         if (this.clearingLines.length > 0) {
             const clearProgress = Math.min(1, (now - this.clearStartTime) / this.clearDurationMs);
-            this.renderer.render(this.board, null, this.nextType, 0, phase, this.levelManager.getLevel(), this.score, this.clearingLines, clearProgress, 0);
+            this.renderer.render(this.board, null, this.nextType, 0, 0, phase, this.levelManager.getLevel(), this.score, this.clearingLines, clearProgress, 0);
             if (clearProgress >= 1) {
                 this.finishLineClear(now);
             }
@@ -86,12 +92,25 @@ export class TetrisGame {
             : this.levelManager.getDropInterval();
         const elapsed = now - this.lastDropTime;
         if (elapsed >= interval) {
-            this.lastDropTime = now - (elapsed % interval);
-            this.stepDown(now);
+            this.lastTickTimeFix(now, elapsed, interval);
         }
         const fallProgress = (now - this.lastDropTime) / interval;
-        this.renderer.render(this.board, this.activePiece, this.nextType, fallProgress, phase, this.levelManager.getLevel(), this.score, [], 0, 0);
+        this.updateRotationAnimation(now);
+        this.renderer.render(this.board, this.activePiece, this.nextType, fallProgress, this.visualRotationOffset, phase, this.levelManager.getLevel(), this.score, [], 0, 0);
         this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
+    }
+    lastTickTimeFix(now, elapsed, interval) {
+        this.lastDropTime = now - (elapsed % interval);
+        this.stepDown(now);
+    }
+    updateRotationAnimation(now) {
+        if (Math.abs(this.visualRotationOffset) <= 0.0001) {
+            this.visualRotationOffset = 0;
+            return;
+        }
+        const t = Math.min(1, (now - this.rotationAnimStart) / this.rotationAnimDurationMs);
+        const ease = 1 - Math.pow(1 - t, 3);
+        this.visualRotationOffset = this.rotationAnimFrom * (1 - ease);
     }
     stepDown(now) {
         if (!this.activePiece) {
@@ -148,6 +167,8 @@ export class TetrisGame {
             piece.y = 0;
         }
         this.activePiece = piece;
+        this.visualRotationOffset = 0;
+        this.rotationAnimFrom = 0;
         this.nextType = this.levelManager.nextPieceType();
         this.lastDropTime = performance.now();
     }
@@ -199,6 +220,9 @@ export class TetrisGame {
                 this.activePiece.x += kickX;
                 this.activePiece.rotation = nextRot;
                 this.lockDelayStart = null;
+                this.rotationAnimFrom = this.visualRotationOffset - dir * (Math.PI / 2);
+                this.visualRotationOffset = this.rotationAnimFrom;
+                this.rotationAnimStart = performance.now();
                 return;
             }
         }

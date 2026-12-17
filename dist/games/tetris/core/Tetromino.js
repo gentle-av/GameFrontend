@@ -58,6 +58,15 @@ export class Tetromino {
         this.y = spawnY;
         this.rotation = 0;
     }
+    getPivotOffset() {
+        if (this.type === 'I') {
+            return { x: 2, y: 2 };
+        }
+        if (this.type === 'O') {
+            return { x: 2, y: 1 };
+        }
+        return { x: 1.5, y: 1.5 };
+    }
     getBlocks(offsetX = 0, offsetY = 0, rotationOverride) {
         const rot = rotationOverride !== undefined ? ((rotationOverride % 4) + 4) % 4 : this.rotation;
         return SHAPES[this.type][rot].map(cell => ({
