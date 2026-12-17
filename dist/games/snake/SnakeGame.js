@@ -5,7 +5,7 @@ import { InputController } from './input/InputController.js';
 import { LevelManager } from './core/LevelManager.js';
 import { Snake } from './core/Snake.js';
 export class SnakeGame {
-    constructor(canvas, scoreElement, levelElement, restartButton, dpadElement) {
+    constructor(canvas, scoreElement, levelElement, restartButton) {
         this.tileCount = 20;
         this.gridSize = 20;
         this.obstacles = [];
@@ -26,7 +26,7 @@ export class SnakeGame {
         this.levelManager = new LevelManager();
         this.boardGenerator = new BoardGenerator(this.tileCount);
         this.renderer = new GameRenderer(canvas, this.gridSize);
-        this.inputController = new InputController(direction => this.snake.setDirection(direction), dpadElement, canvas);
+        this.inputController = new InputController(direction => this.snake.setDirection(direction), canvas);
         this.restartButton.addEventListener('click', () => this.start());
     }
     destroy() {

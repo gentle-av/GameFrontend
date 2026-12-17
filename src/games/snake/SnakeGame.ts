@@ -32,8 +32,7 @@ export class SnakeGame {
     canvas: HTMLCanvasElement,
     scoreElement: HTMLElement,
     levelElement: HTMLElement,
-    restartButton: HTMLButtonElement,
-    dpadElement?: HTMLElement | null
+    restartButton: HTMLButtonElement
   ) {
     this.scoreElement = scoreElement;
     this.levelElement = levelElement;
@@ -43,7 +42,7 @@ export class SnakeGame {
     this.levelManager = new LevelManager();
     this.boardGenerator = new BoardGenerator(this.tileCount);
     this.renderer = new GameRenderer(canvas, this.gridSize);
-    this.inputController = new InputController(direction => this.snake.setDirection(direction), dpadElement, canvas);
+    this.inputController = new InputController(direction => this.snake.setDirection(direction), canvas);
     this.restartButton.addEventListener('click', () => this.start());
   }
 

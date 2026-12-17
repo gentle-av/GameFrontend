@@ -9,7 +9,7 @@
 .snake-hud {
   display: flex;
   justify-content: space-between;
-  width: min(100%, 400px);
+  width: min(100%, 540px, 68dvh);
   font-size: clamp(1.1rem, 4vw, 1.35rem);
   font-weight: 600;
   color: #ebdbb2;
@@ -18,16 +18,14 @@
 
 .snake-game-area {
   display: flex;
-  flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 20px;
   width: 100%;
 }
 
 .snake-canvas {
   display: block;
-  width: min(100%, 400px);
+  width: min(100%, 540px, 68dvh);
   aspect-ratio: 1 / 1;
   height: auto;
   background-color: #1d2021;
@@ -39,78 +37,8 @@
   touch-action: none;
 }
 
-.snake-dpad {
-  display: grid;
-  grid-template-columns: repeat(3, clamp(58px, 18vw, 76px));
-  grid-template-rows: repeat(3, clamp(58px, 18vw, 76px));
-  gap: 6px;
-  user-select: none;
-  touch-action: none;
-}
-
-.dpad-btn {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 0;
-  font-size: clamp(1.25rem, 4vw, 1.6rem);
-  color: #ebdbb2;
-  background-color: #3c3836;
-  border: 2px solid #504945;
-  border-radius: 12px;
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.55);
-  cursor: pointer;
-  transition:
-    background-color 0.08s ease,
-    transform 0.05s ease,
-    box-shadow 0.08s ease;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.dpad-btn:hover {
-  background-color: #504945;
-}
-
-.dpad-btn:active,
-.dpad-btn.active {
-  background-color: #fe8019;
-  border-color: #d65d0e;
-  color: #1d2021;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
-  transform: scale(0.95);
-}
-
-.dpad-up {
-  grid-column: 2;
-  grid-row: 1;
-}
-
-.dpad-left {
-  grid-column: 1;
-  grid-row: 2;
-}
-
-.dpad-center {
-  grid-column: 2;
-  grid-row: 2;
-  background-color: #32302f;
-  border: 2px solid #3c3836;
-  border-radius: 12px;
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
-}
-
-.dpad-right {
-  grid-column: 3;
-  grid-row: 2;
-}
-
-.dpad-down {
-  grid-column: 2;
-  grid-row: 3;
-}
-
 .snake-restart-btn {
-  width: min(100%, 400px);
+  width: min(100%, 540px, 68dvh);
   padding: 12px 24px;
   font-size: 1.1rem;
   font-weight: 600;
