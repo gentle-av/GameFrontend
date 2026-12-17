@@ -1,6 +1,7 @@
 import { GameRegistry } from './portal/GameRegistry.js';
 import { PortalApp } from './portal/PortalApp.js';
 import { SnakeModule } from './games/snake/SnakeModule.js';
+import { TetrisModule } from './games/tetris/TetrisModule.js';
 
 function bootstrap(): void {
   const lobby = document.getElementById('portal-lobby');
@@ -13,10 +14,10 @@ function bootstrap(): void {
   }
   const registry = new GameRegistry();
   registry.register(new SnakeModule());
+  registry.register(new TetrisModule());
   const portal = new PortalApp(registry, lobby, modal, modalTitle, stage, closeBtn);
   portal.init();
 }
-
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', bootstrap);
 } else {
