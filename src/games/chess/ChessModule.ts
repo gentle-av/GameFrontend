@@ -163,7 +163,7 @@ export class ChessModule implements GameModule {
     if (extraActions) {
       extraActions.appendChild(infoBtn);
     }
-    this.game.startNewMatch();
+    void this.game.boot();
   }
 
   public unmount(): void {
@@ -269,8 +269,8 @@ export class ChessModule implements GameModule {
       {
         section: 'Режим обдумывания и запись ходов',
         name: 'Анализ вариантов и история',
-        stats: 'Стрелки ← → • Клик по ходу • Подсказка',
-        description: 'Включите «Обдумывание», чтобы двигать фигуры за обе стороны и проверять варианты. При выключении партия вернётся в исходное состояние.',
+        stats: 'Стрелки ← → • Клик по ходу • Автосохранение',
+        description: 'Каждый ход сохраняется в базу. Недоигранная партия автоматически восстанавливается при следующем открытии.',
         render: (ctx, size) => {
           pieceRenderer.render(
             ctx,
