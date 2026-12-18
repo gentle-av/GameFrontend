@@ -2,7 +2,13 @@ import { ChessBoardAnimator } from '../renderers/ChessBoardAnimator.js';
 import { ChessRules } from './ChessRules.js';
 import { ChessStatusFormatter } from './ChessStatusFormatter.js';
 import { MoveTree } from './MoveTree.js';
-import { ChessMove, MoveNode, PieceColor, SavedChessGame } from './Types.js';
+import {
+  ActiveChessSession,
+  ChessMove,
+  MoveNode,
+  PieceColor,
+  SavedChessGame
+} from './Types.js';
 
 export interface NavigationOutcome {
   changed: boolean;
@@ -81,6 +87,24 @@ export class ChessSessionNavigator {
     const lastMove = rules.loadFromUciList(restoreUci, restoreUci.length);
     animator.triggerJumpFlash();
     return { entered: false, lastMove };
+  }
+
+  public restoreActiveSession(
+    session: ActiveChessSession,
+    rules: ChessRules,
+    animator: ChessBoardAnimator
+  ): ChessMove | null {
+    this.replayMode = false;
+    this.analysisMode = false;
+    this.savedMatchUci = null;
+    this.savedMatchSan = null;
+    const uciTokens = session.uci_moves.trim().split(/\s+/).filter(Boolean);
+    const lastMove = rules.loadFromUciList(uciTokens);
+    const fullUci = rules.getUciHistory();
+    const fullSan = rules.getSanHistory();
+    this.moveTree.buildLinear(fullUci, fullSan);
+    animator.triggerJumpFlash();
+    return lastMove;
   }
 
   public loadReplay(
