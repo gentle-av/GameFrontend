@@ -18,7 +18,7 @@ export class DungeonGenerator {
             `${exitPos.x},${exitPos.y}`
         ]);
         const items = [];
-        const hasBoss = floor >= 2;
+        const hasBoss = floor >= 3;
         if (!hasBoss) {
             const keyRoom = rooms[Math.max(1, Math.floor(rooms.length / 2))];
             const keySpot = this.pickFreeCellInRoom(tiles, keyRoom, occupied);
@@ -168,7 +168,7 @@ export class DungeonGenerator {
             boss.dropsKey = true;
             enemies.push(boss);
         }
-        const totalEnemies = Math.min(10, 4 + floor);
+        const totalEnemies = Math.min(8, 2 + floor);
         for (let i = 0; i < totalEnemies; i++) {
             const room = rooms[1 + (i % Math.max(1, rooms.length - 1))];
             const spot = this.pickFreeCellInRoom(tiles, room, occupied);
@@ -183,19 +183,37 @@ export class DungeonGenerator {
         return enemies;
     }
     pickEnemyKind(floor, index) {
-        if (floor >= 3 && index % 4 === 0) {
+        if (floor === 1) {
+            return 'SLIME';
+        }
+        if (floor === 2) {
+            return index % 2 === 0 ? 'SLIME' : 'SKELETON';
+        }
+        if (floor === 3) {
+            if (index % 3 === 2) {
+                return 'MAGE';
+            }
+            return index % 2 === 0 ? 'SKELETON' : 'SLIME';
+        }
+        if (floor === 4) {
+            if (index % 4 === 3) {
+                return 'GHOST';
+            }
+            if (index % 3 === 2) {
+                return 'MAGE';
+            }
+            return index % 2 === 0 ? 'SKELETON' : 'SLIME';
+        }
+        if (index % 5 === 4) {
             return 'DEMON';
         }
-        if (floor >= 2 && index % 4 === 1) {
+        if (index % 4 === 3) {
             return 'GHOST';
         }
         if (index % 3 === 2) {
             return 'MAGE';
         }
-        if (floor >= 2 && index % 2 === 1) {
-            return 'SKELETON';
-        }
-        return Math.random() < 0.35 ? 'MAGE' : 'SLIME';
+        return index % 2 === 0 ? 'SKELETON' : 'SLIME';
     }
     createEnemy(kind, pos, floor) {
         const scale = Math.floor((floor - 1) / 2);

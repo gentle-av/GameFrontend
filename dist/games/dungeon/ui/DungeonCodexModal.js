@@ -106,38 +106,38 @@ export class DungeonCodexModal {
             {
                 section: 'Противники (базовые статы)',
                 name: 'Слизень',
-                stats: 'HP 5 • ⚔2 • 🛡0 • Обзор 3.5',
-                description: 'Медленный, часто блуждает случайно. Убивается с 1 удара после взятия меча.',
+                stats: 'Этаж 1+ • HP 5 • ⚔2 • 🛡0',
+                description: 'Самый слабый враг. Медленный, блуждает случайно, убивается с 1 удара мечом.',
                 render: (ctx, size) => this.drawEnemyIcon(ctx, size, 'SLIME')
             },
             {
                 name: 'Скелет',
-                stats: 'HP 8 • ⚔4 • 🛡1 • Обзор 4.2',
-                description: 'Появляется со 2-го этажа. Имеет броню и уверенно преследует героя.',
+                stats: 'Этаж 2+ • HP 8 • ⚔4 • 🛡1',
+                description: 'Имеет броню и уверенно преследует героя при прямом зрительном контакте.',
                 render: (ctx, size) => this.drawEnemyIcon(ctx, size, 'SKELETON')
             },
             {
                 name: 'Тёмный маг',
-                stats: 'HP 6 • ⚔4 • 🛡0 • Дистанция 2–3',
-                description: 'Стреляет магией по прямой линии и отступает при сближении вплотную.',
+                stats: 'Этаж 3+ • HP 6 • ⚔4 • 🛡0',
+                description: 'Стреляет магией по прямой на дистанции 2–3 клетки и отступает вблизи.',
                 render: (ctx, size) => this.drawEnemyIcon(ctx, size, 'MAGE')
             },
             {
                 name: 'Призрак',
-                stats: 'HP 7 • ⚔4 • 🛡0 • Обзор 4.1',
-                description: 'Со 2-го этажа. Проходит сквозь стены и игнорирует препятствия.',
+                stats: 'Этаж 4+ • HP 7 • ⚔4 • 🛡0',
+                description: 'Проходит сквозь стены и игнорирует препятствия при преследовании.',
                 render: (ctx, size) => this.drawEnemyIcon(ctx, size, 'GHOST')
             },
             {
                 name: 'Демон',
-                stats: 'HP 12 • ⚔5 • 🛡2 • Обзор 4.2',
-                description: 'С 3-го этажа. Высокая атака и крепкая броня.',
+                stats: 'Этаж 5+ • HP 12 • ⚔5 • 🛡2',
+                description: 'Опасный противник с высокой атакой и крепкой броней.',
                 render: (ctx, size) => this.drawEnemyIcon(ctx, size, 'DEMON')
             },
             {
                 name: 'Хранитель этажа (Босс)',
-                stats: 'HP 18 • ⚔5 • 🛡2 • Обзор 4.8',
-                description: 'Охраняет выход со 2-го этажа. После победы роняет ключ от лестницы.',
+                stats: 'Этаж 3+ • HP 18 • ⚔5 • 🛡2',
+                description: 'Охраняет выход в глубоких подземельях. После победы роняет ключ от лестницы.',
                 render: (ctx, size) => this.drawEnemyIcon(ctx, size, 'BOSS')
             },
             {
