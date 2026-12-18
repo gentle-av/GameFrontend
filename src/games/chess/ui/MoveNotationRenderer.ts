@@ -1,4 +1,12 @@
-import { MoveNode } from '../core/Types.js';
+import { MoveEvalEntry, MoveNode, MoveQuality } from '../core/Types.js';
+
+const QUALITY_META: Record<MoveQuality, { glyph: string; label: string; css: string }> = {
+  BEST: { glyph: '!', label: 'Лучший ход', css: 'chess-q-best' },
+  GOOD: { glyph: '', label: 'Хороший ход', css: 'chess-q-good' },
+  INACCURACY: { glyph: '?!', label: 'Неточность', css: 'chess-q-inaccuracy' },
+  MISTAKE: { glyph: '?', label: 'Ошибка', css: 'chess-q-mistake' },
+  BLUNDER: { glyph: '??', label: 'Зевок', css: 'chess-q-blunder' }
+};
 
 export class MoveNotationRenderer {
   private container: HTMLElement;
@@ -9,7 +17,11 @@ export class MoveNotationRenderer {
     this.onSelectNode = onSelectNode;
   }
 
-  public render(rootNode: MoveNode, currentNodeId: string): void {
+  public render(
+    rootNode: MoveNode,
+    currentNodeId: string,
+    getEvalForPly?: (ply: number) => MoveEvalEntry | undefined
+  ): void {
     this.container.innerHTML = '';
     if (rootNode.children.length === 0) {
       const placeholder = document.createElement('span');
@@ -18,7 +30,7 @@ export class MoveNotationRenderer {
       this.container.appendChild(placeholder);
       return;
     }
-    this.renderBranch(this.container, rootNode, 0, false, currentNodeId);
+    this.renderBranch(this.container, rootNode, 0, false, currentNodeId, getEvalForPly);
     const activeChip = this.container.querySelector<HTMLElement>('.chess-move-chip.active');
     if (activeChip) {
       activeChip.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
@@ -30,7 +42,8 @@ export class MoveNotationRenderer {
     startParent: MoveNode,
     startPlyIndex: number,
     isSubVariation: boolean,
-    currentNodeId: string
+    currentNodeId: string,
+    getEvalForPly?: (ply: number) => MoveEvalEntry | undefined
   ): void {
     let parent = startParent;
     let plyIndex = startPlyIndex;
@@ -45,7 +58,8 @@ export class MoveNotationRenderer {
         numSpan.textContent = isWhiteMove ? `${moveNum}.` : `${moveNum}...`;
         target.appendChild(numSpan);
       }
-      target.appendChild(this.createMoveChip(mainChild, currentNodeId));
+      const evalEntry = !isSubVariation ? getEvalForPly?.(plyIndex + 1) : undefined;
+      target.appendChild(this.createMoveChip(mainChild, currentNodeId, evalEntry));
       if (sideChildren.length > 0) {
         sideChildren.forEach(altChild => {
           const branchWrap = document.createElement('span');
@@ -87,11 +101,27 @@ export class MoveNotationRenderer {
     }
   }
 
-  private createMoveChip(node: MoveNode, currentNodeId: string): HTMLButtonElement {
+  private createMoveChip(
+    node: MoveNode,
+    currentNodeId: string,
+    evalEntry?: MoveEvalEntry
+  ): HTMLButtonElement {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = node.id === currentNodeId ? 'chess-move-chip active' : 'chess-move-chip';
-    btn.textContent = node.san;
+    const meta = evalEntry ? QUALITY_META[evalEntry.quality] : null;
+    const classes = ['chess-move-chip'];
+    if (node.id === currentNodeId) {
+      classes.push('active');
+    }
+    if (meta && meta.glyph) {
+      classes.push(meta.css);
+    }
+    btn.className = classes.join(' ');
+    btn.textContent = meta && meta.glyph ? `${node.san}${meta.glyph}` : node.san;
+    if (evalEntry && meta) {
+      const sign = evalEntry.points > 0 ? '+' : '';
+      btn.title = `${meta.label} (${sign}${evalEntry.points} очк., потеря ${evalEntry.cp_loss} cp)`;
+    }
     btn.addEventListener('click', () => this.onSelectNode(node.id));
     return btn;
   }
