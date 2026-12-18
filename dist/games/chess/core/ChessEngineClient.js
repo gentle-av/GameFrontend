@@ -36,5 +36,46 @@ export class ChessEngineClient {
             return { ok: false, error: 'Сервер шахмат недоступен' };
         }
     }
+    async saveGameRecord(record) {
+        const token = localStorage.getItem(this.storageKey);
+        if (!token) {
+            return false;
+        }
+        try {
+            const response = await fetch('/api/chess/games', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`
+                },
+                body: JSON.stringify(record)
+            });
+            return response.ok;
+        }
+        catch {
+            return false;
+        }
+    }
+    async fetchSavedGames() {
+        const token = localStorage.getItem(this.storageKey);
+        if (!token) {
+            return [];
+        }
+        try {
+            const response = await fetch('/api/chess/games', {
+                method: 'GET',
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            });
+            const payload = (await response.json());
+            if (response.ok && payload.success && payload.data?.games) {
+                return payload.data.games;
+            }
+        }
+        catch {
+        }
+        return [];
+    }
 }
 //# sourceMappingURL=ChessEngineClient.js.map

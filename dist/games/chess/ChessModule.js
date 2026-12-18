@@ -47,11 +47,23 @@ export class ChessModule {
         const colorBtn = document.createElement('button');
         colorBtn.type = 'button';
         colorBtn.className = 'chess-btn';
+        const analysisBtn = document.createElement('button');
+        analysisBtn.type = 'button';
+        analysisBtn.className = 'chess-btn chess-btn-toggle';
+        analysisBtn.textContent = 'Обдумывание';
+        const hintBtn = document.createElement('button');
+        hintBtn.type = 'button';
+        hintBtn.className = 'chess-btn';
+        hintBtn.textContent = 'Подсказка';
+        const historyBtn = document.createElement('button');
+        historyBtn.type = 'button';
+        historyBtn.className = 'chess-btn';
+        historyBtn.textContent = 'История';
         const newGameBtn = document.createElement('button');
         newGameBtn.type = 'button';
         newGameBtn.className = 'chess-btn chess-btn-primary';
         newGameBtn.textContent = 'Новая партия';
-        controls.append(levelSelect, colorBtn, newGameBtn);
+        controls.append(levelSelect, colorBtn, analysisBtn, hintBtn, historyBtn, newGameBtn);
         const hud = document.createElement('div');
         hud.className = 'chess-hud';
         const eloEl = this.createStatBox(hud, 'Рейтинг / Движок');
@@ -62,18 +74,42 @@ export class ChessModule {
         const canvas = document.createElement('canvas');
         canvas.className = 'chess-canvas';
         const promoOverlay = this.buildPromotionOverlay();
-        boardWrap.append(canvas, promoOverlay);
-        app.append(controls, hud, boardWrap);
+        const historyModal = this.buildHistoryOverlay();
+        boardWrap.append(canvas, promoOverlay, historyModal.overlay);
+        const notationPanel = document.createElement('div');
+        notationPanel.className = 'chess-notation-panel';
+        const navBar = document.createElement('div');
+        navBar.className = 'chess-nav-bar';
+        const navFirstBtn = this.createNavButton('|<', 'В начало партии');
+        const navPrevBtn = this.createNavButton('<', 'Предыдущий ход');
+        const navNextBtn = this.createNavButton('>', 'Следующий ход');
+        const navLastBtn = this.createNavButton('>|', 'В конец партии');
+        navBar.append(navFirstBtn, navPrevBtn, navNextBtn, navLastBtn);
+        const movesList = document.createElement('div');
+        movesList.className = 'chess-moves-list';
+        notationPanel.append(navBar, movesList);
+        app.append(controls, hud, boardWrap, notationPanel);
         container.appendChild(app);
         this.game = new ChessGame({
             canvas,
             levelSelect,
             colorButton: colorBtn,
+            analysisButton: analysisBtn,
+            hintButton: hintBtn,
+            historyButton: historyBtn,
+            newGameButton: newGameBtn,
             eloElement: eloEl,
             statusElement: statusEl,
             bestLevelElement: bestLevelEl,
+            movesListElement: movesList,
+            navFirstButton: navFirstBtn,
+            navPrevButton: navPrevBtn,
+            navNextButton: navNextBtn,
+            navLastButton: navLastBtn,
             promotionOverlay: promoOverlay,
-            newGameButton: newGameBtn
+            historyOverlay: historyModal.overlay,
+            historyListElement: historyModal.list,
+            historyCloseButton: historyModal.closeBtn
         }, initialUnlocked, (score, unlockedLevel, movesCount) => {
             if (context) {
                 void context
@@ -116,6 +152,14 @@ export class ChessModule {
         }
         this.helpModal = null;
     }
+    createNavButton(label, title) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'chess-nav-btn';
+        btn.textContent = label;
+        btn.title = title;
+        return btn;
+    }
     createStatBox(parent, label) {
         const box = document.createElement('div');
         box.className = 'chess-stat';
@@ -151,6 +195,27 @@ export class ChessModule {
         overlay.appendChild(card);
         return overlay;
     }
+    buildHistoryOverlay() {
+        const overlay = document.createElement('div');
+        overlay.className = 'chess-history-overlay hidden';
+        const card = document.createElement('div');
+        card.className = 'chess-history-card';
+        const header = document.createElement('div');
+        header.className = 'chess-history-header';
+        const title = document.createElement('h3');
+        title.className = 'chess-history-title';
+        title.textContent = 'История партий';
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'chess-btn';
+        closeBtn.textContent = 'Закрыть';
+        header.append(title, closeBtn);
+        const list = document.createElement('div');
+        list.className = 'chess-history-list';
+        card.append(header, list);
+        overlay.appendChild(card);
+        return { overlay, list, closeBtn };
+    }
     createHelpEntries() {
         const pieceRenderer = new ChessPieceRenderer();
         const palette = CHESS_PALETTES[0];
@@ -165,10 +230,10 @@ export class ChessModule {
                 }
             },
             {
-                section: 'Управление',
-                name: 'Ходы и специальные правила',
-                stats: 'Клик по фигуре -> клик по клетке',
-                description: 'Поддерживаются рокировка, взятие на проходе, превращение пешки и игра белыми или чёрными.',
+                section: 'Режим обдумывания и запись ходов',
+                name: 'Анализ вариантов и история',
+                stats: 'Стрелки ← → • Клик по ходу • Подсказка',
+                description: 'Включите «Обдумывание», чтобы двигать фигуры за обе стороны и проверять варианты. При выключении партия вернётся в исходное состояние.',
                 render: (ctx, size) => {
                     pieceRenderer.render(ctx, { color: 'b', type: 'q' }, size / 2, size / 2, size * 0.9, palette);
                 }

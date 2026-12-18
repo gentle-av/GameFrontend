@@ -15,6 +15,7 @@ export class ChessRules {
   private castling: CastlingRights = { wK: true, wQ: true, bK: true, bQ: true };
   private enPassantTarget: Square | null = null;
   private uciHistory: string[] = [];
+  private sanHistory: string[] = [];
 
   constructor() {
     this.reset();
@@ -33,6 +34,7 @@ export class ChessRules {
     this.castling = { wK: true, wQ: true, bK: true, bQ: true };
     this.enPassantTarget = null;
     this.uciHistory = [];
+    this.sanHistory = [];
   }
 
   public getPiece(file: number, rank: number): ChessPiece | null {
@@ -48,6 +50,24 @@ export class ChessRules {
 
   public getUciHistory(): string[] {
     return [...this.uciHistory];
+  }
+
+  public getSanHistory(): string[] {
+    return [...this.sanHistory];
+  }
+
+  public loadFromUciList(uciList: string[], upToPly?: number): ChessMove | null {
+    this.reset();
+    const limit = upToPly !== undefined ? Math.min(uciList.length, Math.max(0, upToPly)) : uciList.length;
+    let lastApplied: ChessMove | null = null;
+    for (let i = 0; i < limit; i++) {
+      const applied = this.makeUciMove(uciList[i]);
+      if (!applied) {
+        break;
+      }
+      lastApplied = applied;
+    }
+    return lastApplied;
   }
 
   public getKingSquare(color: PieceColor): Square | null {
@@ -185,21 +205,25 @@ export class ChessRules {
     if (!matched) {
       return false;
     }
+    const san = this.formatSanMove(matched);
     this.applyMoveRaw(matched);
+    const suffix = this.computeCheckSuffix();
     this.uciHistory.push(this.moveToUci(matched));
+    this.sanHistory.push(`${san}${suffix}`);
     return true;
   }
 
   public makeUciMove(uci: string): ChessMove | null {
-    if (uci.length < 4) {
+    const trimmed = uci.trim();
+    if (trimmed.length < 4) {
       return null;
     }
-    const from = this.parseSquare(uci.slice(0, 2));
-    const to = this.parseSquare(uci.slice(2, 4));
+    const from = this.parseSquare(trimmed.slice(0, 2));
+    const to = this.parseSquare(trimmed.slice(2, 4));
     if (!from || !to) {
       return null;
     }
-    const promoChar = uci.length >= 5 ? (uci[4].toLowerCase() as PromotionPiece) : undefined;
+    const promoChar = trimmed.length >= 5 ? (trimmed[4].toLowerCase() as PromotionPiece) : undefined;
     const legal = this.getLegalMovesForSquare(from.file, from.rank);
     const matched = legal.find(
       m =>
@@ -210,8 +234,11 @@ export class ChessRules {
     if (!matched) {
       return null;
     }
+    const san = this.formatSanMove(matched);
     this.applyMoveRaw(matched);
+    const suffix = this.computeCheckSuffix();
     this.uciHistory.push(this.moveToUci(matched));
+    this.sanHistory.push(`${san}${suffix}`);
     return matched;
   }
 
@@ -234,6 +261,75 @@ export class ChessRules {
     const fromStr = `${files[move.from.file]}${move.from.rank + 1}`;
     const toStr = `${files[move.to.file]}${move.to.rank + 1}`;
     return `${fromStr}${toStr}${move.promotion ?? ''}`;
+  }
+
+  public parseUciToSquares(uci: string): { from: Square; to: Square } | null {
+    if (uci.length < 4) {
+      return null;
+    }
+    const from = this.parseSquare(uci.slice(0, 2));
+    const to = this.parseSquare(uci.slice(2, 4));
+    if (!from || !to) {
+      return null;
+    }
+    return { from, to };
+  }
+
+  private formatSanMove(move: ChessMove): string {
+    if (move.isCastleKing) {
+      return 'O-O';
+    }
+    if (move.isCastleQueen) {
+      return 'O-O-O';
+    }
+    const files = 'abcdefgh';
+    const piece = this.getPiece(move.from.file, move.from.rank);
+    if (!piece) {
+      return this.moveToUci(move);
+    }
+    const dest = `${files[move.to.file]}${move.to.rank + 1}`;
+    const isCapture = Boolean(move.captured || move.isEnPassant);
+    if (piece.type === 'p') {
+      const prefix = isCapture ? `${files[move.from.file]}x` : '';
+      const promo = move.promotion ? `=${move.promotion.toUpperCase()}` : '';
+      return `${prefix}${dest}${promo}`;
+    }
+    const letter = piece.type.toUpperCase();
+    const peers = this.getAllLegalMoves(piece.color).filter(other => {
+      if (other.from.file === move.from.file && other.from.rank === move.from.rank) {
+        return false;
+      }
+      if (other.to.file !== move.to.file || other.to.rank !== move.to.rank) {
+        return false;
+      }
+      const otherPiece = this.getPiece(other.from.file, other.from.rank);
+      return otherPiece?.type === piece.type;
+    });
+    let disambig = '';
+    if (peers.length > 0) {
+      const sameFile = peers.some(p => p.from.file === move.from.file);
+      const sameRank = peers.some(p => p.from.rank === move.from.rank);
+      if (!sameFile) {
+        disambig = files[move.from.file];
+      } else if (!sameRank) {
+        disambig = (move.from.rank + 1).toString();
+      } else {
+        disambig = `${files[move.from.file]}${move.from.rank + 1}`;
+      }
+    }
+    return `${letter}${disambig}${isCapture ? 'x' : ''}${dest}`;
+  }
+
+  private computeCheckSuffix(): string {
+    const moves = this.getAllLegalMoves(this.turn);
+    const inCheck = this.isInCheck(this.turn);
+    if (moves.length === 0 && inCheck) {
+      return '#';
+    }
+    if (inCheck) {
+      return '+';
+    }
+    return '';
   }
 
   private parseSquare(text: string): Square | null {

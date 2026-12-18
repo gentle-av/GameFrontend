@@ -46,7 +46,7 @@ export class ChessBoardRenderer {
             rank: flipped ? row : 7 - row
         };
     }
-    render(rules, selected, legalMoves, lastMove, animation, flipped, theme, now) {
+    render(rules, selected, legalMoves, lastMove, animation, jumpFlashStart, flipped, theme, hintArrow, isAnalysisOrReplay, now) {
         const size = this.canvas.width;
         const off = this.boardOffset;
         const cell = this.cellSize;
@@ -59,6 +59,8 @@ export class ChessBoardRenderer {
         const checkKing = rules.isInCheck(rules.getTurn())
             ? rules.getKingSquare(rules.getTurn())
             : null;
+        const jumpAge = jumpFlashStart > 0 ? now - jumpFlashStart : 9999;
+        const jumpBoost = jumpAge < 260 ? Math.sin((1 - jumpAge / 260) * Math.PI) * 0.28 : 0;
         for (let row = 0; row < 8; row++) {
             for (let col = 0; col < 8; col++) {
                 const file = flipped ? 7 - col : col;
@@ -71,7 +73,7 @@ export class ChessBoardRenderer {
                 if (lastMove &&
                     ((lastMove.from.file === file && lastMove.from.rank === rank) ||
                         (lastMove.to.file === file && lastMove.to.rank === rank))) {
-                    this.ctx.fillStyle = this.rgba(tint, 0.3);
+                    this.ctx.fillStyle = this.rgba(tint, 0.3 + jumpBoost);
                     this.ctx.fillRect(x, y, Math.ceil(cell), Math.ceil(cell));
                 }
                 if (selected && selected.file === file && selected.rank === rank) {
@@ -95,8 +97,10 @@ export class ChessBoardRenderer {
         this.ctx.save();
         this.ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
         this.ctx.shadowBlur = off * 0.45;
-        this.ctx.strokeStyle = this.rgba(tint, 0.42);
-        this.ctx.lineWidth = Math.max(1.5, off * 0.14);
+        this.ctx.strokeStyle = isAnalysisOrReplay
+            ? 'rgba(131, 165, 152, 0.75)'
+            : this.rgba(tint, 0.42);
+        this.ctx.lineWidth = Math.max(1.5, off * (isAnalysisOrReplay ? 0.2 : 0.14));
         this.ctx.strokeRect(off, off, cell * 8, cell * 8);
         this.ctx.restore();
         let animProgress = 1;
@@ -111,6 +115,13 @@ export class ChessBoardRenderer {
                     animation.to.rank === rank) {
                     continue;
                 }
+                if (animation &&
+                    animProgress < 1 &&
+                    animation.restoredSquare &&
+                    animation.restoredSquare.file === file &&
+                    animation.restoredSquare.rank === rank) {
+                    continue;
+                }
                 const piece = rules.getPiece(file, rank);
                 if (!piece) {
                     continue;
@@ -120,6 +131,11 @@ export class ChessBoardRenderer {
             }
         }
         if (animation && animProgress < 1) {
+            if (animation.restoredPiece && animation.restoredSquare) {
+                const capPos = this.squareToCenter(animation.restoredSquare.file, animation.restoredSquare.rank, off, cell, flipped);
+                const popScale = 0.75 + 0.25 * animProgress;
+                this.pieceRenderer.render(this.ctx, animation.restoredPiece, capPos.x, capPos.y, cell, theme, popScale);
+            }
             const ease = 1 - Math.pow(1 - animProgress, 3);
             const fromPt = this.squareToCenter(animation.from.file, animation.from.rank, off, cell, flipped);
             const toPt = this.squareToCenter(animation.to.file, animation.to.rank, off, cell, flipped);
@@ -128,6 +144,44 @@ export class ChessBoardRenderer {
             const lift = 1 + Math.sin(animProgress * Math.PI) * 0.14;
             this.pieceRenderer.render(this.ctx, animation.piece, cx, cy, cell, theme, lift);
         }
+        if (hintArrow) {
+            this.drawHintArrow(hintArrow, off, cell, flipped);
+        }
+    }
+    drawHintArrow(arrow, off, cell, flipped) {
+        const start = this.squareToCenter(arrow.from.file, arrow.from.rank, off, cell, flipped);
+        const end = this.squareToCenter(arrow.to.file, arrow.to.rank, off, cell, flipped);
+        const dx = end.x - start.x;
+        const dy = end.y - start.y;
+        const len = Math.hypot(dx, dy);
+        if (len < 1) {
+            return;
+        }
+        const angle = Math.atan2(dy, dx);
+        const headLen = cell * 0.34;
+        const headWidth = cell * 0.24;
+        const shaftWidth = cell * 0.13;
+        const shortenedEnd = len - headLen * 0.65;
+        this.ctx.save();
+        this.ctx.translate(start.x, start.y);
+        this.ctx.rotate(angle);
+        this.ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+        this.ctx.shadowBlur = cell * 0.15;
+        this.ctx.fillStyle = 'rgba(142, 192, 124, 0.88)';
+        this.ctx.strokeStyle = '#1d2021';
+        this.ctx.lineWidth = Math.max(1.5, cell * 0.03);
+        this.ctx.beginPath();
+        this.ctx.moveTo(cell * 0.14, -shaftWidth / 2);
+        this.ctx.lineTo(shortenedEnd, -shaftWidth / 2);
+        this.ctx.lineTo(shortenedEnd, -headWidth);
+        this.ctx.lineTo(len, 0);
+        this.ctx.lineTo(shortenedEnd, headWidth);
+        this.ctx.lineTo(shortenedEnd, shaftWidth / 2);
+        this.ctx.lineTo(cell * 0.14, shaftWidth / 2);
+        this.ctx.closePath();
+        this.ctx.fill();
+        this.ctx.stroke();
+        this.ctx.restore();
     }
     drawCornerMarks(size, off, cell, tint) {
         const arm = cell * 0.48;

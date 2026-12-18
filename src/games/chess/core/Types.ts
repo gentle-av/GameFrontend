@@ -48,4 +48,31 @@ export interface MoveAnimation {
   to: Square;
   startTime: number;
   durationMs: number;
+  restoredPiece?: ChessPiece;
+  restoredSquare?: Square;
+}
+
+export interface HintArrow {
+  from: Square;
+  to: Square;
+}
+
+export interface SavedChessGame {
+  id: number;
+  level: number;
+  player_color: PieceColor;
+  result: 'WIN' | 'LOSS' | 'DRAW';
+  score: number;
+  moves_count: number;
+  uci_moves: string;
+  san_moves: string;
+  played_at: string;
+}
+
+export interface MoveNode {
+  id: string;
+  parentId: string | null;
+  uci: string;
+  san: string;
+  children: MoveNode[];
 }
