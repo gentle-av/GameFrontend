@@ -3,6 +3,7 @@ import { PortalApp } from './portal/PortalApp.js';
 import { SnakeModule } from './games/snake/SnakeModule.js';
 import { TetrisModule } from './games/tetris/TetrisModule.js';
 import { DungeonModule } from './games/dungeon/DungeonModule.js';
+import { ArrowsModule } from './games/arrows/ArrowsModule.js';
 import { AuthService } from './auth/AuthService.js';
 import { AuthModal } from './auth/AuthModal.js';
 import { StatsService } from './stats/StatsService.js';
@@ -72,6 +73,7 @@ async function bootstrap() {
     registry.register(new SnakeModule());
     registry.register(new TetrisModule());
     registry.register(new DungeonModule());
+    registry.register(new ArrowsModule());
     const portal = new PortalApp(registry, lobby, modal, modalTitle, stage, closeBtn, authService, authModal, statsService);
     portal.init();
 }
