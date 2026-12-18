@@ -1,0 +1,237 @@
+import { ChessBoardSelection } from './ChessBoardSelection.js';
+import { ChessMatchEvaluator } from './ChessMatchEvaluator.js';
+import { ChessRules } from './ChessRules.js';
+import { ChessSessionNavigator } from './ChessSessionNavigator.js';
+import { ChessStatusFormatter } from './ChessStatusFormatter.js';
+import { pickRandomChessPalette } from './ChessTheme.js';
+export class ChessMatchController {
+    constructor(renderer, animator, engine, engineClient, callbacks) {
+        this.rules = new ChessRules();
+        this.navigator = new ChessSessionNavigator();
+        this.selection = new ChessBoardSelection();
+        this.evaluator = new ChessMatchEvaluator();
+        this.statusFormatter = new ChessStatusFormatter();
+        this.palette = pickRandomChessPalette();
+        this.lastMove = null;
+        this.hintArrow = null;
+        this.isFinished = false;
+        this.isPaused = false;
+        this.rafId = null;
+        this.renderer = renderer;
+        this.animator = animator;
+        this.engine = engine;
+        this.engineClient = engineClient;
+        this.callbacks = callbacks;
+    }
+    setPaused(paused) {
+        this.isPaused = paused;
+    }
+    stop() {
+        this.engine.cancelPending();
+        if (this.rafId !== null) {
+            cancelAnimationFrame(this.rafId);
+            this.rafId = null;
+        }
+    }
+    clearTransient() {
+        this.engine.cancelPending();
+        this.hintArrow = null;
+        this.selection.clear();
+        this.callbacks.onShowPromotion(false);
+    }
+    startNew(playerColor, selectedLevel) {
+        this.clearTransient();
+        this.palette = pickRandomChessPalette(this.palette.id);
+        this.rules.reset();
+        this.navigator.reset();
+        this.animator.reset();
+        this.lastMove = null;
+        this.isFinished = false;
+        this.callbacks.onSyncUi();
+        this.startLoop(playerColor);
+        if (playerColor === 'b') {
+            this.callbacks.onStatus('Ход бота...');
+            void this.triggerBotMove(playerColor, selectedLevel);
+        }
+        else {
+            this.callbacks.onStatus('Ваш ход (Белые)');
+        }
+    }
+    toggleAnalysis(playerColor, selectedLevel) {
+        this.clearTransient();
+        const res = this.navigator.toggleAnalysis(this.rules, this.animator);
+        if (!res) {
+            return;
+        }
+        if (res.entered) {
+            this.callbacks.onStatus('Обдумывание: ходите за обе стороны');
+            this.callbacks.onSyncUi();
+            return;
+        }
+        this.lastMove = res.lastMove;
+        this.callbacks.onSyncUi();
+        if (this.isFinished) {
+            this.callbacks.onStatus('Партия завершена');
+        }
+        else if (this.rules.getTurn() !== playerColor) {
+            this.callbacks.onStatus('Бот думает...');
+            void this.triggerBotMove(playerColor, selectedLevel);
+        }
+        else {
+            this.callbacks.onStatus(this.statusFormatter.formatPlayerTurn(this.rules, playerColor));
+        }
+    }
+    handleBoardClick(clientX, clientY, playerColor, selectedLevel, unlockedLevel) {
+        if (this.isPaused || this.engine.isThinking() || this.selection.isPromoting()) {
+            return;
+        }
+        if (!this.navigator.canPlayerMove(this.isFinished, this.rules.getTurn(), playerColor)) {
+            return;
+        }
+        const sq = this.renderer.getSquareFromClient(clientX, clientY, playerColor === 'b');
+        if (!sq) {
+            return;
+        }
+        const allowedColor = this.navigator.isAnalysisMode() ? this.rules.getTurn() : playerColor;
+        const action = this.selection.selectSquare(this.rules, sq, allowedColor);
+        if (action.type === 'PROMOTION_REQUIRED') {
+            this.callbacks.onShowPromotion(true);
+        }
+        else if (action.type === 'MOVE') {
+            this.executeMove(action.move, playerColor, selectedLevel, unlockedLevel);
+        }
+    }
+    completePromotion(promo, playerColor, selectedLevel, unlockedLevel) {
+        const move = this.selection.resolvePromotion(promo);
+        this.callbacks.onShowPromotion(false);
+        if (move) {
+            this.executeMove(move, playerColor, selectedLevel, unlockedLevel);
+        }
+    }
+    async requestHint(selectedLevel, prevStatus) {
+        if (this.engine.isThinking() || this.selection.isPromoting() || this.rules.getOutcome().status !== 'PLAYING') {
+            return;
+        }
+        this.callbacks.onStatus('Анализ позиции...');
+        const res = await this.engine.requestMove(Math.max(14, selectedLevel), this.rules.getUciHistory());
+        if (res.cancelled) {
+            return;
+        }
+        if (!res.move) {
+            this.callbacks.onStatus(prevStatus);
+            return;
+        }
+        const parsed = this.rules.parseUciToSquares(res.move);
+        if (parsed) {
+            this.hintArrow = { from: parsed.from, to: parsed.to };
+        }
+        this.callbacks.onStatus(`Подсказка: ${res.move}`);
+    }
+    navigate(fn, playerColor) {
+        const outcome = fn(this.rules, this.animator, this.lastMove, this.isFinished, playerColor);
+        if (!outcome.changed) {
+            return;
+        }
+        this.selection.clear();
+        this.hintArrow = null;
+        this.callbacks.onShowPromotion(false);
+        this.lastMove = outcome.lastMove;
+        this.callbacks.onSyncUi();
+        if (outcome.statusText !== null) {
+            this.callbacks.onStatus(outcome.statusText);
+        }
+    }
+    loadReplay(item) {
+        this.clearTransient();
+        this.isFinished = true;
+        this.lastMove = this.navigator.loadReplay(item, this.rules, this.animator);
+        this.callbacks.onSyncUi();
+        this.startLoop(item.player_color === 'b' ? 'b' : 'w');
+        this.callbacks.onStatus(`Просмотр партии (Ур. ${item.level}): используйте < >`);
+    }
+    executeMove(move, playerColor, selectedLevel, unlockedLevel) {
+        const movingPiece = this.rules.getPiece(move.from.file, move.from.rank);
+        if (!movingPiece || !this.rules.makeMove(move)) {
+            return;
+        }
+        this.navigator.recordLatestMove(this.rules);
+        this.selection.clear();
+        this.hintArrow = null;
+        this.lastMove = move;
+        this.animator.animateMove(movingPiece, move, 170);
+        this.callbacks.onSyncUi();
+        const outcome = this.rules.getOutcome();
+        if (this.navigator.isAnalysisMode()) {
+            this.callbacks.onStatus(this.statusFormatter.formatAnalysisOutcome(this.rules, outcome));
+            return;
+        }
+        if (outcome.status !== 'PLAYING') {
+            this.finishMatch(outcome, playerColor, selectedLevel, unlockedLevel);
+            return;
+        }
+        this.callbacks.onStatus('Бот думает...');
+        void this.triggerBotMove(playerColor, selectedLevel, unlockedLevel);
+    }
+    async triggerBotMove(playerColor, selectedLevel, unlockedLevel = selectedLevel) {
+        const res = await this.engine.requestMove(selectedLevel, this.rules.getUciHistory());
+        if (res.cancelled) {
+            return;
+        }
+        if (!res.move) {
+            this.callbacks.onStatus(`Ошибка: ${res.error ?? 'нет ответа'}`);
+            return;
+        }
+        const botPiece = this.rules.getPiece(res.move.charCodeAt(0) - 97, res.move.charCodeAt(1) - 49);
+        const applied = this.rules.makeUciMove(res.move);
+        if (!applied) {
+            this.callbacks.onStatus(`Некорректный ход движка: ${res.move}`);
+            return;
+        }
+        this.navigator.recordLatestMove(this.rules);
+        this.hintArrow = null;
+        this.lastMove = applied;
+        if (botPiece) {
+            this.animator.animateMove(botPiece, applied, 190);
+        }
+        this.callbacks.onSyncUi();
+        const outcome = this.rules.getOutcome();
+        if (outcome.status !== 'PLAYING') {
+            this.finishMatch(outcome, playerColor, selectedLevel, unlockedLevel);
+            return;
+        }
+        this.callbacks.onStatus(this.statusFormatter.formatPlayerTurn(this.rules, playerColor));
+    }
+    finishMatch(outcome, playerColor, selectedLevel, unlockedLevel) {
+        this.isFinished = true;
+        this.callbacks.onSyncUi();
+        const uciMoves = this.rules.getUciHistory();
+        const evaluated = this.evaluator.evaluate(outcome, playerColor, selectedLevel, unlockedLevel, uciMoves.length);
+        if (evaluated.nextUnlockedLevel > unlockedLevel) {
+            this.callbacks.onLevelUnlocked(evaluated.nextUnlockedLevel);
+        }
+        this.callbacks.onStatus(evaluated.statusText);
+        this.callbacks.onMatchFinished?.(evaluated.score, Math.max(unlockedLevel, evaluated.nextUnlockedLevel), evaluated.movesCount);
+        if (uciMoves.length > 0) {
+            void this.engineClient.saveGameRecord({
+                level: selectedLevel,
+                player_color: playerColor,
+                result: evaluated.resultCode,
+                score: evaluated.score,
+                moves_count: evaluated.movesCount,
+                uci_moves: uciMoves.join(' '),
+                san_moves: this.rules.getSanHistory().join(' ')
+            });
+        }
+    }
+    startLoop(playerColor) {
+        if (this.rafId !== null) {
+            cancelAnimationFrame(this.rafId);
+        }
+        const tick = (now) => {
+            this.renderer.render(this.rules, this.selection.getSelectedSquare(), this.selection.getLegalMoves(), this.lastMove, this.animator.getAnimation(), this.animator.getJumpFlashStart(), playerColor === 'b', this.palette, this.hintArrow, this.navigator.isAnalysisOrReplay(), now);
+            this.rafId = requestAnimationFrame(tick);
+        };
+        this.rafId = requestAnimationFrame(tick);
+    }
+}
+//# sourceMappingURL=ChessMatchController.js.map

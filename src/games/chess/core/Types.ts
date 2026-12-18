@@ -69,6 +69,35 @@ export interface SavedChessGame {
   played_at: string;
 }
 
+export interface ActiveChessSession {
+  id: number;
+  level: number;
+  player_color: PieceColor;
+  moves_count: number;
+  uci_moves: string;
+  san_moves: string;
+  total_think_ms: number;
+  analysis_moves: number;
+  hints_used: number;
+  updated_at: string;
+}
+
+export interface ChessDetailedStats {
+  total_games: number;
+  wins: number;
+  losses: number;
+  draws: number;
+  white_wins: number;
+  black_wins: number;
+  total_player_moves: number;
+  total_bot_moves: number;
+  analysis_moves: number;
+  hints_used: number;
+  avg_player_think_ms: number;
+  total_player_think_ms: number;
+  max_player_think_ms: number;
+}
+
 export interface MoveNode {
   id: string;
   parentId: string | null;
