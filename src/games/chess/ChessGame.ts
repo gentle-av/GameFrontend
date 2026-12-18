@@ -1,8 +1,10 @@
 import { ChessBoardSelection } from './core/ChessBoardSelection.js';
 import { ChessEngineClient } from './core/ChessEngineClient.js';
+import { ChessEngineCoordinator } from './core/ChessEngineCoordinator.js';
 import { ChessMatchEvaluator } from './core/ChessMatchEvaluator.js';
 import { ChessRules } from './core/ChessRules.js';
 import { ChessSessionNavigator, NavigationOutcome } from './core/ChessSessionNavigator.js';
+import { ChessStatusFormatter } from './core/ChessStatusFormatter.js';
 import { ChessPalette, pickRandomChessPalette } from './core/ChessTheme.js';
 import {
   ChessMove,
@@ -33,7 +35,9 @@ export class ChessGame {
   private renderer: ChessBoardRenderer;
   private animator: ChessBoardAnimator = new ChessBoardAnimator();
   private engineClient: ChessEngineClient = new ChessEngineClient();
+  private engine: ChessEngineCoordinator;
   private matchEvaluator: ChessMatchEvaluator = new ChessMatchEvaluator();
+  private statusFormatter: ChessStatusFormatter = new ChessStatusFormatter();
   private navigator: ChessSessionNavigator = new ChessSessionNavigator();
   private selection: ChessBoardSelection = new ChessBoardSelection();
   private toolbar: ChessToolbarView;
@@ -48,12 +52,9 @@ export class ChessGame {
   private currentPalette: ChessPalette = pickRandomChessPalette();
   private lastMove: ChessMove | null = null;
   private hintArrow: HintArrow | null = null;
-  private isThinking: boolean = false;
   private isFinished: boolean = false;
   private isPaused: boolean = false;
   private rafId: number | null = null;
-  private abortController: AbortController | null = null;
-  private gameGeneration: number = 0;
 
   constructor(
     ui: ChessUiElements,
@@ -65,9 +66,17 @@ export class ChessGame {
     this.onMatchFinished = onMatchFinished;
     this.promotionOverlay = ui.promotionOverlay;
     this.renderer = new ChessBoardRenderer(ui.canvas);
+    this.engine = new ChessEngineCoordinator(this.engineClient, () => this.updateControls());
     this.notationRenderer = new MoveNotationRenderer(ui.movesListElement, nodeId =>
       this.applyNavigation(
-        this.navigator.goToNode(nodeId, this.rules, this.animator, this.lastMove, this.isFinished)
+        this.navigator.goToNode(
+          nodeId,
+          this.rules,
+          this.animator,
+          this.lastMove,
+          this.isFinished,
+          this.playerColor
+        )
       )
     );
     this.historyModal = new ChessHistoryModal(
@@ -86,19 +95,43 @@ export class ChessGame {
       onHistoryOpen: () => void this.historyModal.open(),
       onNavFirst: () =>
         this.applyNavigation(
-          this.navigator.goToFirst(this.rules, this.animator, this.lastMove, this.isFinished)
+          this.navigator.goToFirst(
+            this.rules,
+            this.animator,
+            this.lastMove,
+            this.isFinished,
+            this.playerColor
+          )
         ),
       onNavPrev: () =>
         this.applyNavigation(
-          this.navigator.stepBackward(this.rules, this.animator, this.lastMove, this.isFinished)
+          this.navigator.stepBackward(
+            this.rules,
+            this.animator,
+            this.lastMove,
+            this.isFinished,
+            this.playerColor
+          )
         ),
       onNavNext: () =>
         this.applyNavigation(
-          this.navigator.stepForward(this.rules, this.animator, this.lastMove, this.isFinished)
+          this.navigator.stepForward(
+            this.rules,
+            this.animator,
+            this.lastMove,
+            this.isFinished,
+            this.playerColor
+          )
         ),
       onNavLast: () =>
         this.applyNavigation(
-          this.navigator.goToLast(this.rules, this.animator, this.lastMove, this.isFinished)
+          this.navigator.goToLast(
+            this.rules,
+            this.animator,
+            this.lastMove,
+            this.isFinished,
+            this.playerColor
+          )
         )
     });
     this.inputController = new ChessInputController(ui.canvas, ui.promotionOverlay, {
@@ -106,11 +139,23 @@ export class ChessGame {
       onPromotionSelect: promo => this.completePromotion(promo),
       onStepBackward: () =>
         this.applyNavigation(
-          this.navigator.stepBackward(this.rules, this.animator, this.lastMove, this.isFinished)
+          this.navigator.stepBackward(
+            this.rules,
+            this.animator,
+            this.lastMove,
+            this.isFinished,
+            this.playerColor
+          )
         ),
       onStepForward: () =>
         this.applyNavigation(
-          this.navigator.stepForward(this.rules, this.animator, this.lastMove, this.isFinished)
+          this.navigator.stepForward(
+            this.rules,
+            this.animator,
+            this.lastMove,
+            this.isFinished,
+            this.playerColor
+          )
         ),
       canHandleKeyboard: () => !this.isPaused && !this.historyModal.isOpen()
     });
@@ -127,8 +172,7 @@ export class ChessGame {
   }
 
   public destroy(): void {
-    this.gameGeneration += 1;
-    this.abortController?.abort();
+    this.engine.cancelPending();
     this.inputController.destroy();
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
@@ -137,7 +181,7 @@ export class ChessGame {
   }
 
   public startNewMatch(): void {
-    this.resetTurnTransientState();
+    this.clearTransientState();
     this.currentPalette = pickRandomChessPalette(this.currentPalette.id);
     this.rules.reset();
     this.navigator.reset();
@@ -151,17 +195,14 @@ export class ChessGame {
     this.startLoop();
     if (this.playerColor === 'b') {
       this.toolbar.setStatus('Ход бота...');
-      void this.triggerEngineMove(this.gameGeneration);
+      void this.triggerEngineMove();
     } else {
       this.toolbar.setStatus('Ваш ход (Белые)');
     }
   }
 
-  private resetTurnTransientState(): void {
-    this.gameGeneration += 1;
-    this.abortController?.abort();
-    this.abortController = new AbortController();
-    this.isThinking = false;
+  private clearTransientState(): void {
+    this.engine.cancelPending();
     this.hintArrow = null;
     this.selection.clear();
     this.promotionOverlay.classList.add('hidden');
@@ -187,7 +228,7 @@ export class ChessGame {
   }
 
   private toggleAnalysisMode(): void {
-    this.resetTurnTransientState();
+    this.clearTransientState();
     const res = this.navigator.toggleAnalysis(this.rules, this.animator);
     if (!res) {
       return;
@@ -199,13 +240,13 @@ export class ChessGame {
     }
     this.lastMove = res.lastMove;
     this.syncUi();
-    if (!this.isFinished && this.rules.getTurn() !== this.playerColor) {
-      this.toolbar.setStatus('Бот думает...');
-      void this.triggerEngineMove(this.gameGeneration);
-    } else if (!this.isFinished) {
-      this.updatePlayerTurnStatus();
-    } else {
+    if (this.isFinished) {
       this.toolbar.setStatus('Партия завершена');
+    } else if (this.rules.getTurn() !== this.playerColor) {
+      this.toolbar.setStatus('Бот думает...');
+      void this.triggerEngineMove();
+    } else {
+      this.toolbar.setStatus(this.statusFormatter.formatPlayerTurn(this.rules, this.playerColor));
     }
   }
 
@@ -218,45 +259,41 @@ export class ChessGame {
     this.promotionOverlay.classList.add('hidden');
     this.lastMove = outcome.lastMove;
     this.syncUi();
-    if (outcome.statusText === '__PLAYER_TURN__') {
-      this.updatePlayerTurnStatus();
-    } else if (outcome.statusText !== null) {
+    if (outcome.statusText !== null) {
       this.toolbar.setStatus(outcome.statusText);
     }
   }
 
   private async requestHintMove(): Promise<void> {
-    if (this.isThinking || this.selection.isPromoting() || this.rules.getOutcome().status !== 'PLAYING') {
+    if (
+      this.engine.isThinking() ||
+      this.selection.isPromoting() ||
+      this.rules.getOutcome().status !== 'PLAYING'
+    ) {
       return;
     }
-    const gen = this.gameGeneration;
-    this.isThinking = true;
-    this.updateControls();
     const prevStatus = this.toolbar.getStatus();
     this.toolbar.setStatus('Анализ позиции...');
-    const response = await this.engineClient.requestBestMove(
+    const res = await this.engine.requestMove(
       Math.max(14, this.selectedLevel),
-      this.rules.getUciHistory(),
-      this.abortController?.signal
+      this.rules.getUciHistory()
     );
-    if (gen !== this.gameGeneration) {
+    if (res.cancelled) {
       return;
     }
-    this.isThinking = false;
-    this.updateControls();
-    if (!response.ok || !response.move) {
+    if (!res.move) {
       this.toolbar.setStatus(prevStatus);
       return;
     }
-    const parsed = this.rules.parseUciToSquares(response.move);
+    const parsed = this.rules.parseUciToSquares(res.move);
     if (parsed) {
       this.hintArrow = { from: parsed.from, to: parsed.to };
     }
-    this.toolbar.setStatus(`Подсказка: ${response.move}`);
+    this.toolbar.setStatus(`Подсказка: ${res.move}`);
   }
 
   private handleBoardClick(clientX: number, clientY: number): void {
-    if (this.isPaused || this.isThinking || this.selection.isPromoting()) {
+    if (this.isPaused || this.engine.isThinking() || this.selection.isPromoting()) {
       return;
     }
     if (!this.navigator.canPlayerMove(this.isFinished, this.rules.getTurn(), this.playerColor)) {
@@ -296,7 +333,7 @@ export class ChessGame {
     this.syncUi();
     const outcome = this.rules.getOutcome();
     if (this.navigator.isAnalysisMode()) {
-      this.updateAnalysisOutcomeStatus(outcome);
+      this.toolbar.setStatus(this.statusFormatter.formatAnalysisOutcome(this.rules, outcome));
       return;
     }
     if (outcome.status !== 'PLAYING') {
@@ -304,34 +341,25 @@ export class ChessGame {
       return;
     }
     this.toolbar.setStatus('Бот думает...');
-    void this.triggerEngineMove(this.gameGeneration);
+    void this.triggerEngineMove();
   }
 
-  private async triggerEngineMove(gen: number): Promise<void> {
-    this.isThinking = true;
-    this.updateControls();
-    const response = await this.engineClient.requestBestMove(
-      this.selectedLevel,
-      this.rules.getUciHistory(),
-      this.abortController?.signal
+  private async triggerEngineMove(): Promise<void> {
+    const res = await this.engine.requestMove(this.selectedLevel, this.rules.getUciHistory());
+    if (res.cancelled) {
+      return;
+    }
+    if (!res.move) {
+      this.toolbar.setStatus(`Ошибка: ${res.error ?? 'нет ответа'}`);
+      return;
+    }
+    const botPiece = this.rules.getPiece(
+      res.move.charCodeAt(0) - 97,
+      res.move.charCodeAt(1) - 49
     );
-    if (gen !== this.gameGeneration) {
-      return;
-    }
-    this.isThinking = false;
-    this.updateControls();
-    if (!response.ok || !response.move) {
-      if (response.error !== 'ABORTED') {
-        this.toolbar.setStatus(`Ошибка: ${response.error ?? 'нет ответа'}`);
-      }
-      return;
-    }
-    const fromFile = response.move.charCodeAt(0) - 97;
-    const fromRank = response.move.charCodeAt(1) - 49;
-    const botPiece = this.rules.getPiece(fromFile, fromRank);
-    const applied = this.rules.makeUciMove(response.move);
+    const applied = this.rules.makeUciMove(res.move);
     if (!applied) {
-      this.toolbar.setStatus(`Некорректный ход движка: ${response.move}`);
+      this.toolbar.setStatus(`Некорректный ход движка: ${res.move}`);
       return;
     }
     this.navigator.recordLatestMove(this.rules);
@@ -346,35 +374,13 @@ export class ChessGame {
       this.finishMatch(outcome);
       return;
     }
-    this.updatePlayerTurnStatus();
-  }
-
-  private updateAnalysisOutcomeStatus(outcome: GameOutcome): void {
-    if (outcome.status === 'CHECKMATE') {
-      this.toolbar.setStatus(`Обдумывание: Мат (${outcome.winner === 'w' ? 'Белые' : 'Чёрные'})`);
-    } else if (outcome.status !== 'PLAYING') {
-      this.toolbar.setStatus('Обдумывание: Ничья');
-    } else {
-      const turnName = this.rules.getTurn() === 'w' ? 'Белых' : 'Чёрных';
-      const checkTag = this.rules.isInCheck(this.rules.getTurn()) ? ' • ШАХ!' : '';
-      this.toolbar.setStatus(`Обдумывание: ход ${turnName}${checkTag}`);
-    }
-  }
-
-  private updatePlayerTurnStatus(): void {
-    if (this.rules.getTurn() !== this.playerColor) {
-      this.toolbar.setStatus('Бот думает...');
-      return;
-    }
-    const checkSuffix = this.rules.isInCheck(this.playerColor) ? ' • ШАХ!' : '';
-    this.toolbar.setStatus(`Ваш ход${checkSuffix}`);
+    this.toolbar.setStatus(this.statusFormatter.formatPlayerTurn(this.rules, this.playerColor));
   }
 
   private finishMatch(outcome: Exclude<GameOutcome, { status: 'PLAYING' }>): void {
     this.isFinished = true;
     this.updateControls();
     const uciMoves = this.rules.getUciHistory();
-    const sanMoves = this.rules.getSanHistory();
     const evaluated = this.matchEvaluator.evaluate(
       outcome,
       this.playerColor,
@@ -396,13 +402,13 @@ export class ChessGame {
         score: evaluated.score,
         moves_count: evaluated.movesCount,
         uci_moves: uciMoves.join(' '),
-        san_moves: sanMoves.join(' ')
+        san_moves: this.rules.getSanHistory().join(' ')
       });
     }
   }
 
   private loadReplayGame(item: SavedChessGame): void {
-    this.resetTurnTransientState();
+    this.clearTransientState();
     this.isFinished = true;
     this.playerColor = item.player_color === 'b' ? 'b' : 'w';
     this.selectedLevel = Math.min(20, Math.max(1, item.level));
@@ -424,7 +430,7 @@ export class ChessGame {
     this.toolbar.updateControlsState({
       isAnalysisMode: this.navigator.isAnalysisMode(),
       isReplayMode: this.navigator.isReplayMode(),
-      isThinking: this.isThinking,
+      isThinking: this.engine.isThinking(),
       atStart: navFlags.atStart,
       atEnd: navFlags.atEnd
     });
