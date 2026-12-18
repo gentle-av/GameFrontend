@@ -10,6 +10,7 @@ export interface ChessToolbarElements {
   newGameButton: HTMLButtonElement;
   eloElement: HTMLElement;
   statusElement: HTMLElement;
+  scoreElement: HTMLElement;
   bestLevelElement: HTMLElement;
   navFirstButton: HTMLButtonElement;
   navPrevButton: HTMLButtonElement;
@@ -77,6 +78,15 @@ export class ChessToolbarView {
   public updateColor(playerColor: PieceColor): void {
     this.elements.colorButton.textContent =
       playerColor === 'w' ? 'Цвет: Белые ♔' : 'Цвет: Чёрные ♚';
+  }
+
+  public updateMoveScore(score: number, delta: number | null): void {
+    if (delta === null || delta === 0) {
+      this.elements.scoreElement.textContent = `${score}`;
+      return;
+    }
+    const sign = delta > 0 ? `+${delta}` : `${delta}`;
+    this.elements.scoreElement.textContent = `${score} (${sign})`;
   }
 
   public setStatus(text: string): void {
