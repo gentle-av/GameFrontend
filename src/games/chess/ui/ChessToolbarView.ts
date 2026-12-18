@@ -1,4 +1,4 @@
-import { CHESS_LEVELS, getChessLevelInfo } from '../core/ChessLevels.js';
+import { CHESS_LEVELS, getChessLevelInfo, MAX_CHESS_LEVEL } from '../core/ChessLevels.js';
 import { PieceColor } from '../core/Types.js';
 
 export interface ChessToolbarElements {
@@ -70,7 +70,7 @@ export class ChessToolbarView {
       select.appendChild(opt);
     });
     select.value = selectedLevel.toString();
-    this.elements.bestLevelElement.textContent = `${unlockedLevel}/20`;
+    this.elements.bestLevelElement.textContent = `${unlockedLevel}/${MAX_CHESS_LEVEL}`;
   }
 
   public updateLevelInfo(selectedLevel: number): void {

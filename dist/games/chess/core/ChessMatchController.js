@@ -1,4 +1,5 @@
 import { ChessBoardSelection } from './ChessBoardSelection.js';
+import { MAX_CHESS_LEVEL } from './ChessLevels.js';
 import { ChessMatchEvaluator } from './ChessMatchEvaluator.js';
 import { ChessMoveScorer } from './ChessMoveScorer.js';
 import { ChessRules } from './ChessRules.js';
@@ -78,7 +79,7 @@ export class ChessMatchController {
         this.palette = pickRandomChessPalette(this.palette.id);
         this.animator.reset();
         const playerColor = session.player_color === 'b' ? 'b' : 'w';
-        const level = Math.min(20, Math.max(1, session.level));
+        const level = Math.min(MAX_CHESS_LEVEL, Math.max(1, session.level));
         this.lastMove = this.navigator.restoreActiveSession(session, this.rules, this.animator);
         this.tracker.attachExistingSession(session.id, level, playerColor);
         this.scorer.restore(session.move_score ?? 0, session.move_evals ?? []);
@@ -175,7 +176,7 @@ export class ChessMatchController {
         }
         this.tracker.markHintUsed();
         this.callbacks.onStatus('Анализ позиции...');
-        const res = await this.engine.requestMove(Math.max(14, selectedLevel), this.rules.getUciHistory());
+        const res = await this.engine.requestMove(Math.max(18, selectedLevel), this.rules.getUciHistory());
         if (res.cancelled) {
             return;
         }

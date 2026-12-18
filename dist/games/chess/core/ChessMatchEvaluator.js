@@ -1,4 +1,4 @@
-import { getChessLevelInfo } from './ChessLevels.js';
+import { getChessLevelInfo, MAX_CHESS_LEVEL } from './ChessLevels.js';
 export class ChessMatchEvaluator {
     evaluate(outcome, playerColor, selectedLevel, unlockedLevel, totalPlies, movePoints) {
         const info = getChessLevelInfo(selectedLevel);
@@ -6,7 +6,7 @@ export class ChessMatchEvaluator {
         const safeMovePoints = Math.max(0, movePoints);
         if (outcome.status === 'CHECKMATE') {
             if (outcome.winner === playerColor) {
-                const nextUnlockedLevel = Math.min(20, Math.max(unlockedLevel, selectedLevel + 1));
+                const nextUnlockedLevel = Math.min(MAX_CHESS_LEVEL, Math.max(unlockedLevel, selectedLevel + 1));
                 const unlockedNew = nextUnlockedLevel > unlockedLevel;
                 const winBonus = info.elo + Math.max(50, 300 - movesCount * 3);
                 const score = winBonus + safeMovePoints;

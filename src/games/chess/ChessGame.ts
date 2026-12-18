@@ -1,5 +1,6 @@
 import { ChessEngineClient } from './core/ChessEngineClient.js';
 import { ChessEngineCoordinator } from './core/ChessEngineCoordinator.js';
+import { MAX_CHESS_LEVEL } from './core/ChessLevels.js';
 import { ChessMatchController } from './core/ChessMatchController.js';
 import { PieceColor, SavedChessGame } from './core/Types.js';
 import { ChessInputController } from './input/ChessInputController.js';
@@ -36,7 +37,7 @@ export class ChessGame {
     initialUnlockedLevel: number = 1,
     onMatchFinished?: (score: number, unlockedLevel: number, movesCount: number) => void
   ) {
-    this.unlockedLevel = Math.min(20, Math.max(1, initialUnlockedLevel));
+    this.unlockedLevel = Math.min(MAX_CHESS_LEVEL, Math.max(1, initialUnlockedLevel));
     this.selectedLevel = this.unlockedLevel;
     this.engineClient = new ChessEngineClient();
     this.engine = new ChessEngineCoordinator(this.engineClient, () => this.updateControls());
@@ -118,7 +119,7 @@ export class ChessGame {
   }
 
   public setUnlockedLevel(level: number): void {
-    this.unlockedLevel = Math.min(20, Math.max(this.unlockedLevel, level));
+    this.unlockedLevel = Math.min(MAX_CHESS_LEVEL, Math.max(this.unlockedLevel, level));
     this.syncLevelSelector();
   }
 
@@ -175,7 +176,7 @@ export class ChessGame {
 
   private loadReplayGame(item: SavedChessGame): void {
     this.playerColor = item.player_color === 'b' ? 'b' : 'w';
-    this.selectedLevel = Math.min(20, Math.max(1, item.level));
+    this.selectedLevel = Math.min(MAX_CHESS_LEVEL, Math.max(1, item.level));
     this.toolbar.renderLevels(this.unlockedLevel, this.selectedLevel);
     this.toolbar.updateLevelInfo(this.selectedLevel);
     this.toolbar.updateColor(this.playerColor);

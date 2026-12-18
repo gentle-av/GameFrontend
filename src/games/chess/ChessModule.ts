@@ -1,6 +1,7 @@
 import { GameHelpModal, HelpEntry } from '../../portal/GameHelpModal.js';
 import { GameModule, GameRuntimeContext } from '../../portal/GameModule.js';
 import { ChessGame } from './ChessGame.js';
+import { MAX_CHESS_LEVEL } from './core/ChessLevels.js';
 import { CHESS_PALETTES } from './core/ChessTheme.js';
 import { PromotionPiece } from './core/Types.js';
 import { ChessPieceRenderer } from './renderers/ChessPieceRenderer.js';
@@ -53,7 +54,10 @@ export class ChessModule implements GameModule {
   }
 
   public mount(container: HTMLElement, context?: GameRuntimeContext): void {
-    const initialUnlocked = Math.min(20, Math.max(1, context?.stats?.user.best_level ?? 1));
+    const initialUnlocked = Math.min(
+      MAX_CHESS_LEVEL,
+      Math.max(1, context?.stats?.user.best_level ?? 1)
+    );
     const app = document.createElement('div');
     app.className = 'chess-app';
     const controls = document.createElement('div');
