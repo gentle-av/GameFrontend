@@ -51,13 +51,26 @@ export class ChessHistoryModal {
         grid.className = 'chess-stats-summary';
         const avgSec = (stats.avg_player_think_ms / 1000).toFixed(1);
         const totalMin = Math.max(1, Math.round(stats.total_player_think_ms / 60000));
+        const bestMoves = stats.best_moves ?? 0;
+        const goodMoves = stats.good_moves ?? 0;
+        const inaccuracies = stats.inaccuracies ?? 0;
+        const mistakes = stats.mistakes ?? 0;
+        const blunders = stats.blunders ?? 0;
+        const avgCpl = stats.avg_cp_loss ?? 0;
+        const movePts = stats.total_move_points ?? 0;
         const cards = [
-            { label: 'Партий (В/П/Н)', value: `${stats.total_games} (${stats.wins}/${stats.losses}/${stats.draws})` },
-            { label: 'Ваших ходов', value: `${stats.total_player_moves}` },
-            { label: 'Среднее время хода', value: `${avgSec} с` },
-            { label: 'Всего обдумываний', value: `${stats.analysis_moves} ход. (~${totalMin} м)` },
-            { label: 'Побед Белые / Чёрные', value: `${stats.white_wins} / ${stats.black_wins}` },
-            { label: 'Подсказок', value: `${stats.hints_used}` }
+            {
+                label: 'Партий (В/П/Н)',
+                value: `${stats.total_games} (${stats.wins}/${stats.losses}/${stats.draws})`
+            },
+            { label: 'Очки за точность', value: `${movePts} (ср. потеря ${avgCpl} cp)` },
+            { label: 'Точные / Хорошие', value: `${bestMoves} (!) / ${goodMoves}` },
+            { label: 'Неточн. / Ошиб. / Зевки', value: `${inaccuracies} / ${mistakes} / ${blunders}` },
+            { label: 'Среднее время хода', value: `${avgSec} с (${stats.total_player_moves} ход.)` },
+            {
+                label: 'Обдумывания / Подсказки',
+                value: `${stats.analysis_moves} (~${totalMin} м) • ${stats.hints_used}`
+            }
         ];
         cards.forEach(c => {
             const box = document.createElement('div');
@@ -86,7 +99,7 @@ export class ChessHistoryModal {
         const meta = document.createElement('span');
         meta.className = 'chess-history-meta';
         const colorText = item.player_color === 'b' ? 'Чёрные' : 'Белые';
-        meta.textContent = `Ур. ${item.level} • ${colorText} • ${item.moves_count} ход.`;
+        meta.textContent = `Ур. ${item.level} • ${colorText} • ${item.moves_count} ход. • ${item.score} очк.`;
         const date = document.createElement('span');
         date.className = 'chess-history-date';
         date.textContent = this.formatDate(item.played_at);

@@ -22,6 +22,7 @@ export class ChessGame {
         this.match = new ChessMatchController(new ChessBoardRenderer(ui.canvas), new ChessBoardAnimator(), this.engine, this.engineClient, {
             onStatus: text => this.toolbar.setStatus(text),
             onSyncUi: () => this.syncUi(),
+            onScoreChanged: (score, delta) => this.toolbar.updateMoveScore(score, delta),
             onLevelUnlocked: level => this.setUnlockedLevel(level),
             onMatchFinished,
             onShowPromotion: show => ui.promotionOverlay.classList.toggle('hidden', !show)
@@ -104,7 +105,7 @@ export class ChessGame {
         this.match.loadReplay(item);
     }
     syncUi() {
-        this.notationRenderer.render(this.match.navigator.getRootNode(), this.match.navigator.getCurrentNodeId());
+        this.notationRenderer.render(this.match.navigator.getRootNode(), this.match.navigator.getCurrentNodeId(), ply => this.match.scorer.getEvalForPly(ply));
         this.updateControls();
     }
     updateControls() {

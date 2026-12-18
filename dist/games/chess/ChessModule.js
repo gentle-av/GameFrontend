@@ -68,6 +68,7 @@ export class ChessModule {
         hud.className = 'chess-hud';
         const eloEl = this.createStatBox(hud, 'Рейтинг / Движок');
         const statusEl = this.createStatBox(hud, 'Статус');
+        const scoreEl = this.createStatBox(hud, 'Очки партии');
         const bestLevelEl = this.createStatBox(hud, 'Прогресс');
         const boardWrap = document.createElement('div');
         boardWrap.className = 'chess-board-wrap';
@@ -100,6 +101,7 @@ export class ChessModule {
             newGameButton: newGameBtn,
             eloElement: eloEl,
             statusElement: statusEl,
+            scoreElement: scoreEl,
             bestLevelElement: bestLevelEl,
             movesListElement: movesList,
             navFirstButton: navFirstBtn,
@@ -221,10 +223,10 @@ export class ChessModule {
         const palette = CHESS_PALETTES[0];
         return [
             {
-                section: 'Система прокачки',
-                name: '20 ступеней рейтинга',
-                stats: 'Уровни 1–8: Fairy-Stockfish • 9–20: Stockfish',
-                description: 'Победа на максимальном открытом уровне разблокирует следующего соперника и сохраняется в профиле.',
+                section: 'Система очков и прокачки',
+                name: 'Оценка каждого хода',
+                stats: '! +25 • Хороший +15 • ?! +5 • ? -5 • ?? -15 (× уровень)',
+                description: 'Stockfish оценивает каждый ваш ход в сантипешках. Точные ходы приносят очки даже в сложных партиях, а победа на максимальном уровне открывает следующего соперника.',
                 render: (ctx, size) => {
                     pieceRenderer.render(ctx, { color: 'w', type: 'k' }, size / 2, size / 2, size * 0.9, palette);
                 }

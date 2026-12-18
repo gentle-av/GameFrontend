@@ -32,7 +32,8 @@ export class ChessEngineClient {
                     move: payload.data.move,
                     ponder: payload.data.ponder,
                     engineTitle: payload.data.engine_title,
-                    approxElo: payload.data.approx_elo
+                    approxElo: payload.data.approx_elo,
+                    evalCp: payload.data.eval_cp ?? 0
                 };
             }
             return { ok: false, error: payload.error ?? 'Ошибка расчёта хода' };
@@ -42,6 +43,45 @@ export class ChessEngineClient {
                 return { ok: false, error: 'ABORTED' };
             }
             return { ok: false, error: 'Сервер шахмат недоступен' };
+        }
+    }
+    async evaluatePlayerMove(params) {
+        const headers = this.getAuthHeaders(true);
+        if (!headers) {
+            return { ok: false, error: 'Требуется авторизация' };
+        }
+        try {
+            const response = await fetch('/api/chess/evaluate', {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({
+                    level: params.level,
+                    session_id: params.sessionId,
+                    ply: params.ply,
+                    moves_before: params.movesBefore,
+                    player_move: params.playerMove
+                }),
+                signal: params.signal
+            });
+            const payload = (await response.json());
+            if (response.ok && payload.success && payload.data) {
+                return {
+                    ok: true,
+                    evalBeforeCp: payload.data.eval_before_cp ?? 0,
+                    evalAfterCp: payload.data.eval_after_cp ?? 0,
+                    cpLoss: payload.data.cp_loss ?? 0,
+                    points: payload.data.points ?? 0,
+                    quality: payload.data.quality ?? 'GOOD',
+                    bestMove: payload.data.best_move
+                };
+            }
+            return { ok: false, error: payload.error ?? 'Ошибка оценки хода' };
+        }
+        catch (err) {
+            if (err instanceof DOMException && err.name === 'AbortError') {
+                return { ok: false, error: 'ABORTED' };
+            }
+            return { ok: false, error: 'Сервер оценки недоступен' };
         }
     }
     async startSession(level, playerColor) {

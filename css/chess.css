@@ -75,9 +75,15 @@
 
 .chess-hud {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 6px;
   width: min(100%, 540px);
+}
+
+@media (max-width: 520px) {
+  .chess-hud {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
 .chess-stat {
@@ -221,9 +227,30 @@
   color: #fabd2f;
 }
 
+.chess-move-chip.chess-q-best {
+  color: #b8bb26;
+  border-color: rgba(184, 187, 38, 0.45);
+}
+
+.chess-move-chip.chess-q-inaccuracy {
+  color: #fabd2f;
+  border-color: rgba(250, 189, 47, 0.45);
+}
+
+.chess-move-chip.chess-q-mistake {
+  color: #fe8019;
+  border-color: rgba(254, 128, 25, 0.5);
+}
+
+.chess-move-chip.chess-q-blunder {
+  color: #fb4934;
+  border-color: rgba(251, 73, 52, 0.55);
+}
+
 .chess-move-chip.active {
   color: #1d2021;
   background-color: #fe8019;
+  border-color: transparent;
   animation: chess-chip-pop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 

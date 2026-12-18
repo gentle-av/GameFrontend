@@ -6,6 +6,7 @@ export interface ChessToolbarElements {
   colorButton: HTMLButtonElement;
   analysisButton: HTMLButtonElement;
   hintButton: HTMLButtonElement;
+  resignButton: HTMLButtonElement;
   historyButton: HTMLButtonElement;
   newGameButton: HTMLButtonElement;
   eloElement: HTMLElement;
@@ -24,6 +25,7 @@ export interface ChessToolbarHandlers {
   onNewGame: () => void;
   onAnalysisToggle: () => void;
   onHintRequest: () => void;
+  onResign: () => void;
   onHistoryOpen: () => void;
   onNavFirst: () => void;
   onNavPrev: () => void;
@@ -46,6 +48,7 @@ export class ChessToolbarView {
     this.elements.newGameButton.addEventListener('click', () => handlers.onNewGame());
     this.elements.analysisButton.addEventListener('click', () => handlers.onAnalysisToggle());
     this.elements.hintButton.addEventListener('click', () => handlers.onHintRequest());
+    this.elements.resignButton.addEventListener('click', () => handlers.onResign());
     this.elements.historyButton.addEventListener('click', () => handlers.onHistoryOpen());
     this.elements.navFirstButton.addEventListener('click', () => handlers.onNavFirst());
     this.elements.navPrevButton.addEventListener('click', () => handlers.onNavPrev());
@@ -101,12 +104,16 @@ export class ChessToolbarView {
     isAnalysisMode: boolean;
     isReplayMode: boolean;
     isThinking: boolean;
+    isFinished: boolean;
+    hasMoves: boolean;
     atStart: boolean;
     atEnd: boolean;
   }): void {
     this.elements.analysisButton.classList.toggle('active', state.isAnalysisMode);
     this.elements.analysisButton.disabled = state.isReplayMode;
-    this.elements.hintButton.disabled = state.isThinking;
+    this.elements.hintButton.disabled = state.isThinking || state.isFinished || state.isReplayMode;
+    this.elements.resignButton.disabled =
+      state.isFinished || state.isReplayMode || state.isAnalysisMode || !state.hasMoves;
     this.elements.navFirstButton.disabled = state.atStart;
     this.elements.navPrevButton.disabled = state.atStart;
     this.elements.navNextButton.disabled = state.atEnd;
