@@ -1,0 +1,158 @@
+.chess-app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.chess-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  width: min(100%, 540px, 66dvh);
+}
+
+.chess-select {
+  flex: 1 1 210px;
+  min-width: 0;
+  padding: 8px 10px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #ebdbb2;
+  background-color: #282828;
+  border: 2px solid #504945;
+  border-radius: 8px;
+  outline: none;
+  cursor: pointer;
+}
+
+.chess-select:focus {
+  border-color: #fe8019;
+}
+
+.chess-btn {
+  padding: 8px 12px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #ebdbb2;
+  background-color: #3c3836;
+  border: 2px solid #504945;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.chess-btn:hover {
+  border-color: #fe8019;
+  color: #fabd2f;
+}
+
+.chess-btn-primary {
+  color: #1d2021;
+  background-color: #fe8019;
+  border-color: #d65d0e;
+}
+
+.chess-btn-primary:hover {
+  background-color: #fabd2f;
+  border-color: #d79921;
+  color: #1d2021;
+}
+
+.chess-hud {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  width: min(100%, 540px, 66dvh);
+}
+
+.chess-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px;
+  background-color: #282828;
+  border: 2px solid #3c3836;
+  border-radius: 8px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+}
+
+.chess-stat-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #a89984;
+}
+
+.chess-stat-value {
+  font-size: clamp(0.84rem, 3vw, 1rem);
+  font-weight: 800;
+  color: #ebdbb2;
+  text-align: center;
+}
+
+.chess-board-wrap {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+}
+
+.chess-canvas {
+  display: block;
+  width: min(100%, 540px, 66dvh);
+  aspect-ratio: 1 / 1;
+  height: auto;
+  background-color: #1d2021;
+  border: 2px solid #504945;
+  border-radius: 8px;
+  box-shadow:
+    0 14px 34px rgba(0, 0, 0, 0.72),
+    0 4px 12px rgba(0, 0, 0, 0.55);
+  touch-action: none;
+  cursor: pointer;
+}
+
+.chess-promo-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background-color: rgba(15, 16, 17, 0.78);
+  border-radius: 8px;
+}
+
+.chess-promo-card {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  padding: 16px;
+  background-color: #1d2021;
+  border: 2px solid #fe8019;
+  border-radius: 12px;
+}
+
+.chess-promo-btn {
+  padding: 10px 18px;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #ebdbb2;
+  background-color: #282828;
+  border: 2px solid #504945;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.chess-promo-btn:hover {
+  background-color: #fe8019;
+  border-color: #d65d0e;
+  color: #1d2021;
+}
