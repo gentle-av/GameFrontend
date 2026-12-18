@@ -1,3 +1,5 @@
+import { AuthModal } from '../auth/AuthModal.js';
+import { AuthService, AuthUser } from '../auth/AuthService.js';
 import { GameModule } from './GameModule.js';
 import { GameRegistry } from './GameRegistry.js';
 
@@ -8,7 +10,10 @@ export class PortalApp {
   private modalTitleElement: HTMLElement;
   private stageElement: HTMLElement;
   private closeButton: HTMLButtonElement;
+  private authService: AuthService;
+  private authModal: AuthModal;
   private activeGame: GameModule | null = null;
+  private pendingGameId: string | null = null;
 
   constructor(
     registry: GameRegistry,
@@ -16,7 +21,9 @@ export class PortalApp {
     modalElement: HTMLElement,
     modalTitleElement: HTMLElement,
     stageElement: HTMLElement,
-    closeButton: HTMLButtonElement
+    closeButton: HTMLButtonElement,
+    authService: AuthService,
+    authModal: AuthModal
   ) {
     this.registry = registry;
     this.lobbyElement = lobbyElement;
@@ -24,6 +31,8 @@ export class PortalApp {
     this.modalTitleElement = modalTitleElement;
     this.stageElement = stageElement;
     this.closeButton = closeButton;
+    this.authService = authService;
+    this.authModal = authModal;
     this.closeButton.addEventListener('click', () => this.closeModal());
     this.modalElement.addEventListener('click', (event: MouseEvent) => {
       if (event.target === this.modalElement) {
@@ -35,11 +44,23 @@ export class PortalApp {
         this.closeModal();
       }
     });
+    this.authService.subscribe((user: AuthUser | null) => {
+      this.handleAuthStateChange(user);
+    });
   }
 
   public init(): void {
     this.renderLobby();
     const initialId = window.location.hash.replace('#', '');
+    if (!this.authService.getUser()) {
+      if (initialId && this.registry.get(initialId)?.available) {
+        this.pendingGameId = initialId;
+      }
+      this.closeModal();
+      this.authModal.open('login', false);
+      return;
+    }
+    this.authModal.close();
     if (initialId && this.registry.get(initialId)?.available) {
       this.launchGame(initialId);
     } else {
@@ -67,6 +88,11 @@ export class PortalApp {
     if (!module || !module.available) {
       return;
     }
+    if (!this.authService.getUser()) {
+      this.pendingGameId = id;
+      this.authModal.open('login', false);
+      return;
+    }
     if (this.activeGame) {
       this.activeGame.unmount();
     }
@@ -81,6 +107,22 @@ export class PortalApp {
     this.modalElement.classList.remove('hidden');
     module.mount(this.stageElement);
     history.replaceState(null, '', `#${module.id}`);
+  }
+
+  private handleAuthStateChange(user: AuthUser | null): void {
+    if (!user) {
+      if (this.activeGame) {
+        this.closeModal();
+      }
+      this.authModal.open('login', false);
+      return;
+    }
+    this.authModal.close();
+    if (this.pendingGameId) {
+      const targetId = this.pendingGameId;
+      this.pendingGameId = null;
+      this.launchGame(targetId);
+    }
   }
 
   private renderLobby(): void {

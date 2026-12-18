@@ -1,12 +1,15 @@
 export class PortalApp {
-    constructor(registry, lobbyElement, modalElement, modalTitleElement, stageElement, closeButton) {
+    constructor(registry, lobbyElement, modalElement, modalTitleElement, stageElement, closeButton, authService, authModal) {
         this.activeGame = null;
+        this.pendingGameId = null;
         this.registry = registry;
         this.lobbyElement = lobbyElement;
         this.modalElement = modalElement;
         this.modalTitleElement = modalTitleElement;
         this.stageElement = stageElement;
         this.closeButton = closeButton;
+        this.authService = authService;
+        this.authModal = authModal;
         this.closeButton.addEventListener('click', () => this.closeModal());
         this.modalElement.addEventListener('click', (event) => {
             if (event.target === this.modalElement) {
@@ -18,10 +21,22 @@ export class PortalApp {
                 this.closeModal();
             }
         });
+        this.authService.subscribe((user) => {
+            this.handleAuthStateChange(user);
+        });
     }
     init() {
         this.renderLobby();
         const initialId = window.location.hash.replace('#', '');
+        if (!this.authService.getUser()) {
+            if (initialId && this.registry.get(initialId)?.available) {
+                this.pendingGameId = initialId;
+            }
+            this.closeModal();
+            this.authModal.open('login', false);
+            return;
+        }
+        this.authModal.close();
         if (initialId && this.registry.get(initialId)?.available) {
             this.launchGame(initialId);
         }
@@ -48,6 +63,11 @@ export class PortalApp {
         if (!module || !module.available) {
             return;
         }
+        if (!this.authService.getUser()) {
+            this.pendingGameId = id;
+            this.authModal.open('login', false);
+            return;
+        }
         if (this.activeGame) {
             this.activeGame.unmount();
         }
@@ -62,6 +82,21 @@ export class PortalApp {
         this.modalElement.classList.remove('hidden');
         module.mount(this.stageElement);
         history.replaceState(null, '', `#${module.id}`);
+    }
+    handleAuthStateChange(user) {
+        if (!user) {
+            if (this.activeGame) {
+                this.closeModal();
+            }
+            this.authModal.open('login', false);
+            return;
+        }
+        this.authModal.close();
+        if (this.pendingGameId) {
+            const targetId = this.pendingGameId;
+            this.pendingGameId = null;
+            this.launchGame(targetId);
+        }
     }
     renderLobby() {
         this.lobbyElement.innerHTML = '';

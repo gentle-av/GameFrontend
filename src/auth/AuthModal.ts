@@ -5,22 +5,22 @@ export class AuthModal {
   private authService: AuthService;
   private backdrop: HTMLDivElement;
   private titleElement: HTMLHeadingElement;
+  private closeButton: HTMLButtonElement;
   private loginTab: HTMLButtonElement;
   private registerTab: HTMLButtonElement;
-  private emailField: HTMLDivElement;
   private usernameInput: HTMLInputElement;
-  private emailInput: HTMLInputElement;
   private passwordInput: HTMLInputElement;
   private errorBox: HTMLDivElement;
   private submitButton: HTMLButtonElement;
   private mode: AuthMode = 'login';
+  private dismissible: boolean = false;
 
   constructor(authService: AuthService) {
     this.authService = authService;
     this.backdrop = document.createElement('div');
     this.backdrop.className = 'auth-modal-backdrop hidden';
     this.backdrop.addEventListener('click', (event: MouseEvent) => {
-      if (event.target === this.backdrop) {
+      if (event.target === this.backdrop && this.dismissible) {
         this.close();
       }
     });
@@ -31,12 +31,16 @@ export class AuthModal {
     this.titleElement = document.createElement('h3');
     this.titleElement.className = 'auth-modal-title';
     this.titleElement.textContent = 'Вход в аккаунт';
-    const closeBtn = document.createElement('button');
-    closeBtn.type = 'button';
-    closeBtn.className = 'game-modal-close';
-    closeBtn.textContent = '✕';
-    closeBtn.addEventListener('click', () => this.close());
-    header.append(this.titleElement, closeBtn);
+    this.closeButton = document.createElement('button');
+    this.closeButton.type = 'button';
+    this.closeButton.className = 'game-modal-close hidden';
+    this.closeButton.textContent = '✕';
+    this.closeButton.addEventListener('click', () => {
+      if (this.dismissible) {
+        this.close();
+      }
+    });
+    header.append(this.titleElement, this.closeButton);
     const tabs = document.createElement('div');
     tabs.className = 'auth-tabs';
     this.loginTab = document.createElement('button');
@@ -55,10 +59,6 @@ export class AuthModal {
     form.addEventListener('submit', (event: SubmitEvent) => this.handleSubmit(event));
     const userField = this.createField('Имя пользователя', 'text', 'username');
     this.usernameInput = userField.input;
-    const mailField = this.createField('Email (необязательно)', 'email', 'email');
-    this.emailField = mailField.wrapper;
-    this.emailField.classList.add('hidden');
-    this.emailInput = mailField.input;
     const passField = this.createField('Пароль', 'password', 'current-password');
     this.passwordInput = passField.input;
     this.errorBox = document.createElement('div');
@@ -67,24 +67,24 @@ export class AuthModal {
     this.submitButton.type = 'submit';
     this.submitButton.className = 'auth-submit';
     this.submitButton.textContent = 'Войти';
-    form.append(
-      userField.wrapper,
-      this.emailField,
-      passField.wrapper,
-      this.errorBox,
-      this.submitButton
-    );
+    form.append(userField.wrapper, passField.wrapper, this.errorBox, this.submitButton);
     card.append(header, tabs, form);
     this.backdrop.appendChild(card);
     document.body.appendChild(this.backdrop);
     window.addEventListener('keydown', (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !this.backdrop.classList.contains('hidden')) {
+      if (
+        event.key === 'Escape' &&
+        this.dismissible &&
+        !this.backdrop.classList.contains('hidden')
+      ) {
         this.close();
       }
     });
   }
 
-  public open(initialMode: AuthMode = 'login'): void {
+  public open(initialMode: AuthMode = 'login', dismissible: boolean = false): void {
+    this.dismissible = dismissible;
+    this.closeButton.classList.toggle('hidden', !dismissible);
     this.setMode(initialMode);
     this.clearError();
     this.backdrop.classList.remove('hidden');
@@ -103,14 +103,12 @@ export class AuthModal {
       this.titleElement.textContent = 'Вход в аккаунт';
       this.loginTab.classList.add('active');
       this.registerTab.classList.remove('active');
-      this.emailField.classList.add('hidden');
       this.passwordInput.autocomplete = 'current-password';
       this.submitButton.textContent = 'Войти';
     } else {
       this.titleElement.textContent = 'Регистрация';
       this.registerTab.classList.add('active');
       this.loginTab.classList.remove('active');
-      this.emailField.classList.remove('hidden');
       this.passwordInput.autocomplete = 'new-password';
       this.submitButton.textContent = 'Создать аккаунт';
     }
@@ -119,7 +117,7 @@ export class AuthModal {
   private createField(
     labelText: string,
     type: string,
-    autocomplete: string
+    autocomplete: AutoFill
   ): { wrapper: HTMLDivElement; input: HTMLInputElement } {
     const wrapper = document.createElement('div');
     wrapper.className = 'auth-field';
@@ -149,7 +147,6 @@ export class AuthModal {
     this.clearError();
     const username = this.usernameInput.value.trim();
     const password = this.passwordInput.value;
-    const email = this.emailInput.value.trim();
     if (!username || !password) {
       this.showError('Введите имя пользователя и пароль');
       return;
@@ -158,12 +155,11 @@ export class AuthModal {
     const result =
       this.mode === 'login'
         ? await this.authService.login(username, password)
-        : await this.authService.register(username, password, email);
+        : await this.authService.register(username, password);
     this.submitButton.disabled = false;
     if (result.ok) {
       this.usernameInput.value = '';
       this.passwordInput.value = '';
-      this.emailInput.value = '';
       this.close();
     } else {
       this.showError(result.error ?? 'Ошибка авторизации');

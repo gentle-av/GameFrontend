@@ -92,8 +92,7 @@ export class AuthService {
 
   public async register(
     username: string,
-    password: string,
-    email: string
+    password: string
   ): Promise<{ ok: boolean; error?: string }> {
     try {
       const response = await fetch('/api/auth/register', {
@@ -101,7 +100,7 @@ export class AuthService {
         headers: {
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ username, password, email })
+        body: JSON.stringify({ username, password })
       });
       const payload = (await response.json()) as ApiAuthResponse;
       if (response.ok && payload.success) {

@@ -3,6 +3,8 @@ import { PortalApp } from './portal/PortalApp.js';
 import { SnakeModule } from './games/snake/SnakeModule.js';
 import { TetrisModule } from './games/tetris/TetrisModule.js';
 import { DungeonModule } from './games/dungeon/DungeonModule.js';
+import { AuthService, AuthUser } from './auth/AuthService.js';
+import { AuthModal } from './auth/AuthModal.js';
 
 function bindAutoHideScrollbars(): void {
   const timers = new WeakMap<HTMLElement, number>();
@@ -29,26 +31,65 @@ function bindAutoHideScrollbars(): void {
   );
 }
 
-function bootstrap(): void {
+function renderAuthBar(
+  container: HTMLElement,
+  user: AuthUser | null,
+  authService: AuthService
+): void {
+  container.innerHTML = '';
+  if (user) {
+    const badge = document.createElement('span');
+    badge.className = 'auth-user-badge';
+    badge.textContent = user.username;
+    const logoutBtn = document.createElement('button');
+    logoutBtn.type = 'button';
+    logoutBtn.className = 'auth-btn auth-btn-danger';
+    logoutBtn.textContent = 'Выйти';
+    logoutBtn.addEventListener('click', () => {
+      void authService.logout();
+    });
+    container.append(badge, logoutBtn);
+  }
+}
+
+async function bootstrap(): Promise<void> {
   bindAutoHideScrollbars();
   const lobby = document.getElementById('portal-lobby');
   const modal = document.getElementById('game-modal');
   const modalTitle = document.getElementById('game-modal-title');
   const stage = document.getElementById('portal-stage');
   const closeBtn = document.getElementById('game-modal-close') as HTMLButtonElement | null;
+  const authBar = document.getElementById('portal-auth-bar');
   if (!lobby || !modal || !modalTitle || !stage || !closeBtn) {
     return;
+  }
+  const authService = new AuthService();
+  const authModal = new AuthModal(authService);
+  await authService.checkSession();
+  if (authBar) {
+    authService.subscribe(user => renderAuthBar(authBar, user, authService));
   }
   const registry = new GameRegistry();
   registry.register(new SnakeModule());
   registry.register(new TetrisModule());
   registry.register(new DungeonModule());
-  const portal = new PortalApp(registry, lobby, modal, modalTitle, stage, closeBtn);
+  const portal = new PortalApp(
+    registry,
+    lobby,
+    modal,
+    modalTitle,
+    stage,
+    closeBtn,
+    authService,
+    authModal
+  );
   portal.init();
 }
 
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', bootstrap);
+  document.addEventListener('DOMContentLoaded', () => {
+    void bootstrap();
+  });
 } else {
-  bootstrap();
+  void bootstrap();
 }
