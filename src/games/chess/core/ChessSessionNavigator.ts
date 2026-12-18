@@ -1,5 +1,6 @@
 import { ChessBoardAnimator } from '../renderers/ChessBoardAnimator.js';
 import { ChessRules } from './ChessRules.js';
+import { ChessStatusFormatter } from './ChessStatusFormatter.js';
 import { MoveTree } from './MoveTree.js';
 import { ChessMove, MoveNode, PieceColor, SavedChessGame } from './Types.js';
 
@@ -11,6 +12,7 @@ export interface NavigationOutcome {
 
 export class ChessSessionNavigator {
   private moveTree: MoveTree = new MoveTree();
+  private statusFormatter: ChessStatusFormatter = new ChessStatusFormatter();
   private savedMatchUci: string[] | null = null;
   private savedMatchSan: string[] | null = null;
   private analysisMode: boolean = false;
@@ -105,23 +107,26 @@ export class ChessSessionNavigator {
     rules: ChessRules,
     animator: ChessBoardAnimator,
     prevLastMove: ChessMove | null,
-    isFinished: boolean
+    isFinished: boolean,
+    playerColor: PieceColor
   ): NavigationOutcome {
-    return this.goToNode('root', rules, animator, prevLastMove, isFinished);
+    return this.goToNode('root', rules, animator, prevLastMove, isFinished, playerColor);
   }
 
   public goToLast(
     rules: ChessRules,
     animator: ChessBoardAnimator,
     prevLastMove: ChessMove | null,
-    isFinished: boolean
+    isFinished: boolean,
+    playerColor: PieceColor
   ): NavigationOutcome {
     return this.goToNode(
       this.moveTree.getEndOfActiveLine().id,
       rules,
       animator,
       prevLastMove,
-      isFinished
+      isFinished,
+      playerColor
     );
   }
 
@@ -129,26 +134,28 @@ export class ChessSessionNavigator {
     rules: ChessRules,
     animator: ChessBoardAnimator,
     prevLastMove: ChessMove | null,
-    isFinished: boolean
+    isFinished: boolean,
+    playerColor: PieceColor
   ): NavigationOutcome {
     const parentId = this.moveTree.getParentId();
     if (parentId === null) {
       return { changed: false, lastMove: prevLastMove, statusText: null };
     }
-    return this.goToNode(parentId, rules, animator, prevLastMove, isFinished);
+    return this.goToNode(parentId, rules, animator, prevLastMove, isFinished, playerColor);
   }
 
   public stepForward(
     rules: ChessRules,
     animator: ChessBoardAnimator,
     prevLastMove: ChessMove | null,
-    isFinished: boolean
+    isFinished: boolean,
+    playerColor: PieceColor
   ): NavigationOutcome {
     const nextId = this.moveTree.getNextChildId();
     if (nextId === null) {
       return { changed: false, lastMove: prevLastMove, statusText: null };
     }
-    return this.goToNode(nextId, rules, animator, prevLastMove, isFinished);
+    return this.goToNode(nextId, rules, animator, prevLastMove, isFinished, playerColor);
   }
 
   public goToNode(
@@ -156,7 +163,8 @@ export class ChessSessionNavigator {
     rules: ChessRules,
     animator: ChessBoardAnimator,
     prevLastMove: ChessMove | null,
-    isFinished: boolean
+    isFinished: boolean,
+    playerColor: PieceColor
   ): NavigationOutcome {
     const transition = this.moveTree.selectNode(targetNodeId);
     if (!transition.changed) {
@@ -174,7 +182,17 @@ export class ChessSessionNavigator {
     } else {
       animator.triggerJumpFlash();
     }
-    const statusText = this.buildNavigationStatus(rules, transition.line.length, isFinished);
+    const totalPlies = this.moveTree.getLineToNode(this.moveTree.getEndOfActiveLine().id).length;
+    const statusText = this.statusFormatter.formatNavigation(
+      rules,
+      transition.line.length,
+      totalPlies,
+      this.replayMode,
+      this.analysisMode,
+      this.moveTree.isAtEndOfActiveLine(),
+      isFinished,
+      playerColor
+    );
     return { changed: true, lastMove, statusText };
   }
 
@@ -191,27 +209,5 @@ export class ChessSessionNavigator {
       atStart: this.moveTree.getCurrentNodeId() === 'root',
       atEnd: this.moveTree.isAtEndOfActiveLine()
     };
-  }
-
-  private buildNavigationStatus(
-    rules: ChessRules,
-    currentPly: number,
-    isFinished: boolean
-  ): string | null {
-    const totalPlies = this.moveTree.getLineToNode(this.moveTree.getEndOfActiveLine().id).length;
-    if (this.replayMode) {
-      return `Просмотр партии: ход ${currentPly} из ${totalPlies}`;
-    }
-    if (!this.moveTree.isAtEndOfActiveLine()) {
-      return `Просмотр хода ${currentPly}/${totalPlies}`;
-    }
-    if (this.analysisMode) {
-      const turnName = rules.getTurn() === 'w' ? 'Белых' : 'Чёрных';
-      return `Обдумывание: ход ${turnName}`;
-    }
-    if (!isFinished) {
-      return '__PLAYER_TURN__';
-    }
-    return null;
   }
 }
