@@ -12,6 +12,7 @@ export class ChessToolbarView {
         this.elements.newGameButton.addEventListener('click', () => handlers.onNewGame());
         this.elements.analysisButton.addEventListener('click', () => handlers.onAnalysisToggle());
         this.elements.hintButton.addEventListener('click', () => handlers.onHintRequest());
+        this.elements.resignButton.addEventListener('click', () => handlers.onResign());
         this.elements.historyButton.addEventListener('click', () => handlers.onHistoryOpen());
         this.elements.navFirstButton.addEventListener('click', () => handlers.onNavFirst());
         this.elements.navPrevButton.addEventListener('click', () => handlers.onNavPrev());
@@ -59,7 +60,9 @@ export class ChessToolbarView {
     updateControlsState(state) {
         this.elements.analysisButton.classList.toggle('active', state.isAnalysisMode);
         this.elements.analysisButton.disabled = state.isReplayMode;
-        this.elements.hintButton.disabled = state.isThinking;
+        this.elements.hintButton.disabled = state.isThinking || state.isFinished || state.isReplayMode;
+        this.elements.resignButton.disabled =
+            state.isFinished || state.isReplayMode || state.isAnalysisMode || !state.hasMoves;
         this.elements.navFirstButton.disabled = state.atStart;
         this.elements.navPrevButton.disabled = state.atStart;
         this.elements.navNextButton.disabled = state.atEnd;

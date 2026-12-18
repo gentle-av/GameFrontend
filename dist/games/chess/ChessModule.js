@@ -55,6 +55,10 @@ export class ChessModule {
         hintBtn.type = 'button';
         hintBtn.className = 'chess-btn';
         hintBtn.textContent = 'Подсказка';
+        const resignBtn = document.createElement('button');
+        resignBtn.type = 'button';
+        resignBtn.className = 'chess-btn chess-btn-danger';
+        resignBtn.textContent = 'Сдаться';
         const historyBtn = document.createElement('button');
         historyBtn.type = 'button';
         historyBtn.className = 'chess-btn';
@@ -63,7 +67,7 @@ export class ChessModule {
         newGameBtn.type = 'button';
         newGameBtn.className = 'chess-btn chess-btn-primary';
         newGameBtn.textContent = 'Новая партия';
-        controls.append(levelSelect, colorBtn, analysisBtn, hintBtn, historyBtn, newGameBtn);
+        controls.append(levelSelect, colorBtn, analysisBtn, hintBtn, resignBtn, historyBtn, newGameBtn);
         const hud = document.createElement('div');
         hud.className = 'chess-hud';
         const eloEl = this.createStatBox(hud, 'Рейтинг / Движок');
@@ -97,6 +101,7 @@ export class ChessModule {
             colorButton: colorBtn,
             analysisButton: analysisBtn,
             hintButton: hintBtn,
+            resignButton: resignBtn,
             historyButton: historyBtn,
             newGameButton: newGameBtn,
             eloElement: eloEl,

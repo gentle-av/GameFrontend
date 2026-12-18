@@ -33,6 +33,7 @@ export class ChessGame {
             onNewGame: () => this.startNewMatch(true),
             onAnalysisToggle: () => this.match.toggleAnalysis(this.playerColor, this.selectedLevel),
             onHintRequest: () => void this.match.requestHint(this.selectedLevel, this.toolbar.getStatus()),
+            onResign: () => this.match.resign(this.playerColor, this.selectedLevel, this.unlockedLevel),
             onHistoryOpen: () => void this.historyModal.open(),
             onNavFirst: () => this.match.navigate((r, a, l, f, c) => this.match.navigator.goToFirst(r, a, l, f, c), this.playerColor),
             onNavPrev: () => this.match.navigate((r, a, l, f, c) => this.match.navigator.stepBackward(r, a, l, f, c), this.playerColor),
@@ -114,6 +115,8 @@ export class ChessGame {
             isAnalysisMode: this.match.navigator.isAnalysisMode(),
             isReplayMode: this.match.navigator.isReplayMode(),
             isThinking: this.engine.isThinking(),
+            isFinished: this.match.isFinished(),
+            hasMoves: this.match.hasMoves(),
             atStart: navFlags.atStart,
             atEnd: navFlags.atEnd
         });
