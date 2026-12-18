@@ -2,16 +2,25 @@ import { DungeonAction } from '../core/Types.js';
 
 export class InputController {
   private onAction: (action: DungeonAction) => void;
+  private onZoomChange?: (scaleFactor: number, reset?: boolean) => void;
   private swipeStartX: number | null = null;
   private swipeStartY: number | null = null;
   private pointerDownX: number | null = null;
   private pointerDownY: number | null = null;
   private pointerDownTime: number = 0;
   private didSwipe: boolean = false;
+  private activePointers: Map<number, { x: number; y: number }> = new Map();
+  private lastPinchDist: number | null = null;
+  private wasPinching: boolean = false;
   private abortController: AbortController = new AbortController();
 
-  constructor(onAction: (action: DungeonAction) => void, touchTarget?: HTMLElement | null) {
+  constructor(
+    onAction: (action: DungeonAction) => void,
+    touchTarget?: HTMLElement | null,
+    onZoomChange?: (scaleFactor: number, reset?: boolean) => void
+  ) {
     this.onAction = onAction;
+    this.onZoomChange = onZoomChange;
     const { signal } = this.abortController;
     window.addEventListener('keydown', (event: KeyboardEvent) => this.handleKeyDown(event), {
       signal
@@ -33,6 +42,21 @@ export class InputController {
   }
 
   private handleKeyDown(event: KeyboardEvent): void {
+    if (event.code === 'Equal' || event.code === 'NumpadAdd') {
+      event.preventDefault();
+      this.onZoomChange?.(1.15);
+      return;
+    }
+    if (event.code === 'Minus' || event.code === 'NumpadSubtract') {
+      event.preventDefault();
+      this.onZoomChange?.(1 / 1.15);
+      return;
+    }
+    if (event.code === 'Digit0' || event.code === 'Numpad0') {
+      event.preventDefault();
+      this.onZoomChange?.(1, true);
+      return;
+    }
     const keyMap: Record<string, DungeonAction> = {
       ArrowUp: 'UP',
       KeyW: 'UP',
@@ -54,8 +78,27 @@ export class InputController {
 
   private bindTouchGestures(target: HTMLElement, signal: AbortSignal): void {
     target.addEventListener(
+      'wheel',
+      (event: WheelEvent) => {
+        event.preventDefault();
+        const factor = event.deltaY < 0 ? 1.12 : 1 / 1.12;
+        this.onZoomChange?.(factor);
+      },
+      { passive: false, signal }
+    );
+    target.addEventListener(
       'pointerdown',
       (event: PointerEvent) => {
+        this.activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        if (this.activePointers.size >= 2) {
+          this.wasPinching = true;
+          this.lastPinchDist = this.getPinchDistance();
+          this.swipeStartX = null;
+          this.swipeStartY = null;
+          return;
+        }
+        this.wasPinching = false;
+        this.lastPinchDist = null;
         this.swipeStartX = event.clientX;
         this.swipeStartY = event.clientY;
         this.pointerDownX = event.clientX;
@@ -68,7 +111,23 @@ export class InputController {
     target.addEventListener(
       'pointermove',
       (event: PointerEvent) => {
-        if (this.swipeStartX === null || this.swipeStartY === null) {
+        if (this.activePointers.has(event.pointerId)) {
+          this.activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        }
+        if (this.activePointers.size >= 2) {
+          const dist = this.getPinchDistance();
+          if (dist !== null && this.lastPinchDist !== null && this.lastPinchDist > 0) {
+            const ratio = dist / this.lastPinchDist;
+            if (Math.abs(ratio - 1) > 0.005) {
+              this.onZoomChange?.(ratio);
+              this.lastPinchDist = dist;
+            }
+          } else {
+            this.lastPinchDist = dist;
+          }
+          return;
+        }
+        if (this.wasPinching || this.swipeStartX === null || this.swipeStartY === null) {
           return;
         }
         const dx = event.clientX - this.swipeStartX;
@@ -85,9 +144,12 @@ export class InputController {
       },
       { signal }
     );
-    target.addEventListener(
-      'pointerup',
-      (event: PointerEvent) => {
+    const handlePointerEnd = (event: PointerEvent, isCancel: boolean): void => {
+      this.activePointers.delete(event.pointerId);
+      if (this.activePointers.size < 2) {
+        this.lastPinchDist = null;
+      }
+      if (!isCancel && !this.wasPinching && this.activePointers.size === 0) {
         if (this.pointerDownX !== null && this.pointerDownY !== null) {
           const totalDx = event.clientX - this.pointerDownX;
           const totalDy = event.clientY - this.pointerDownY;
@@ -96,22 +158,30 @@ export class InputController {
             this.emit('WAIT', 8);
           }
         }
+      }
+      if (this.activePointers.size === 0) {
+        this.wasPinching = false;
         this.swipeStartX = null;
         this.swipeStartY = null;
         this.pointerDownX = null;
         this.pointerDownY = null;
-      },
-      { signal }
-    );
+      }
+    };
+    target.addEventListener('pointerup', (event: PointerEvent) => handlePointerEnd(event, false), {
+      signal
+    });
     target.addEventListener(
       'pointercancel',
-      () => {
-        this.swipeStartX = null;
-        this.swipeStartY = null;
-        this.pointerDownX = null;
-        this.pointerDownY = null;
-      },
+      (event: PointerEvent) => handlePointerEnd(event, true),
       { signal }
     );
+  }
+
+  private getPinchDistance(): number | null {
+    if (this.activePointers.size < 2) {
+      return null;
+    }
+    const pts = Array.from(this.activePointers.values());
+    return Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
   }
 }

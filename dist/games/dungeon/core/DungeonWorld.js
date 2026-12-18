@@ -99,9 +99,6 @@ export class DungeonWorld {
         }
         const targetX = this.player.x + delta.x;
         const targetY = this.player.y + delta.y;
-        if (!this.isWalkable(targetX, targetY)) {
-            return false;
-        }
         const targetEnemy = this.enemies.find(enemy => enemy.x === targetX && enemy.y === targetY);
         if (targetEnemy) {
             this.turnCount += 1;
@@ -110,6 +107,9 @@ export class DungeonWorld {
             this.processEnemyTurns(now);
             this.updateVisibility();
             return true;
+        }
+        if (!this.isWalkable(targetX, targetY)) {
+            return false;
         }
         this.turnCount += 1;
         this.player.x = targetX;
@@ -166,7 +166,7 @@ export class DungeonWorld {
             this.addFloatingText(x, y, 'КЛЮЧ!', '#fabd2f', now);
         }
         else if (item.kind === 'POTION') {
-            const healed = Math.min(this.player.maxHp - this.player.hp, 7);
+            const healed = Math.min(this.player.maxHp - this.player.hp, 8);
             this.player.hp += healed;
             this.score += 15;
             this.addFloatingText(x, y, healed > 0 ? `+${healed} HP` : 'MAX HP', '#b8bb26', now);
@@ -178,8 +178,10 @@ export class DungeonWorld {
         }
         else if (item.kind === 'SHIELD') {
             this.player.def += 1;
+            const healed = Math.min(this.player.maxHp - this.player.hp, 4);
+            this.player.hp += healed;
             this.score += 35;
-            this.addFloatingText(x, y, '+1 ЗАЩ', '#83a598', now);
+            this.addFloatingText(x, y, healed > 0 ? `+1 ЗАЩ • +${healed} HP` : '+1 ЗАЩ', '#83a598', now);
         }
     }
     advanceFloor(now) {
@@ -191,27 +193,42 @@ export class DungeonWorld {
         this.addFloatingText(this.player.x, this.player.y, `ЭТАЖ ${this.floor}`, '#d3869b', now);
     }
     processEnemyTurns(now) {
+        let attacksThisTurn = 0;
+        const maxAttacksPerTurn = 2;
         for (const enemy of this.enemies) {
             if (this.isDead) {
                 break;
             }
+            if (this.visibility[enemy.y][enemy.x] !== 'VISIBLE') {
+                if (enemy.kind === 'SLIME' && Math.random() < 0.35) {
+                    this.moveEnemyRandomly(enemy);
+                }
+                continue;
+            }
             const dist = Math.hypot(this.player.x - enemy.x, this.player.y - enemy.y);
             const manhattan = Math.abs(this.player.x - enemy.x) + Math.abs(this.player.y - enemy.y);
             if (enemy.kind === 'MAGE') {
-                this.processMageTurn(enemy, manhattan, dist, now);
+                if (this.processMageTurn(enemy, manhattan, dist, attacksThisTurn < maxAttacksPerTurn, now)) {
+                    attacksThisTurn += 1;
+                }
                 continue;
             }
             if (enemy.kind === 'GHOST') {
-                this.processGhostTurn(enemy, manhattan, dist, now);
+                if (this.processGhostTurn(enemy, manhattan, dist, attacksThisTurn < maxAttacksPerTurn, now)) {
+                    attacksThisTurn += 1;
+                }
                 continue;
             }
             if (manhattan === 1) {
-                enemy.lungeX = (this.player.x - enemy.x) * 0.42;
-                enemy.lungeY = (this.player.y - enemy.y) * 0.42;
-                this.dealDamageToPlayer(enemy.atk, now);
+                if (attacksThisTurn < maxAttacksPerTurn) {
+                    enemy.lungeX = (this.player.x - enemy.x) * 0.42;
+                    enemy.lungeY = (this.player.y - enemy.y) * 0.42;
+                    this.dealDamageToPlayer(enemy.atk, now);
+                    attacksThisTurn += 1;
+                }
                 continue;
             }
-            const aggroRange = enemy.kind === 'SLIME' ? 3.5 : enemy.kind === 'BOSS' ? 4.8 : 4.2;
+            const aggroRange = enemy.kind === 'SLIME' ? 3.5 : enemy.kind === 'BOSS' ? 5.2 : 4.4;
             if (dist <= aggroRange && this.hasLineOfSight(enemy.x, enemy.y, this.player.x, this.player.y)) {
                 this.moveEnemyTowardPlayer(enemy, false);
             }
@@ -220,10 +237,14 @@ export class DungeonWorld {
             }
         }
     }
-    processMageTurn(enemy, manhattan, dist, now) {
+    processMageTurn(enemy, manhattan, dist, canAttack, now) {
         const aligned = enemy.x === this.player.x || enemy.y === this.player.y;
         const hasSight = this.hasLineOfSight(enemy.x, enemy.y, this.player.x, this.player.y);
-        if (aligned && manhattan >= 2 && manhattan <= 3 && hasSight) {
+        const clearShot = aligned && hasSight && this.isProjectilePathClear(enemy.x, enemy.y, this.player.x, this.player.y);
+        if (clearShot && manhattan >= 2 && manhattan <= 3) {
+            if (!canAttack) {
+                return false;
+            }
             this.projectiles.push({
                 fromX: enemy.x,
                 fromY: enemy.y,
@@ -234,35 +255,71 @@ export class DungeonWorld {
                 durationMs: 220
             });
             this.dealDamageToPlayer(enemy.atk, now);
-            return;
+            return true;
         }
         if (manhattan === 1) {
-            const retreatX = enemy.x + Math.sign(enemy.x - this.player.x);
-            const retreatY = enemy.y + Math.sign(enemy.y - this.player.y);
-            if (this.canEnemyOccupy(retreatX, retreatY, false)) {
-                enemy.x = retreatX;
-                enemy.y = retreatY;
-                return;
+            const retreatDirs = [
+                { x: Math.sign(enemy.x - this.player.x), y: Math.sign(enemy.y - this.player.y) },
+                { x: 0, y: 1 },
+                { x: 0, y: -1 },
+                { x: 1, y: 0 },
+                { x: -1, y: 0 }
+            ];
+            for (const dir of retreatDirs) {
+                if (dir.x === 0 && dir.y === 0) {
+                    continue;
+                }
+                const rx = enemy.x + dir.x;
+                const ry = enemy.y + dir.y;
+                const newDist = Math.abs(rx - this.player.x) + Math.abs(ry - this.player.y);
+                if (newDist > 1 && this.canEnemyOccupy(rx, ry, false)) {
+                    enemy.x = rx;
+                    enemy.y = ry;
+                    return false;
+                }
+            }
+            if (!canAttack) {
+                return false;
             }
             enemy.lungeX = (this.player.x - enemy.x) * 0.35;
             enemy.lungeY = (this.player.y - enemy.y) * 0.35;
             this.dealDamageToPlayer(Math.max(1, enemy.atk - 1), now);
-            return;
+            return true;
         }
         if (dist <= 4.3 && hasSight) {
             this.moveEnemyTowardPlayer(enemy, false);
         }
+        return false;
     }
-    processGhostTurn(enemy, manhattan, dist, now) {
-        if (manhattan === 1) {
+    processGhostTurn(enemy, manhattan, dist, canAttack, now) {
+        const insideWall = this.tiles[enemy.y][enemy.x] === 'WALL';
+        if (manhattan === 1 && !insideWall) {
+            if (!canAttack) {
+                return false;
+            }
             enemy.lungeX = (this.player.x - enemy.x) * 0.44;
             enemy.lungeY = (this.player.y - enemy.y) * 0.44;
             this.dealDamageToPlayer(enemy.atk, now);
-            return;
+            return true;
         }
         if (dist <= 4.1) {
             this.moveEnemyTowardPlayer(enemy, true);
         }
+        return false;
+    }
+    isProjectilePathClear(x0, y0, x1, y1) {
+        const stepX = Math.sign(x1 - x0);
+        const stepY = Math.sign(y1 - y0);
+        let cx = x0 + stepX;
+        let cy = y0 + stepY;
+        while (cx !== x1 || cy !== y1) {
+            if (this.enemies.some(other => other.x === cx && other.y === cy)) {
+                return false;
+            }
+            cx += stepX;
+            cy += stepY;
+        }
+        return true;
     }
     dealDamageToPlayer(rawAtk, now) {
         const dmg = Math.max(1, rawAtk - this.player.def);

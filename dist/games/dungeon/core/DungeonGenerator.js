@@ -18,7 +18,7 @@ export class DungeonGenerator {
             `${exitPos.x},${exitPos.y}`
         ]);
         const items = [];
-        const hasBoss = floor >= 3;
+        const hasBoss = floor >= 6;
         if (!hasBoss) {
             const keyRoom = rooms[Math.max(1, Math.floor(rooms.length / 2))];
             const keySpot = this.pickFreeCellInRoom(tiles, keyRoom, occupied);
@@ -216,7 +216,7 @@ export class DungeonGenerator {
         return index % 2 === 0 ? 'SKELETON' : 'SLIME';
     }
     createEnemy(kind, pos, floor) {
-        const scale = Math.floor((floor - 1) / 2);
+        const scale = Math.floor((floor - 1) / 3);
         if (kind === 'BOSS') {
             const hp = 18 + scale * 4;
             return {
@@ -254,7 +254,7 @@ export class DungeonGenerator {
             };
         }
         if (kind === 'GHOST') {
-            const hp = 7 + scale * 2;
+            const hp = 6 + scale * 2;
             return {
                 id: this.nextEntityId++,
                 kind,
@@ -264,7 +264,7 @@ export class DungeonGenerator {
                 prevY: pos.y,
                 hp,
                 maxHp: hp,
-                atk: 4 + scale,
+                atk: 3 + scale,
                 def: 0,
                 scoreValue: 60 * floor,
                 lungeX: 0,
@@ -282,7 +282,7 @@ export class DungeonGenerator {
                 prevY: pos.y,
                 hp,
                 maxHp: hp,
-                atk: 4 + scale,
+                atk: 3 + scale,
                 def: 0,
                 scoreValue: 55 * floor,
                 lungeX: 0,

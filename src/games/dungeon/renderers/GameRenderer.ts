@@ -10,6 +10,10 @@ export class GameRenderer {
   private cols: number;
   private rows: number;
   private gridSize: number = 27;
+  private userZoom: number;
+  private smoothZoom: number;
+  private readonly minZoom: number = 1.0;
+  private readonly maxZoom: number = 3.2;
   private boardRenderer: DungeonBoardRenderer;
   private entityRenderer: EntityRenderer;
   private gameOverRenderer: GameOverRenderer;
@@ -23,6 +27,8 @@ export class GameRenderer {
       throw new Error('2D context unavailable');
     }
     this.ctx = context;
+    this.userZoom = this.getDefaultZoom();
+    this.smoothZoom = this.userZoom;
     this.boardRenderer = new DungeonBoardRenderer();
     this.entityRenderer = new EntityRenderer();
     this.gameOverRenderer = new GameOverRenderer();
@@ -30,17 +36,65 @@ export class GameRenderer {
     window.addEventListener('resize', () => this.setupResolution());
   }
 
+  private getDefaultZoom(): number {
+    const isMobileViewport = window.innerWidth <= 920 || window.innerHeight <= 540;
+    return isMobileViewport ? 1.85 : 1.0;
+  }
+
+  public adjustZoom(factor: number, reset: boolean = false): void {
+    if (reset) {
+      this.userZoom = this.getDefaultZoom();
+      return;
+    }
+    this.userZoom = Math.min(this.maxZoom, Math.max(this.minZoom, this.userZoom * factor));
+  }
+
   private setupResolution(): void {
     const rect = this.canvas.getBoundingClientRect();
     const displayWidth = rect.width > 0 ? rect.width : 960;
+    const displayHeight =
+      rect.height > 0 ? rect.height : Math.round((displayWidth * this.rows) / this.cols);
     const dpr = window.devicePixelRatio || 1;
     const pixelWidth = Math.round(displayWidth * dpr);
-    const pixelHeight = Math.round((pixelWidth * this.rows) / this.cols);
+    const pixelHeight = Math.round(displayHeight * dpr);
     if (this.canvas.width !== pixelWidth || this.canvas.height !== pixelHeight) {
       this.canvas.width = pixelWidth;
       this.canvas.height = pixelHeight;
     }
-    this.gridSize = pixelWidth / this.cols;
+  }
+
+  private getCameraTransform(playerVisualPos: Point): {
+    offsetX: number;
+    offsetY: number;
+    worldWidth: number;
+    worldHeight: number;
+  } {
+    this.smoothZoom += (this.userZoom - this.smoothZoom) * 0.25;
+    if (Math.abs(this.userZoom - this.smoothZoom) < 0.002) {
+      this.smoothZoom = this.userZoom;
+    }
+    const viewW = this.canvas.width;
+    const viewH = this.canvas.height;
+    const baseTileSize = Math.min(viewW / this.cols, viewH / this.rows);
+    this.gridSize = baseTileSize * this.smoothZoom;
+    const worldWidth = this.cols * this.gridSize;
+    const worldHeight = this.rows * this.gridSize;
+    const focusX = (playerVisualPos.x + 0.5) * this.gridSize;
+    const focusY = (playerVisualPos.y + 0.5) * this.gridSize;
+    const offsetX =
+      worldWidth <= viewW
+        ? (viewW - worldWidth) / 2
+        : Math.min(0, Math.max(viewW - worldWidth, viewW / 2 - focusX));
+    const offsetY =
+      worldHeight <= viewH
+        ? (viewH - worldHeight) / 2
+        : Math.min(0, Math.max(viewH - worldHeight, viewH / 2 - focusY));
+    return {
+      offsetX,
+      offsetY,
+      worldWidth,
+      worldHeight
+    };
   }
 
   public render(
@@ -59,8 +113,11 @@ export class GameRenderer {
       x: player.prevX + (player.x - player.prevX) * t + lunge.x * lungeDecay,
       y: player.prevY + (player.y - player.prevY) * t + lunge.y * lungeDecay
     };
+    const camera = this.getCameraTransform(playerVisualPos);
     const visibility = world.getVisibility();
     this.ctx.save();
+    this.ctx.fillStyle = '#141617';
+    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
     if (deathProgress > 0 && deathProgress < 0.14) {
       const intensity = (1 - deathProgress / 0.14) * this.gridSize * 0.4;
       this.ctx.translate(
@@ -68,10 +125,12 @@ export class GameRenderer {
         Math.sin(deathProgress * 230) * intensity
       );
     }
+    this.ctx.save();
+    this.ctx.translate(camera.offsetX, camera.offsetY);
     this.boardRenderer.render(
       this.ctx,
-      this.canvas.width,
-      this.canvas.height,
+      camera.worldWidth,
+      camera.worldHeight,
       this.cols,
       this.rows,
       this.gridSize,
@@ -114,12 +173,14 @@ export class GameRenderer {
       this.gridSize,
       now
     );
+    this.ctx.restore();
     if (deathProgress > 0) {
+      const uiScale = Math.min(this.canvas.width / this.cols, this.canvas.height / this.rows);
       this.gameOverRenderer.render(
         this.ctx,
         this.canvas.width,
         this.canvas.height,
-        this.gridSize,
+        uiScale,
         world.getFloor(),
         world.getScore(),
         deathProgress
