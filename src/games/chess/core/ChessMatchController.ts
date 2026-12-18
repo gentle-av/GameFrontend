@@ -294,7 +294,7 @@ export class ChessMatchController {
     this.callbacks.onScoreChanged(item.score, null);
     this.callbacks.onSyncUi();
     this.startLoop(item.player_color === 'b' ? 'b' : 'w');
-    this.callbacks.onStatus(`Просмотр партии (Ур. ${item.level}): используйте < >`);
+    this.callbacks.onStatus(`Повтор партии (Ур. ${item.level})`);
   }
 
   private executeMove(
