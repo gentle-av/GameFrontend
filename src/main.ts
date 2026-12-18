@@ -5,6 +5,8 @@ import { TetrisModule } from './games/tetris/TetrisModule.js';
 import { DungeonModule } from './games/dungeon/DungeonModule.js';
 import { AuthService, AuthUser } from './auth/AuthService.js';
 import { AuthModal } from './auth/AuthModal.js';
+import { StatsService } from './stats/StatsService.js';
+import { StatsModal } from './stats/StatsModal.js';
 
 function bindAutoHideScrollbars(): void {
   const timers = new WeakMap<HTMLElement, number>();
@@ -34,10 +36,18 @@ function bindAutoHideScrollbars(): void {
 function renderAuthBar(
   container: HTMLElement,
   user: AuthUser | null,
-  authService: AuthService
+  authService: AuthService,
+  statsModal: StatsModal
 ): void {
   container.innerHTML = '';
   if (user) {
+    const statsBtn = document.createElement('button');
+    statsBtn.type = 'button';
+    statsBtn.className = 'auth-btn';
+    statsBtn.textContent = 'Статистика';
+    statsBtn.addEventListener('click', () => {
+      void statsModal.open();
+    });
     const badge = document.createElement('span');
     badge.className = 'auth-user-badge';
     badge.textContent = user.username;
@@ -48,7 +58,7 @@ function renderAuthBar(
     logoutBtn.addEventListener('click', () => {
       void authService.logout();
     });
-    container.append(badge, logoutBtn);
+    container.append(statsBtn, badge, logoutBtn);
   }
 }
 
@@ -65,9 +75,11 @@ async function bootstrap(): Promise<void> {
   }
   const authService = new AuthService();
   const authModal = new AuthModal(authService);
+  const statsService = new StatsService(authService);
+  const statsModal = new StatsModal(statsService, authService);
   await authService.checkSession();
   if (authBar) {
-    authService.subscribe(user => renderAuthBar(authBar, user, authService));
+    authService.subscribe(user => renderAuthBar(authBar, user, authService, statsModal));
   }
   const registry = new GameRegistry();
   registry.register(new SnakeModule());
@@ -81,7 +93,8 @@ async function bootstrap(): Promise<void> {
     stage,
     closeBtn,
     authService,
-    authModal
+    authModal,
+    statsService
   );
   portal.init();
 }

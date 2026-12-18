@@ -66,7 +66,8 @@ export class DungeonModule {
         }
         container.appendChild(canvas);
     }
-    mount(container) {
+    mount(container, context) {
+        const initialBest = context?.stats?.user.best_score ?? 0;
         const app = document.createElement('div');
         app.className = 'dungeon-app';
         const hud = document.createElement('div');
@@ -75,6 +76,8 @@ export class DungeonModule {
         const statsEl = this.createStatBox(hud, 'Снаряжение');
         const floorEl = this.createStatBox(hud, 'Этаж');
         const scoreEl = this.createStatBox(hud, 'Счёт');
+        const bestEl = this.createStatBox(hud, 'Рекорд');
+        bestEl.textContent = initialBest.toString();
         const gameArea = document.createElement('div');
         gameArea.className = 'dungeon-game-area';
         const canvas = document.createElement('canvas');
@@ -86,7 +89,15 @@ export class DungeonModule {
         restartBtn.textContent = 'Играть снова';
         app.append(hud, gameArea, restartBtn);
         container.appendChild(app);
-        this.game = new DungeonGame(canvas, hpEl, statsEl, floorEl, scoreEl, restartBtn);
+        this.game = new DungeonGame(canvas, hpEl, statsEl, floorEl, scoreEl, bestEl, restartBtn, initialBest, (score, floor) => {
+            if (context) {
+                void context.onGameOver({ score, level: floor }).then(updated => {
+                    if (updated && this.game) {
+                        this.game.setBestScore(updated.user.best_score);
+                    }
+                });
+            }
+        });
         const infoBtn = document.createElement('button');
         infoBtn.type = 'button';
         infoBtn.className = 'game-modal-action-btn';

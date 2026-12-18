@@ -1,6 +1,7 @@
 import { AuthModal } from '../auth/AuthModal.js';
 import { AuthService, AuthUser } from '../auth/AuthService.js';
-import { GameModule } from './GameModule.js';
+import { StatsService } from '../stats/StatsService.js';
+import { GameModule, GameRuntimeContext } from './GameModule.js';
 import { GameRegistry } from './GameRegistry.js';
 
 export class PortalApp {
@@ -12,6 +13,7 @@ export class PortalApp {
   private closeButton: HTMLButtonElement;
   private authService: AuthService;
   private authModal: AuthModal;
+  private statsService: StatsService;
   private activeGame: GameModule | null = null;
   private pendingGameId: string | null = null;
 
@@ -23,7 +25,8 @@ export class PortalApp {
     stageElement: HTMLElement,
     closeButton: HTMLButtonElement,
     authService: AuthService,
-    authModal: AuthModal
+    authModal: AuthModal,
+    statsService: StatsService
   ) {
     this.registry = registry;
     this.lobbyElement = lobbyElement;
@@ -33,6 +36,7 @@ export class PortalApp {
     this.closeButton = closeButton;
     this.authService = authService;
     this.authModal = authModal;
+    this.statsService = statsService;
     this.closeButton.addEventListener('click', () => this.closeModal());
     this.modalElement.addEventListener('click', (event: MouseEvent) => {
       if (event.target === this.modalElement) {
@@ -62,7 +66,7 @@ export class PortalApp {
     }
     this.authModal.close();
     if (initialId && this.registry.get(initialId)?.available) {
-      this.launchGame(initialId);
+      void this.launchGame(initialId);
     } else {
       this.closeModal();
     }
@@ -83,7 +87,7 @@ export class PortalApp {
     history.replaceState(null, '', window.location.pathname);
   }
 
-  public launchGame(id: string): void {
+  public async launchGame(id: string): Promise<void> {
     const module = this.registry.get(id);
     if (!module || !module.available) {
       return;
@@ -100,12 +104,26 @@ export class PortalApp {
     if (extraActions) {
       extraActions.innerHTML = '';
     }
+    const initialStats = await this.statsService.fetchStats(module.id);
+    if (this.activeGame) {
+      this.activeGame.unmount();
+    }
+    const context: GameRuntimeContext = {
+      stats: initialStats,
+      onGameOver: result =>
+        this.statsService.submitScore({
+          game_id: module.id,
+          score: result.score,
+          level: result.level,
+          lines: result.lines
+        })
+    };
     this.activeGame = module;
     document.body.classList.add('in-game');
     this.modalTitleElement.textContent = module.title.toUpperCase();
     this.stageElement.innerHTML = '';
     this.modalElement.classList.remove('hidden');
-    module.mount(this.stageElement);
+    module.mount(this.stageElement, context);
     history.replaceState(null, '', `#${module.id}`);
   }
 
@@ -121,7 +139,7 @@ export class PortalApp {
     if (this.pendingGameId) {
       const targetId = this.pendingGameId;
       this.pendingGameId = null;
-      this.launchGame(targetId);
+      void this.launchGame(targetId);
     }
   }
 
@@ -142,7 +160,9 @@ export class PortalApp {
       title.textContent = module.title;
       card.append(icon, title);
       if (module.available) {
-        card.addEventListener('click', () => this.launchGame(module.id));
+        card.addEventListener('click', () => {
+          void this.launchGame(module.id);
+        });
       }
       this.lobbyElement.appendChild(card);
     });

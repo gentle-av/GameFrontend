@@ -50,7 +50,8 @@ export class SnakeModule {
         }
         container.appendChild(canvas);
     }
-    mount(container) {
+    mount(container, context) {
+        const initialBest = context?.stats?.user.best_score ?? 0;
         const app = document.createElement('div');
         app.className = 'snake-app';
         const hud = document.createElement('div');
@@ -60,12 +61,17 @@ export class SnakeModule {
         const scoreEl = document.createElement('strong');
         scoreEl.textContent = '0';
         scoreWrap.appendChild(scoreEl);
+        const bestWrap = document.createElement('span');
+        bestWrap.textContent = 'Рекорд: ';
+        const bestEl = document.createElement('strong');
+        bestEl.textContent = initialBest.toString();
+        bestWrap.appendChild(bestEl);
         const levelWrap = document.createElement('span');
         levelWrap.textContent = 'Уровень: ';
         const levelEl = document.createElement('strong');
         levelEl.textContent = '1';
         levelWrap.appendChild(levelEl);
-        hud.append(scoreWrap, levelWrap);
+        hud.append(scoreWrap, bestWrap, levelWrap);
         const gameArea = document.createElement('div');
         gameArea.className = 'snake-game-area';
         const canvas = document.createElement('canvas');
@@ -77,7 +83,15 @@ export class SnakeModule {
         restartBtn.textContent = 'Играть снова';
         app.append(hud, gameArea, restartBtn);
         container.appendChild(app);
-        this.game = new SnakeGame(canvas, scoreEl, levelEl, restartBtn);
+        this.game = new SnakeGame(canvas, scoreEl, bestEl, levelEl, restartBtn, initialBest, (score, level) => {
+            if (context) {
+                void context.onGameOver({ score, level }).then(updated => {
+                    if (updated && this.game) {
+                        this.game.setBestScore(updated.user.best_score);
+                    }
+                });
+            }
+        });
         const infoBtn = document.createElement('button');
         infoBtn.type = 'button';
         infoBtn.className = 'game-modal-action-btn';

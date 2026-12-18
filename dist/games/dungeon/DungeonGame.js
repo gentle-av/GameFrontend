@@ -2,7 +2,8 @@ import { DungeonWorld } from './core/DungeonWorld.js';
 import { InputController } from './input/InputController.js';
 import { GameRenderer } from './renderers/GameRenderer.js';
 export class DungeonGame {
-    constructor(canvas, hpElement, statsElement, floorElement, scoreElement, restartButton) {
+    constructor(canvas, hpElement, statsElement, floorElement, scoreElement, bestScoreElement, restartButton, initialBestScore = 0, onGameOver) {
+        this.bestScore = 0;
         this.inputController = null;
         this.rafId = null;
         this.stepAnimStart = 0;
@@ -16,11 +17,18 @@ export class DungeonGame {
         this.statsElement = statsElement;
         this.floorElement = floorElement;
         this.scoreElement = scoreElement;
+        this.bestScoreElement = bestScoreElement;
         this.restartButton = restartButton;
+        this.bestScore = initialBestScore;
+        this.onGameOverCallback = onGameOver;
         this.world = new DungeonWorld();
         this.renderer = new GameRenderer(canvas, this.world.cols, this.world.rows);
         this.inputController = new InputController(action => this.handleAction(action), canvas);
         this.restartButton.addEventListener('click', () => this.start());
+    }
+    setBestScore(best) {
+        this.bestScore = Math.max(this.bestScore, best);
+        this.bestScoreElement.textContent = this.bestScore.toString();
     }
     setPaused(paused) {
         this.isPaused = paused;
@@ -95,6 +103,7 @@ export class DungeonGame {
         if (this.world.isGameOver()) {
             this.deathStartTime = now;
             this.restartButton.classList.remove('hidden');
+            this.onGameOverCallback?.(this.world.getScore(), this.world.getFloor());
             if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
                 navigator.vibrate([45, 30, 85]);
             }
@@ -102,11 +111,16 @@ export class DungeonGame {
     }
     updateHud() {
         const player = this.world.getPlayer();
+        const currentScore = this.world.getScore();
+        if (currentScore > this.bestScore) {
+            this.bestScore = currentScore;
+        }
         const keyTag = player.hasKey ? ' • 🔑' : '';
         this.hpElement.textContent = `${player.hp}/${player.maxHp}`;
         this.statsElement.textContent = `⚔${player.atk} 🛡${player.def}${keyTag}`;
         this.floorElement.textContent = this.world.getFloor().toString();
-        this.scoreElement.textContent = this.world.getScore().toString();
+        this.scoreElement.textContent = currentScore.toString();
+        this.bestScoreElement.textContent = this.bestScore.toString();
     }
 }
 //# sourceMappingURL=DungeonGame.js.map

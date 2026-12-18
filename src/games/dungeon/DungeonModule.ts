@@ -1,4 +1,4 @@
-import { GameModule } from '../../portal/GameModule.js';
+import { GameModule, GameRuntimeContext } from '../../portal/GameModule.js';
 import { GameHelpModal, HelpEntry } from '../../portal/GameHelpModal.js';
 import { DungeonGame } from './DungeonGame.js';
 import { DungeonBoardRenderer } from './renderers/DungeonBoardRenderer.js';
@@ -13,7 +13,6 @@ export class DungeonModule implements GameModule {
   public readonly available = true;
   private game: DungeonGame | null = null;
   private helpModal: GameHelpModal | null = null;
-
   public renderIcon(container: HTMLElement): void {
     const canvas = document.createElement('canvas');
     canvas.className = 'game-card-icon-canvas';
@@ -98,7 +97,8 @@ export class DungeonModule implements GameModule {
     container.appendChild(canvas);
   }
 
-  public mount(container: HTMLElement): void {
+  public mount(container: HTMLElement, context?: GameRuntimeContext): void {
+    const initialBest = context?.stats?.user.best_score ?? 0;
     const app = document.createElement('div');
     app.className = 'dungeon-app';
     const hud = document.createElement('div');
@@ -107,6 +107,8 @@ export class DungeonModule implements GameModule {
     const statsEl = this.createStatBox(hud, 'Снаряжение');
     const floorEl = this.createStatBox(hud, 'Этаж');
     const scoreEl = this.createStatBox(hud, 'Счёт');
+    const bestEl = this.createStatBox(hud, 'Рекорд');
+    bestEl.textContent = initialBest.toString();
     const gameArea = document.createElement('div');
     gameArea.className = 'dungeon-game-area';
     const canvas = document.createElement('canvas');
@@ -118,7 +120,25 @@ export class DungeonModule implements GameModule {
     restartBtn.textContent = 'Играть снова';
     app.append(hud, gameArea, restartBtn);
     container.appendChild(app);
-    this.game = new DungeonGame(canvas, hpEl, statsEl, floorEl, scoreEl, restartBtn);
+    this.game = new DungeonGame(
+      canvas,
+      hpEl,
+      statsEl,
+      floorEl,
+      scoreEl,
+      bestEl,
+      restartBtn,
+      initialBest,
+      (score, floor) => {
+        if (context) {
+          void context.onGameOver({ score, level: floor }).then(updated => {
+            if (updated && this.game) {
+              this.game.setBestScore(updated.user.best_score);
+            }
+          });
+        }
+      }
+    );
     const infoBtn = document.createElement('button');
     infoBtn.type = 'button';
     infoBtn.className = 'game-modal-action-btn';

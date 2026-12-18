@@ -4,7 +4,8 @@ import { Tetromino } from './core/Tetromino.js';
 import { InputController } from './input/InputController.js';
 import { GameRenderer } from './renderers/GameRenderer.js';
 export class TetrisGame {
-    constructor(canvas, nextCanvas, scoreElement, levelElement, linesElement, restartButton) {
+    constructor(canvas, nextCanvas, scoreElement, bestScoreElement, levelElement, linesElement, restartButton, initialBestScore = 0, onGameOver) {
+        this.bestScore = 0;
         this.inputController = null;
         this.activePiece = null;
         this.nextType = 'T';
@@ -26,14 +27,21 @@ export class TetrisGame {
         this.rotationAnimDurationMs = 140;
         this.isPaused = false;
         this.scoreElement = scoreElement;
+        this.bestScoreElement = bestScoreElement;
         this.levelElement = levelElement;
         this.linesElement = linesElement;
         this.restartButton = restartButton;
+        this.bestScore = initialBestScore;
+        this.onGameOverCallback = onGameOver;
         this.board = new Board();
         this.levelManager = new LevelManager();
         this.renderer = new GameRenderer(canvas, nextCanvas);
         this.inputController = new InputController(action => this.handleAction(action), canvas);
         this.restartButton.addEventListener('click', () => this.start());
+    }
+    setBestScore(best) {
+        this.bestScore = Math.max(this.bestScore, best);
+        this.bestScoreElement.textContent = this.bestScore.toString();
     }
     setPaused(paused) {
         if (this.isPaused === paused) {
@@ -141,7 +149,7 @@ export class TetrisGame {
             this.activePiece.y += 1;
             this.lockDelayStart = null;
             if (this.softDropping) {
-                this.score += 1;
+                this.addScore(1);
                 this.updateHud();
             }
             return;
@@ -172,7 +180,7 @@ export class TetrisGame {
     finishLineClear(now) {
         const count = this.clearingLines.length;
         this.board.removeLines(this.clearingLines.map(line => line.y));
-        this.score += this.levelManager.addClearedLines(count);
+        this.addScore(this.levelManager.addClearedLines(count));
         this.clearingLines = [];
         this.lastDropTime = now;
         this.updateHud();
@@ -225,7 +233,7 @@ export class TetrisGame {
             const targetY = this.board.getGhostY(this.activePiece);
             const distance = Math.max(0, targetY - this.activePiece.y);
             this.activePiece.y = targetY;
-            this.score += distance * 2;
+            this.addScore(distance * 2);
             this.updateHud();
             this.lockActivePiece(performance.now());
         }
@@ -248,8 +256,15 @@ export class TetrisGame {
             }
         }
     }
+    addScore(points) {
+        this.score += points;
+        if (this.score > this.bestScore) {
+            this.bestScore = this.score;
+        }
+    }
     updateHud() {
         this.scoreElement.textContent = this.score.toString();
+        this.bestScoreElement.textContent = this.bestScore.toString();
         this.levelElement.textContent = this.levelManager.getLevel().toString();
         this.linesElement.textContent = this.levelManager.getLines().toString();
     }
@@ -261,6 +276,7 @@ export class TetrisGame {
             navigator.vibrate([50, 30, 90]);
         }
         this.restartButton.classList.remove('hidden');
+        this.onGameOverCallback?.(this.score, this.levelManager.getLevel(), this.levelManager.getLines());
     }
 }
 //# sourceMappingURL=TetrisGame.js.map

@@ -5,9 +5,10 @@ import { InputController } from './input/InputController.js';
 import { LevelManager } from './core/LevelManager.js';
 import { Snake } from './core/Snake.js';
 export class SnakeGame {
-    constructor(canvas, scoreElement, levelElement, restartButton) {
+    constructor(canvas, scoreElement, bestScoreElement, levelElement, restartButton, initialBestScore = 0, onGameOver) {
         this.tileCount = 20;
         this.gridSize = 20;
+        this.bestScore = 0;
         this.obstacles = [];
         this.score = 0;
         this.rafId = null;
@@ -20,8 +21,11 @@ export class SnakeGame {
         this.inputController = null;
         this.isPaused = false;
         this.scoreElement = scoreElement;
+        this.bestScoreElement = bestScoreElement;
         this.levelElement = levelElement;
         this.restartButton = restartButton;
+        this.bestScore = initialBestScore;
+        this.onGameOverCallback = onGameOver;
         this.snake = new Snake();
         this.food = new Food(this.tileCount);
         this.levelManager = new LevelManager();
@@ -32,6 +36,10 @@ export class SnakeGame {
                 this.snake.setDirection(direction);
         }, canvas);
         this.restartButton.addEventListener('click', () => this.start());
+    }
+    setBestScore(best) {
+        this.bestScore = Math.max(this.bestScore, best);
+        this.bestScoreElement.textContent = this.bestScore.toString();
     }
     setPaused(paused) {
         if (this.isPaused === paused) {
@@ -122,6 +130,9 @@ export class SnakeGame {
     }
     handleFoodEaten() {
         this.score += 10 * this.levelManager.getLevel();
+        if (this.score > this.bestScore) {
+            this.bestScore = this.score;
+        }
         this.snake.grow();
         this.renderer.triggerBite();
         if (this.snake.getLength() + 1 > this.levelManager.getMaxSnakeLength()) {
@@ -133,6 +144,7 @@ export class SnakeGame {
     }
     updateHud() {
         this.scoreElement.textContent = this.score.toString();
+        this.bestScoreElement.textContent = this.bestScore.toString();
         this.levelElement.textContent = this.levelManager.getLevel().toString();
     }
     endGame(collisionTarget) {
@@ -147,6 +159,7 @@ export class SnakeGame {
             navigator.vibrate([45, 30, 80]);
         }
         this.restartButton.classList.remove('hidden');
+        this.onGameOverCallback?.(this.score, this.levelManager.getLevel());
         if (this.rafId !== null) {
             cancelAnimationFrame(this.rafId);
         }

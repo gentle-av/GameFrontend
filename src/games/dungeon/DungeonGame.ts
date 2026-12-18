@@ -10,7 +10,10 @@ export class DungeonGame {
   private statsElement: HTMLElement;
   private floorElement: HTMLElement;
   private scoreElement: HTMLElement;
+  private bestScoreElement: HTMLElement;
   private restartButton: HTMLButtonElement;
+  private onGameOverCallback?: (score: number, floor: number) => void;
+  private bestScore: number = 0;
   private inputController: InputController | null = null;
   private rafId: number | null = null;
   private stepAnimStart: number = 0;
@@ -20,24 +23,34 @@ export class DungeonGame {
   private descentStartTime: number = 0;
   private readonly descentDurationMs: number = 360;
   private isPaused: boolean = false;
-
   constructor(
     canvas: HTMLCanvasElement,
     hpElement: HTMLElement,
     statsElement: HTMLElement,
     floorElement: HTMLElement,
     scoreElement: HTMLElement,
-    restartButton: HTMLButtonElement
+    bestScoreElement: HTMLElement,
+    restartButton: HTMLButtonElement,
+    initialBestScore: number = 0,
+    onGameOver?: (score: number, floor: number) => void
   ) {
     this.hpElement = hpElement;
     this.statsElement = statsElement;
     this.floorElement = floorElement;
     this.scoreElement = scoreElement;
+    this.bestScoreElement = bestScoreElement;
     this.restartButton = restartButton;
+    this.bestScore = initialBestScore;
+    this.onGameOverCallback = onGameOver;
     this.world = new DungeonWorld();
     this.renderer = new GameRenderer(canvas, this.world.cols, this.world.rows);
     this.inputController = new InputController(action => this.handleAction(action), canvas);
     this.restartButton.addEventListener('click', () => this.start());
+  }
+
+  public setBestScore(best: number): void {
+    this.bestScore = Math.max(this.bestScore, best);
+    this.bestScoreElement.textContent = this.bestScore.toString();
   }
 
   public setPaused(paused: boolean): void {
@@ -119,6 +132,7 @@ export class DungeonGame {
     if (this.world.isGameOver()) {
       this.deathStartTime = now;
       this.restartButton.classList.remove('hidden');
+      this.onGameOverCallback?.(this.world.getScore(), this.world.getFloor());
       if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
         navigator.vibrate([45, 30, 85]);
       }
@@ -127,10 +141,15 @@ export class DungeonGame {
 
   private updateHud(): void {
     const player = this.world.getPlayer();
+    const currentScore = this.world.getScore();
+    if (currentScore > this.bestScore) {
+      this.bestScore = currentScore;
+    }
     const keyTag = player.hasKey ? ' • 🔑' : '';
     this.hpElement.textContent = `${player.hp}/${player.maxHp}`;
     this.statsElement.textContent = `⚔${player.atk} 🛡${player.def}${keyTag}`;
     this.floorElement.textContent = this.world.getFloor().toString();
-    this.scoreElement.textContent = this.world.getScore().toString();
+    this.scoreElement.textContent = currentScore.toString();
+    this.bestScoreElement.textContent = this.bestScore.toString();
   }
 }

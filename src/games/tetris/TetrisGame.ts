@@ -10,9 +10,12 @@ export class TetrisGame {
   private levelManager: LevelManager;
   private renderer: GameRenderer;
   private scoreElement: HTMLElement;
+  private bestScoreElement: HTMLElement;
   private levelElement: HTMLElement;
   private linesElement: HTMLElement;
   private restartButton: HTMLButtonElement;
+  private onGameOverCallback?: (score: number, level: number, lines: number) => void;
+  private bestScore: number = 0;
   private inputController: InputController | null = null;
   private activePiece: Tetromino | null = null;
   private nextType: TetrominoType = 'T';
@@ -38,19 +41,30 @@ export class TetrisGame {
     canvas: HTMLCanvasElement,
     nextCanvas: HTMLCanvasElement,
     scoreElement: HTMLElement,
+    bestScoreElement: HTMLElement,
     levelElement: HTMLElement,
     linesElement: HTMLElement,
-    restartButton: HTMLButtonElement
+    restartButton: HTMLButtonElement,
+    initialBestScore: number = 0,
+    onGameOver?: (score: number, level: number, lines: number) => void
   ) {
     this.scoreElement = scoreElement;
+    this.bestScoreElement = bestScoreElement;
     this.levelElement = levelElement;
     this.linesElement = linesElement;
     this.restartButton = restartButton;
+    this.bestScore = initialBestScore;
+    this.onGameOverCallback = onGameOver;
     this.board = new Board();
     this.levelManager = new LevelManager();
     this.renderer = new GameRenderer(canvas, nextCanvas);
     this.inputController = new InputController(action => this.handleAction(action), canvas);
     this.restartButton.addEventListener('click', () => this.start());
+  }
+
+  public setBestScore(best: number): void {
+    this.bestScore = Math.max(this.bestScore, best);
+    this.bestScoreElement.textContent = this.bestScore.toString();
   }
 
   public setPaused(paused: boolean): void {
@@ -201,7 +215,7 @@ export class TetrisGame {
       this.activePiece.y += 1;
       this.lockDelayStart = null;
       if (this.softDropping) {
-        this.score += 1;
+        this.addScore(1);
         this.updateHud();
       }
       return;
@@ -233,7 +247,7 @@ export class TetrisGame {
   private finishLineClear(now: number): void {
     const count = this.clearingLines.length;
     this.board.removeLines(this.clearingLines.map(line => line.y));
-    this.score += this.levelManager.addClearedLines(count);
+    this.addScore(this.levelManager.addClearedLines(count));
     this.clearingLines = [];
     this.lastDropTime = now;
     this.updateHud();
@@ -282,7 +296,7 @@ export class TetrisGame {
       const targetY = this.board.getGhostY(this.activePiece);
       const distance = Math.max(0, targetY - this.activePiece.y);
       this.activePiece.y = targetY;
-      this.score += distance * 2;
+      this.addScore(distance * 2);
       this.updateHud();
       this.lockActivePiece(performance.now());
     }
@@ -307,8 +321,16 @@ export class TetrisGame {
     }
   }
 
+  private addScore(points: number): void {
+    this.score += points;
+    if (this.score > this.bestScore) {
+      this.bestScore = this.score;
+    }
+  }
+
   private updateHud(): void {
     this.scoreElement.textContent = this.score.toString();
+    this.bestScoreElement.textContent = this.bestScore.toString();
     this.levelElement.textContent = this.levelManager.getLevel().toString();
     this.linesElement.textContent = this.levelManager.getLines().toString();
   }
@@ -321,5 +343,10 @@ export class TetrisGame {
       navigator.vibrate([50, 30, 90]);
     }
     this.restartButton.classList.remove('hidden');
+    this.onGameOverCallback?.(
+      this.score,
+      this.levelManager.getLevel(),
+      this.levelManager.getLines()
+    );
   }
 }

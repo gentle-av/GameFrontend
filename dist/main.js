@@ -5,6 +5,8 @@ import { TetrisModule } from './games/tetris/TetrisModule.js';
 import { DungeonModule } from './games/dungeon/DungeonModule.js';
 import { AuthService } from './auth/AuthService.js';
 import { AuthModal } from './auth/AuthModal.js';
+import { StatsService } from './stats/StatsService.js';
+import { StatsModal } from './stats/StatsModal.js';
 function bindAutoHideScrollbars() {
     const timers = new WeakMap();
     window.addEventListener('scroll', (event) => {
@@ -24,9 +26,16 @@ function bindAutoHideScrollbars() {
         timers.set(target, timerId);
     }, true);
 }
-function renderAuthBar(container, user, authService) {
+function renderAuthBar(container, user, authService, statsModal) {
     container.innerHTML = '';
     if (user) {
+        const statsBtn = document.createElement('button');
+        statsBtn.type = 'button';
+        statsBtn.className = 'auth-btn';
+        statsBtn.textContent = 'Статистика';
+        statsBtn.addEventListener('click', () => {
+            void statsModal.open();
+        });
         const badge = document.createElement('span');
         badge.className = 'auth-user-badge';
         badge.textContent = user.username;
@@ -37,7 +46,7 @@ function renderAuthBar(container, user, authService) {
         logoutBtn.addEventListener('click', () => {
             void authService.logout();
         });
-        container.append(badge, logoutBtn);
+        container.append(statsBtn, badge, logoutBtn);
     }
 }
 async function bootstrap() {
@@ -53,15 +62,17 @@ async function bootstrap() {
     }
     const authService = new AuthService();
     const authModal = new AuthModal(authService);
+    const statsService = new StatsService(authService);
+    const statsModal = new StatsModal(statsService, authService);
     await authService.checkSession();
     if (authBar) {
-        authService.subscribe(user => renderAuthBar(authBar, user, authService));
+        authService.subscribe(user => renderAuthBar(authBar, user, authService, statsModal));
     }
     const registry = new GameRegistry();
     registry.register(new SnakeModule());
     registry.register(new TetrisModule());
     registry.register(new DungeonModule());
-    const portal = new PortalApp(registry, lobby, modal, modalTitle, stage, closeBtn, authService, authModal);
+    const portal = new PortalApp(registry, lobby, modal, modalTitle, stage, closeBtn, authService, authModal, statsService);
     portal.init();
 }
 if (document.readyState === 'loading') {

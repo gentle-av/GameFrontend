@@ -48,7 +48,8 @@ export class TetrisModule {
         }
         container.appendChild(canvas);
     }
-    mount(container) {
+    mount(container, context) {
+        const initialBest = context?.stats?.user.best_score ?? 0;
         const app = document.createElement('div');
         app.className = 'tetris-app';
         const layout = document.createElement('div');
@@ -68,6 +69,8 @@ export class TetrisModule {
         const statsBox = document.createElement('div');
         statsBox.className = 'tetris-panel tetris-stats';
         const scoreEl = this.createStatRow(statsBox, 'Счёт');
+        const bestEl = this.createStatRow(statsBox, 'Рекорд');
+        bestEl.textContent = initialBest.toString();
         const levelEl = this.createStatRow(statsBox, 'Уровень');
         const linesEl = this.createStatRow(statsBox, 'Линии');
         side.append(nextBox, statsBox);
@@ -78,7 +81,15 @@ export class TetrisModule {
         restartBtn.textContent = 'Играть снова';
         app.append(layout, restartBtn);
         container.appendChild(app);
-        this.game = new TetrisGame(canvas, nextCanvas, scoreEl, levelEl, linesEl, restartBtn);
+        this.game = new TetrisGame(canvas, nextCanvas, scoreEl, bestEl, levelEl, linesEl, restartBtn, initialBest, (score, level, lines) => {
+            if (context) {
+                void context.onGameOver({ score, level, lines }).then(updated => {
+                    if (updated && this.game) {
+                        this.game.setBestScore(updated.user.best_score);
+                    }
+                });
+            }
+        });
         const infoBtn = document.createElement('button');
         infoBtn.type = 'button';
         infoBtn.className = 'game-modal-action-btn';
