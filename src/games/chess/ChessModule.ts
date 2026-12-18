@@ -130,7 +130,7 @@ export class ChessModule implements GameModule {
         historyCloseButton: historyModal.closeBtn
       },
       initialUnlocked,
-      (score, unlockedLevel, movesCount) => {
+      (score: number, unlockedLevel: number, movesCount: number) => {
         if (context) {
           void context
             .onGameOver({ score, level: unlockedLevel, lines: movesCount })

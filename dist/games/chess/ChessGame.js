@@ -2,7 +2,11 @@ import { ChessRules } from './core/ChessRules.js';
 import { ChessEngineClient } from './core/ChessEngineClient.js';
 import { CHESS_LEVELS, getChessLevelInfo } from './core/ChessLevels.js';
 import { pickRandomChessPalette } from './core/ChessTheme.js';
+import { MoveTree } from './core/MoveTree.js';
+import { ChessInputController } from './input/ChessInputController.js';
 import { ChessBoardRenderer } from './renderers/ChessBoardRenderer.js';
+import { ChessHistoryModal } from './ui/ChessHistoryModal.js';
+import { MoveNotationRenderer } from './ui/MoveNotationRenderer.js';
 export class ChessGame {
     constructor(ui, initialUnlockedLevel = 1, onMatchFinished) {
         this.playerColor = 'w';
@@ -15,11 +19,6 @@ export class ChessGame {
         this.jumpFlashStart = 0;
         this.pendingPromotion = null;
         this.hintArrow = null;
-        this.rootNode = { id: 'root', parentId: null, uci: '', san: '', children: [] };
-        this.nodeMap = new Map();
-        this.currentNodeId = 'root';
-        this.preferredChildMap = new Map();
-        this.nextNodeSeq = 1;
         this.savedMatchUci = null;
         this.savedMatchSan = null;
         this.isAnalysisMode = false;
@@ -38,9 +37,18 @@ export class ChessGame {
         this.rules = new ChessRules();
         this.renderer = new ChessBoardRenderer(ui.canvas);
         this.engineClient = new ChessEngineClient();
-        this.resetTree();
+        this.moveTree = new MoveTree();
+        this.notationRenderer = new MoveNotationRenderer(ui.movesListElement, nodeId => this.navigateToNode(nodeId));
+        this.historyModal = new ChessHistoryModal(ui.historyOverlay, ui.historyListElement, ui.historyCloseButton, this.engineClient, item => this.loadReplayGame(item));
+        this.inputController = new ChessInputController(ui.canvas, ui.promotionOverlay, {
+            onBoardPointerDown: (x, y) => this.handleBoardClick(x, y),
+            onPromotionSelect: promo => this.completePromotion(promo),
+            onStepBackward: () => this.stepBackward(),
+            onStepForward: () => this.stepForward(),
+            canHandleKeyboard: () => !this.isPaused && !this.historyModal.isOpen()
+        });
         this.populateLevelSelector();
-        this.bindEvents();
+        this.bindToolbarEvents();
     }
     setUnlockedLevel(level) {
         this.unlockedLevel = Math.min(20, Math.max(this.unlockedLevel, level));
@@ -53,6 +61,7 @@ export class ChessGame {
     destroy() {
         this.gameGeneration += 1;
         this.abortController?.abort();
+        this.inputController.destroy();
         if (this.rafId !== null) {
             cancelAnimationFrame(this.rafId);
             this.rafId = null;
@@ -64,7 +73,7 @@ export class ChessGame {
         this.abortController = new AbortController();
         this.currentPalette = pickRandomChessPalette(this.currentPalette.id);
         this.rules.reset();
-        this.resetTree();
+        this.moveTree.reset();
         this.savedMatchUci = null;
         this.savedMatchSan = null;
         this.selectedSquare = null;
@@ -79,7 +88,7 @@ export class ChessGame {
         this.isThinking = false;
         this.isFinished = false;
         this.ui.promotionOverlay.classList.add('hidden');
-        this.ui.historyOverlay.classList.add('hidden');
+        this.historyModal.close();
         this.updateLevelInfo();
         this.updateColorButton();
         this.updateModeControls();
@@ -92,92 +101,6 @@ export class ChessGame {
         else {
             this.setStatus('Ваш ход (Белые)');
         }
-    }
-    resetTree() {
-        this.rootNode = { id: 'root', parentId: null, uci: '', san: '', children: [] };
-        this.nodeMap.clear();
-        this.nodeMap.set('root', this.rootNode);
-        this.preferredChildMap.clear();
-        this.currentNodeId = 'root';
-        this.nextNodeSeq = 1;
-    }
-    buildLinearTree(uciList, sanList) {
-        this.resetTree();
-        let parent = this.rootNode;
-        for (let i = 0; i < uciList.length; i++) {
-            const id = `n_${this.nextNodeSeq++}`;
-            const node = {
-                id,
-                parentId: parent.id,
-                uci: uciList[i],
-                san: sanList[i] ?? uciList[i],
-                children: []
-            };
-            parent.children.push(node);
-            this.nodeMap.set(id, node);
-            this.preferredChildMap.set(parent.id, id);
-            parent = node;
-        }
-        this.currentNodeId = parent.id;
-    }
-    appendOrSelectMoveNode(uci, san) {
-        const parent = this.nodeMap.get(this.currentNodeId) ?? this.rootNode;
-        const existing = parent.children.find(c => c.uci === uci);
-        if (existing) {
-            this.preferredChildMap.set(parent.id, existing.id);
-            this.currentNodeId = existing.id;
-            return existing;
-        }
-        const id = `n_${this.nextNodeSeq++}`;
-        const node = {
-            id,
-            parentId: parent.id,
-            uci,
-            san,
-            children: []
-        };
-        parent.children.push(node);
-        this.nodeMap.set(id, node);
-        this.preferredChildMap.set(parent.id, id);
-        this.currentNodeId = id;
-        return node;
-    }
-    getLineToNode(nodeId) {
-        const line = [];
-        let cursor = this.nodeMap.get(nodeId) ?? this.rootNode;
-        while (cursor.parentId !== null) {
-            line.unshift(cursor);
-            cursor = this.nodeMap.get(cursor.parentId) ?? this.rootNode;
-        }
-        return line;
-    }
-    getNextChildOnActiveLine(node) {
-        if (node.children.length === 0) {
-            return null;
-        }
-        const preferredId = this.preferredChildMap.get(node.id);
-        if (preferredId) {
-            const found = node.children.find(c => c.id === preferredId);
-            if (found) {
-                return found;
-            }
-        }
-        return node.children[0];
-    }
-    getEndOfActiveLine() {
-        let cursor = this.nodeMap.get(this.currentNodeId) ?? this.rootNode;
-        while (cursor.children.length > 0) {
-            const next = this.getNextChildOnActiveLine(cursor);
-            if (!next) {
-                break;
-            }
-            cursor = next;
-        }
-        return cursor;
-    }
-    isAtEndOfActiveLine() {
-        const cursor = this.nodeMap.get(this.currentNodeId) ?? this.rootNode;
-        return cursor.children.length === 0;
     }
     populateLevelSelector() {
         const select = this.ui.levelSelect;
@@ -198,7 +121,7 @@ export class ChessGame {
         select.value = this.selectedLevel.toString();
         this.ui.bestLevelElement.textContent = `${this.unlockedLevel}/20`;
     }
-    bindEvents() {
+    bindToolbarEvents() {
         this.ui.levelSelect.addEventListener('change', () => {
             const val = parseInt(this.ui.levelSelect.value, 10);
             if (!Number.isNaN(val) && val >= 1 && val <= this.unlockedLevel) {
@@ -220,46 +143,13 @@ export class ChessGame {
             void this.requestHintMove();
         });
         this.ui.historyButton.addEventListener('click', () => {
-            void this.openHistoryModal();
-        });
-        this.ui.historyCloseButton.addEventListener('click', () => {
-            this.ui.historyOverlay.classList.add('hidden');
-        });
-        this.ui.historyOverlay.addEventListener('click', (event) => {
-            if (event.target === this.ui.historyOverlay) {
-                this.ui.historyOverlay.classList.add('hidden');
-            }
+            void this.historyModal.open();
         });
         this.ui.navFirstButton.addEventListener('click', () => this.navigateToNode('root'));
         this.ui.navPrevButton.addEventListener('click', () => this.stepBackward());
         this.ui.navNextButton.addEventListener('click', () => this.stepForward());
         this.ui.navLastButton.addEventListener('click', () => {
-            this.navigateToNode(this.getEndOfActiveLine().id);
-        });
-        window.addEventListener('keydown', (event) => {
-            if (this.isPaused || !this.ui.historyOverlay.classList.contains('hidden')) {
-                return;
-            }
-            if (event.key === 'ArrowLeft') {
-                event.preventDefault();
-                this.stepBackward();
-            }
-            else if (event.key === 'ArrowRight') {
-                event.preventDefault();
-                this.stepForward();
-            }
-        });
-        this.ui.canvas.addEventListener('pointerdown', (event) => {
-            this.handleBoardClick(event.clientX, event.clientY);
-        });
-        const promoButtons = this.ui.promotionOverlay.querySelectorAll('[data-promo]');
-        promoButtons.forEach(btn => {
-            btn.addEventListener('click', () => {
-                const promo = btn.dataset.promo;
-                if (promo) {
-                    this.completePromotion(promo);
-                }
-            });
+            this.navigateToNode(this.moveTree.getEndOfActiveLine().id);
         });
     }
     toggleAnalysisMode() {
@@ -278,8 +168,8 @@ export class ChessGame {
         this.ui.promotionOverlay.classList.add('hidden');
         if (!this.isAnalysisMode) {
             this.isAnalysisMode = true;
-            const endNode = this.getEndOfActiveLine();
-            const matchLine = this.getLineToNode(endNode.id);
+            const endNode = this.moveTree.getEndOfActiveLine();
+            const matchLine = this.moveTree.getLineToNode(endNode.id);
             this.savedMatchUci = matchLine.map(n => n.uci);
             this.savedMatchSan = matchLine.map(n => n.san);
             this.setStatus('Обдумывание: ходите за обе стороны');
@@ -290,7 +180,7 @@ export class ChessGame {
             const restoreSan = this.savedMatchSan ?? [];
             this.savedMatchUci = null;
             this.savedMatchSan = null;
-            this.buildLinearTree(restoreUci, restoreSan);
+            this.moveTree.buildLinear(restoreUci, restoreSan);
             this.lastMove = this.rules.loadFromUciList(restoreUci, restoreUci.length);
             this.jumpFlashStart = performance.now();
             this.renderMoveList();
@@ -337,43 +227,32 @@ export class ChessGame {
         this.setStatus(`Подсказка: ${response.move}`);
     }
     stepBackward() {
-        const current = this.nodeMap.get(this.currentNodeId);
-        if (!current || current.parentId === null) {
-            return;
+        const parentId = this.moveTree.getParentId();
+        if (parentId !== null) {
+            this.navigateToNode(parentId);
         }
-        this.navigateToNode(current.parentId);
     }
     stepForward() {
-        const current = this.nodeMap.get(this.currentNodeId) ?? this.rootNode;
-        const next = this.getNextChildOnActiveLine(current);
-        if (!next) {
-            return;
+        const nextId = this.moveTree.getNextChildId();
+        if (nextId !== null) {
+            this.navigateToNode(nextId);
         }
-        this.navigateToNode(next.id);
     }
     navigateToNode(targetNodeId) {
-        const targetNode = this.nodeMap.get(targetNodeId);
-        if (!targetNode || targetNode.id === this.currentNodeId) {
+        const prevLastMove = this.lastMove;
+        const transition = this.moveTree.selectNode(targetNodeId);
+        if (!transition.changed) {
             return;
         }
-        const prevNode = this.nodeMap.get(this.currentNodeId) ?? this.rootNode;
-        const isStepForward = targetNode.parentId === prevNode.id;
-        const isStepBackward = prevNode.parentId === targetNode.id;
-        const undoneMove = isStepBackward ? this.lastMove : null;
-        const line = this.getLineToNode(targetNode.id);
-        for (let i = 0; i < line.length; i++) {
-            const parentId = line[i].parentId ?? 'root';
-            this.preferredChildMap.set(parentId, line[i].id);
-        }
-        this.currentNodeId = targetNode.id;
+        const undoneMove = transition.isStepBackward ? prevLastMove : null;
         this.selectedSquare = null;
         this.legalMovesForSelected = [];
         this.pendingPromotion = null;
         this.hintArrow = null;
         this.ui.promotionOverlay.classList.add('hidden');
-        const uciSeq = line.map(n => n.uci);
+        const uciSeq = transition.line.map(n => n.uci);
         this.lastMove = this.rules.loadFromUciList(uciSeq, uciSeq.length);
-        if (isStepForward && this.lastMove) {
+        if (transition.isStepForward && this.lastMove) {
             const movedPiece = this.rules.getPiece(this.lastMove.to.file, this.lastMove.to.rank);
             if (movedPiece) {
                 this.animation = {
@@ -385,7 +264,7 @@ export class ChessGame {
                 };
             }
         }
-        else if (isStepBackward && undoneMove) {
+        else if (transition.isStepBackward && undoneMove) {
             const returnedPiece = this.rules.getPiece(undoneMove.from.file, undoneMove.from.rank);
             const restoredSq = undoneMove.isEnPassant
                 ? { file: undoneMove.to.file, rank: undoneMove.from.rank }
@@ -411,13 +290,13 @@ export class ChessGame {
         }
         this.renderMoveList();
         this.updateModeControls();
-        const endNode = this.getEndOfActiveLine();
-        const totalPlies = this.getLineToNode(endNode.id).length;
+        const endNode = this.moveTree.getEndOfActiveLine();
+        const totalPlies = this.moveTree.getLineToNode(endNode.id).length;
         if (this.isReplayMode) {
-            this.setStatus(`Просмотр партии: ход ${line.length} из ${totalPlies}`);
+            this.setStatus(`Просмотр партии: ход ${transition.line.length} из ${totalPlies}`);
         }
-        else if (!this.isAtEndOfActiveLine()) {
-            this.setStatus(`Просмотр хода ${line.length}/${totalPlies}`);
+        else if (!this.moveTree.isAtEndOfActiveLine()) {
+            this.setStatus(`Просмотр хода ${transition.line.length}/${totalPlies}`);
         }
         else if (this.isAnalysisMode) {
             const turnName = this.rules.getTurn() === 'w' ? 'Белых' : 'Чёрных';
@@ -434,7 +313,7 @@ export class ChessGame {
         }
         const canInteract = this.isAnalysisMode ||
             (!this.isFinished &&
-                this.isAtEndOfActiveLine() &&
+                this.moveTree.isAtEndOfActiveLine() &&
                 this.rules.getTurn() === this.playerColor);
         if (!canInteract) {
             return;
@@ -483,9 +362,7 @@ export class ChessGame {
         }
         const uciHistory = this.rules.getUciHistory();
         const sanHistory = this.rules.getSanHistory();
-        const lastUci = uciHistory[uciHistory.length - 1];
-        const lastSan = sanHistory[sanHistory.length - 1];
-        this.appendOrSelectMoveNode(lastUci, lastSan);
+        this.moveTree.appendOrSelect(uciHistory[uciHistory.length - 1], sanHistory[sanHistory.length - 1]);
         this.selectedSquare = null;
         this.legalMovesForSelected = [];
         this.hintArrow = null;
@@ -546,7 +423,7 @@ export class ChessGame {
         }
         const uciHistory = this.rules.getUciHistory();
         const sanHistory = this.rules.getSanHistory();
-        this.appendOrSelectMoveNode(uciHistory[uciHistory.length - 1], sanHistory[sanHistory.length - 1]);
+        this.moveTree.appendOrSelect(uciHistory[uciHistory.length - 1], sanHistory[sanHistory.length - 1]);
         this.hintArrow = null;
         this.lastMove = applied;
         if (botPiece) {
@@ -615,58 +492,10 @@ export class ChessGame {
             });
         }
     }
-    async openHistoryModal() {
-        this.ui.historyListElement.innerHTML = '';
-        const loading = document.createElement('div');
-        loading.className = 'chess-history-empty';
-        loading.textContent = 'Загрузка партий...';
-        this.ui.historyListElement.appendChild(loading);
-        this.ui.historyOverlay.classList.remove('hidden');
-        const games = await this.engineClient.fetchSavedGames();
-        this.ui.historyListElement.innerHTML = '';
-        if (games.length === 0) {
-            const empty = document.createElement('div');
-            empty.className = 'chess-history-empty';
-            empty.textContent = 'Сыгранных партий пока нет. Завершите партию, чтобы она сохранилась.';
-            this.ui.historyListElement.appendChild(empty);
-            return;
-        }
-        games.forEach(item => {
-            this.ui.historyListElement.appendChild(this.createHistoryRow(item));
-        });
-    }
-    createHistoryRow(item) {
-        const row = document.createElement('button');
-        row.type = 'button';
-        row.className = 'chess-history-item';
-        const top = document.createElement('div');
-        top.className = 'chess-history-top';
-        const badge = document.createElement('span');
-        const resultLabel = item.result === 'WIN' ? 'Победа' : item.result === 'LOSS' ? 'Поражение' : 'Ничья';
-        badge.className = `chess-history-badge chess-res-${item.result.toLowerCase()}`;
-        badge.textContent = resultLabel;
-        const meta = document.createElement('span');
-        meta.className = 'chess-history-meta';
-        const colorText = item.player_color === 'b' ? 'Чёрные' : 'Белые';
-        meta.textContent = `Ур. ${item.level} • ${colorText} • ${item.moves_count} ход.`;
-        const date = document.createElement('span');
-        date.className = 'chess-history-date';
-        date.textContent = this.formatDate(item.played_at);
-        top.append(badge, meta, date);
-        const preview = document.createElement('div');
-        preview.className = 'chess-history-moves';
-        preview.textContent = this.formatSanPreview(item.san_moves);
-        row.append(top, preview);
-        row.addEventListener('click', () => {
-            this.loadReplayGame(item);
-        });
-        return row;
-    }
     loadReplayGame(item) {
         this.gameGeneration += 1;
         this.abortController?.abort();
         this.abortController = new AbortController();
-        this.ui.historyOverlay.classList.add('hidden');
         this.isReplayMode = true;
         this.isAnalysisMode = false;
         this.savedMatchUci = null;
@@ -682,8 +511,8 @@ export class ChessGame {
         this.rules.loadFromUciList(uciTokens);
         const fullUci = this.rules.getUciHistory();
         const fullSan = this.rules.getSanHistory();
-        this.buildLinearTree(fullUci, fullSan);
-        this.currentNodeId = 'root';
+        this.moveTree.buildLinear(fullUci, fullSan);
+        this.moveTree.selectNode('root');
         this.lastMove = this.rules.loadFromUciList(fullUci, 0);
         this.selectedSquare = null;
         this.legalMovesForSelected = [];
@@ -695,114 +524,18 @@ export class ChessGame {
         this.setStatus(`Просмотр партии (Ур. ${item.level}): используйте < >`);
     }
     renderMoveList() {
-        const container = this.ui.movesListElement;
-        container.innerHTML = '';
-        if (this.rootNode.children.length === 0) {
-            const placeholder = document.createElement('span');
-            placeholder.className = 'chess-moves-empty';
-            placeholder.textContent = 'Ходы партии появятся здесь...';
-            container.appendChild(placeholder);
-            return;
-        }
-        this.renderBranch(container, this.rootNode, 0, false);
-        const activeChip = container.querySelector('.chess-move-chip.active');
-        if (activeChip) {
-            activeChip.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
-        }
-    }
-    renderBranch(container, startParent, startPlyIndex, isSubVariation) {
-        let parent = startParent;
-        let plyIndex = startPlyIndex;
-        while (parent.children.length > 0) {
-            const mainChild = parent.children[0];
-            const sideChildren = parent.children.slice(1);
-            const isWhiteMove = plyIndex % 2 === 0;
-            const moveNum = Math.floor(plyIndex / 2) + 1;
-            if (isWhiteMove || plyIndex === startPlyIndex) {
-                const numSpan = document.createElement('span');
-                numSpan.className = 'chess-move-num';
-                numSpan.textContent = isWhiteMove ? `${moveNum}.` : `${moveNum}...`;
-                container.appendChild(numSpan);
-            }
-            container.appendChild(this.createMoveChip(mainChild));
-            if (sideChildren.length > 0) {
-                sideChildren.forEach(altChild => {
-                    const branchWrap = document.createElement('span');
-                    branchWrap.className = isSubVariation
-                        ? 'chess-variation chess-variation-nested'
-                        : 'chess-variation';
-                    const openBracket = document.createElement('span');
-                    openBracket.className = 'chess-var-bracket';
-                    openBracket.textContent = '(';
-                    branchWrap.appendChild(openBracket);
-                    this.renderAlternativeChain(branchWrap, altChild, plyIndex);
-                    const closeBracket = document.createElement('span');
-                    closeBracket.className = 'chess-var-bracket';
-                    closeBracket.textContent = ')';
-                    branchWrap.appendChild(closeBracket);
-                    container.appendChild(branchWrap);
-                });
-            }
-            parent = mainChild;
-            plyIndex += 1;
-        }
-    }
-    renderAlternativeChain(container, firstNode, firstPlyIndex) {
-        const isWhiteFirst = firstPlyIndex % 2 === 0;
-        const firstMoveNum = Math.floor(firstPlyIndex / 2) + 1;
-        const numSpan = document.createElement('span');
-        numSpan.className = 'chess-move-num';
-        numSpan.textContent = isWhiteFirst ? `${firstMoveNum}.` : `${firstMoveNum}...`;
-        container.appendChild(numSpan);
-        container.appendChild(this.createMoveChip(firstNode));
-        if (firstNode.children.length > 0) {
-            this.renderBranch(container, firstNode, firstPlyIndex + 1, true);
-        }
-    }
-    createMoveChip(node) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = node.id === this.currentNodeId ? 'chess-move-chip active' : 'chess-move-chip';
-        btn.textContent = node.san;
-        btn.addEventListener('click', () => this.navigateToNode(node.id));
-        return btn;
+        this.notationRenderer.render(this.moveTree.getRoot(), this.moveTree.getCurrentNodeId());
     }
     updateModeControls() {
         this.ui.analysisButton.classList.toggle('active', this.isAnalysisMode);
         this.ui.analysisButton.disabled = this.isReplayMode;
         this.ui.hintButton.disabled = this.isThinking;
-        const atStart = this.currentNodeId === 'root';
-        const atEnd = this.isAtEndOfActiveLine();
+        const atStart = this.moveTree.getCurrentNodeId() === 'root';
+        const atEnd = this.moveTree.isAtEndOfActiveLine();
         this.ui.navFirstButton.disabled = atStart;
         this.ui.navPrevButton.disabled = atStart;
         this.ui.navNextButton.disabled = atEnd;
         this.ui.navLastButton.disabled = atEnd;
-    }
-    formatSanPreview(sanString) {
-        const tokens = sanString.trim().split(/\s+/).filter(Boolean);
-        if (tokens.length === 0) {
-            return '—';
-        }
-        const parts = [];
-        for (let i = 0; i < Math.min(tokens.length, 16); i += 2) {
-            const num = Math.floor(i / 2) + 1;
-            const w = tokens[i];
-            const b = tokens[i + 1] ?? '';
-            parts.push(`${num}. ${w} ${b}`.trim());
-        }
-        return tokens.length > 16 ? `${parts.join(' ')} ...` : parts.join(' ');
-    }
-    formatDate(raw) {
-        const parts = raw.split(' ');
-        if (parts.length !== 2) {
-            return raw;
-        }
-        const d = parts[0].split('-');
-        const t = parts[1].split(':');
-        if (d.length !== 3 || t.length < 2) {
-            return raw;
-        }
-        return `${d[2]}.${d[1]} ${t[0]}:${t[1]}`;
     }
     updateLevelInfo() {
         const info = getChessLevelInfo(this.selectedLevel);
