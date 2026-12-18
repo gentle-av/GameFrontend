@@ -4,6 +4,7 @@ import { ChessBoardSelection } from './ChessBoardSelection.js';
 import { ChessEngineClient } from './ChessEngineClient.js';
 import { ChessEngineCoordinator } from './ChessEngineCoordinator.js';
 import { ChessMatchEvaluator } from './ChessMatchEvaluator.js';
+import { ChessMoveScorer } from './ChessMoveScorer.js';
 import { ChessRules } from './ChessRules.js';
 import { ChessSessionNavigator } from './ChessSessionNavigator.js';
 import { ChessSessionTracker } from './ChessSessionTracker.js';
@@ -22,6 +23,7 @@ import {
 export interface MatchCallbacks {
   onStatus: (text: string) => void;
   onSyncUi: () => void;
+  onScoreChanged: (score: number, delta: number | null) => void;
   onLevelUnlocked: (unlockedLevel: number) => void;
   onMatchFinished?: (score: number, unlockedLevel: number, movesCount: number) => void;
   onShowPromotion: (show: boolean) => void;
@@ -31,6 +33,7 @@ export class ChessMatchController {
   public readonly rules: ChessRules = new ChessRules();
   public readonly navigator: ChessSessionNavigator = new ChessSessionNavigator();
   public readonly selection: ChessBoardSelection = new ChessBoardSelection();
+  public readonly scorer: ChessMoveScorer;
   private tracker: ChessSessionTracker;
   private animator: ChessBoardAnimator;
   private renderer: ChessBoardRenderer;
@@ -57,6 +60,10 @@ export class ChessMatchController {
     this.engine = engine;
     this.tracker = new ChessSessionTracker(engineClient);
     this.callbacks = callbacks;
+    this.scorer = new ChessMoveScorer(engineClient, () => {
+      this.callbacks.onScoreChanged(this.scorer.getScore(), this.scorer.getLastDelta());
+      this.callbacks.onSyncUi();
+    });
   }
 
   public setPaused(paused: boolean): void {
@@ -84,9 +91,15 @@ export class ChessMatchController {
     this.rules.reset();
     this.navigator.reset();
     this.animator.reset();
+    this.scorer.reset();
     this.lastMove = null;
     this.isFinished = false;
-    void this.tracker.beginNewSession(selectedLevel, playerColor, abandonCurrent && !this.navigator.isReplayMode());
+    void this.tracker.beginNewSession(
+      selectedLevel,
+      playerColor,
+      abandonCurrent && !this.navigator.isReplayMode()
+    );
+    this.callbacks.onScoreChanged(0, null);
     this.callbacks.onSyncUi();
     this.startLoop(playerColor);
     if (playerColor === 'b') {
@@ -106,7 +119,9 @@ export class ChessMatchController {
     const level = Math.min(20, Math.max(1, session.level));
     this.lastMove = this.navigator.restoreActiveSession(session, this.rules, this.animator);
     this.tracker.attachExistingSession(session.id, level, playerColor);
+    this.scorer.restore(session.move_score ?? 0, session.move_evals ?? []);
     this.isFinished = false;
+    this.callbacks.onScoreChanged(this.scorer.getScore(), this.scorer.getLastDelta());
     this.callbacks.onSyncUi();
     this.startLoop(playerColor);
     const outcome = this.rules.getOutcome();
@@ -119,7 +134,9 @@ export class ChessMatchController {
       void this.triggerBotMove(playerColor, level, unlockedLevel);
     } else {
       this.tracker.markTurnStart();
-      this.callbacks.onStatus(`Партия восстановлена • ${this.statusFormatter.formatPlayerTurn(this.rules, playerColor)}`);
+      this.callbacks.onStatus(
+        `Партия восстановлена • ${this.statusFormatter.formatPlayerTurn(this.rules, playerColor)}`
+      );
     }
   }
 
@@ -241,8 +258,10 @@ export class ChessMatchController {
   public loadReplay(item: SavedChessGame): void {
     this.clearTransient();
     this.tracker.detach();
+    this.scorer.reset();
     this.isFinished = true;
     this.lastMove = this.navigator.loadReplay(item, this.rules, this.animator);
+    this.callbacks.onScoreChanged(item.score, null);
     this.callbacks.onSyncUi();
     this.startLoop(item.player_color === 'b' ? 'b' : 'w');
     this.callbacks.onStatus(`Просмотр партии (Ур. ${item.level}): используйте < >`);
@@ -255,17 +274,32 @@ export class ChessMatchController {
     unlockedLevel: number
   ): void {
     const movingPiece = this.rules.getPiece(move.from.file, move.from.rank);
+    const uciBefore = this.rules.getUciHistory();
     if (!movingPiece || !this.rules.makeMove(move)) {
       return;
     }
     const inAnalysis = this.navigator.isAnalysisMode();
+    const uciAfter = this.rules.getUciHistory();
+    const ply = uciAfter.length;
+    const playerMoveUci = uciAfter[ply - 1];
     this.navigator.recordLatestMove(this.rules);
-    void this.tracker.recordMove(this.rules, inAnalysis);
+    const savePromise = this.tracker.recordMove(this.rules, inAnalysis);
     this.selection.clear();
     this.hintArrow = null;
     this.lastMove = move;
     this.animator.animateMove(movingPiece, move, 170);
     this.callbacks.onSyncUi();
+    if (!inAnalysis) {
+      void savePromise.then(() =>
+        this.scorer.evaluateMoveAsync({
+          level: selectedLevel,
+          getSessionId: () => this.tracker.getSessionId(),
+          ply,
+          movesBefore: uciBefore,
+          playerMove: playerMoveUci
+        })
+      );
+    }
     const outcome = this.rules.getOutcome();
     if (inAnalysis) {
       this.callbacks.onStatus(this.statusFormatter.formatAnalysisOutcome(this.rules, outcome));
@@ -333,11 +367,13 @@ export class ChessMatchController {
       playerColor,
       selectedLevel,
       unlockedLevel,
-      uciMoves.length
+      uciMoves.length,
+      this.scorer.getScore()
     );
     if (evaluated.nextUnlockedLevel > unlockedLevel) {
       this.callbacks.onLevelUnlocked(evaluated.nextUnlockedLevel);
     }
+    this.callbacks.onScoreChanged(evaluated.score, null);
     this.callbacks.onStatus(evaluated.statusText);
     this.callbacks.onMatchFinished?.(
       evaluated.score,
