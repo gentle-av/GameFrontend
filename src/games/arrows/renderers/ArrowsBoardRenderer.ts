@@ -5,9 +5,12 @@ interface RgbColor {
 }
 
 export class ArrowsBoardRenderer {
-  private baseDark: RgbColor = { r: 29, g: 32, b: 33 };
-  private baseLight: RgbColor = { r: 35, g: 38, b: 39 };
+  private baseBg: RgbColor = { r: 29, g: 32, b: 33 };
   private levelTints: string[] = ['#fe8019', '#b8bb26', '#83a598', '#d3869b', '#8ec07c', '#fabd2f'];
+  private cacheCanvas: HTMLCanvasElement | null = null;
+  private cachedSize: number = 0;
+  private cachedGridSize: number = 0;
+  private cachedLevel: number = -1;
 
   public render(
     ctx: CanvasRenderingContext2D,
@@ -16,55 +19,69 @@ export class ArrowsBoardRenderer {
     cellSize: number,
     level: number
   ): void {
+    if (
+      !this.cacheCanvas ||
+      this.cachedSize !== size ||
+      this.cachedGridSize !== gridSize ||
+      this.cachedLevel !== level
+    ) {
+      this.rebuildCache(size, gridSize, cellSize, level);
+    }
+    if (this.cacheCanvas) {
+      ctx.drawImage(this.cacheCanvas, 0, 0);
+    }
+  }
+
+  private rebuildCache(
+    size: number,
+    gridSize: number,
+    cellSize: number,
+    level: number
+  ): void {
+    if (!this.cacheCanvas) {
+      this.cacheCanvas = document.createElement('canvas');
+    }
+    this.cacheCanvas.width = size;
+    this.cacheCanvas.height = size;
+    const offCtx = this.cacheCanvas.getContext('2d');
+    if (!offCtx) {
+      return;
+    }
+    this.cachedSize = size;
+    this.cachedGridSize = gridSize;
+    this.cachedLevel = level;
     const tintHex = this.levelTints[(level - 1) % this.levelTints.length];
     const tint = this.hexToRgb(tintHex);
-    const tintStrength = 0.05 + ((level - 1) % 3) * 0.02;
-    const darkCell = this.mixColors(this.baseDark, tint, tintStrength * 0.65);
-    const lightCell = this.mixColors(this.baseLight, tint, tintStrength * 1.15);
+    offCtx.fillStyle = this.mixColors(this.baseBg, tint, 0.03);
+    offCtx.fillRect(0, 0, size, size);
+    offCtx.fillStyle = 'rgba(168, 153, 132, 0.14)';
+    const dotRadius = Math.max(1, cellSize * 0.032);
+    offCtx.beginPath();
     for (let row = 0; row < gridSize; row++) {
+      const cy = (row + 0.5) * cellSize;
       for (let col = 0; col < gridSize; col++) {
-        ctx.fillStyle = (row + col) % 2 === 0 ? darkCell : lightCell;
-        ctx.fillRect(col * cellSize, row * cellSize, Math.ceil(cellSize), Math.ceil(cellSize));
+        const cx = (col + 0.5) * cellSize;
+        offCtx.moveTo(cx + dotRadius, cy);
+        offCtx.arc(cx, cy, dotRadius, 0, Math.PI * 2);
       }
     }
-    ctx.strokeStyle = this.rgba(tint, 0.11);
-    ctx.lineWidth = Math.max(1, cellSize * 0.035);
-    for (let i = 1; i < gridSize; i++) {
-      const pos = i * cellSize;
-      ctx.beginPath();
-      ctx.moveTo(pos, 0);
-      ctx.lineTo(pos, size);
-      ctx.moveTo(0, pos);
-      ctx.lineTo(size, pos);
-      ctx.stroke();
-    }
-    ctx.fillStyle = this.rgba(tint, 0.16);
-    const dotRadius = Math.max(1.2, cellSize * 0.045);
-    for (let row = 0; row < gridSize; row++) {
-      for (let col = 0; col < gridSize; col++) {
-        ctx.beginPath();
-        ctx.arc((col + 0.5) * cellSize, (row + 0.5) * cellSize, dotRadius, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    const vignette = ctx.createRadialGradient(
+    offCtx.fill();
+    const vignette = offCtx.createRadialGradient(
       size / 2,
       size / 2,
-      size * 0.28,
+      size * 0.34,
       size / 2,
       size / 2,
-      size * 0.72
+      size * 0.74
     );
     vignette.addColorStop(0, 'rgba(29, 32, 33, 0)');
-    vignette.addColorStop(1, 'rgba(10, 12, 13, 0.62)');
-    ctx.fillStyle = vignette;
-    ctx.fillRect(0, 0, size, size);
-    const inset = cellSize * 0.1;
-    ctx.save();
-    ctx.strokeStyle = this.rgba(tint, 0.28);
-    ctx.lineWidth = Math.max(1.5, cellSize * 0.07);
-    ctx.strokeRect(inset, inset, size - inset * 2, size - inset * 2);
-    ctx.restore();
+    vignette.addColorStop(1, 'rgba(12, 13, 14, 0.45)');
+    offCtx.fillStyle = vignette;
+    offCtx.fillRect(0, 0, size, size);
+    const inset = cellSize * 0.08;
+    offCtx.strokeStyle = this.rgba(tint, 0.24);
+    offCtx.lineWidth = Math.max(1.5, cellSize * 0.05);
+    offCtx.strokeRect(inset, inset, size - inset * 2, size - inset * 2);
   }
 
   private hexToRgb(hex: string): RgbColor {

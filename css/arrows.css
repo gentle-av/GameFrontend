@@ -13,6 +13,10 @@
   width: min(100%, 540px, 68dvh);
 }
 
+.arrows-hud-timed {
+  grid-template-columns: repeat(5, 1fr);
+}
+
 .arrows-stat {
   display: flex;
   flex-direction: column;
@@ -40,6 +44,14 @@
   text-shadow: 0 2px 5px rgba(0, 0, 0, 0.65);
 }
 
+.arrows-stat-timer-urgent {
+  border-color: #fb4934;
+}
+
+.arrows-stat-timer-urgent .arrows-stat-value {
+  color: #fb4934;
+}
+
 .arrows-game-area {
   display: flex;
   justify-content: center;
@@ -60,6 +72,29 @@
     0 4px 12px rgba(0, 0, 0, 0.55);
   touch-action: none;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.arrows-canvas-error {
+  animation: arrows-flash-error 0.28s ease-out;
+}
+
+@keyframes arrows-flash-error {
+  0% {
+    border-color: #fb4934;
+    box-shadow:
+      0 0 0 3px rgba(251, 73, 52, 0.55),
+      0 14px 34px rgba(251, 73, 52, 0.35);
+  }
+
+  100% {
+    border-color: #504945;
+    box-shadow:
+      0 14px 34px rgba(0, 0, 0, 0.72),
+      0 4px 12px rgba(0, 0, 0, 0.55);
+  }
 }
 
 .arrows-restart-btn {
@@ -73,6 +108,7 @@
   border-radius: 6px;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6);
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .arrows-restart-btn:hover {

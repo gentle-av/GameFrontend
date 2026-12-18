@@ -3,8 +3,12 @@ import { InputController } from './input/InputController.js';
 import { ArrowsGameRenderer } from './renderers/ArrowsGameRenderer.js';
 
 export class ArrowsGame {
+  private canvas: HTMLCanvasElement;
   private world: ArrowsWorld;
   private renderer: ArrowsGameRenderer;
+  private hudElement: HTMLElement;
+  private timerBoxElement: HTMLElement;
+  private timerElement: HTMLElement;
   private livesElement: HTMLElement;
   private levelElement: HTMLElement;
   private scoreElement: HTMLElement;
@@ -15,12 +19,16 @@ export class ArrowsGame {
   private inputController: InputController | null = null;
   private rafId: number | null = null;
   private lastFrameTime: number = 0;
+  private lastShownSecond: number = -1;
   private deathStartTime: number = 0;
   private readonly deathDurationMs: number = 4200;
   private isPaused: boolean = false;
 
   constructor(
     canvas: HTMLCanvasElement,
+    hudElement: HTMLElement,
+    timerBoxElement: HTMLElement,
+    timerElement: HTMLElement,
     livesElement: HTMLElement,
     levelElement: HTMLElement,
     scoreElement: HTMLElement,
@@ -29,6 +37,10 @@ export class ArrowsGame {
     initialBestScore: number = 0,
     onGameOver?: (score: number, level: number, lines: number) => void
   ) {
+    this.canvas = canvas;
+    this.hudElement = hudElement;
+    this.timerBoxElement = timerBoxElement;
+    this.timerElement = timerElement;
     this.livesElement = livesElement;
     this.levelElement = levelElement;
     this.scoreElement = scoreElement;
@@ -85,9 +97,27 @@ export class ArrowsGame {
     const dtMs = Math.min(64, Math.max(0, now - this.lastFrameTime));
     this.lastFrameTime = now;
     if (!this.isPaused) {
-      const leveledUp = this.world.update(dtMs, now);
-      if (leveledUp) {
+      const status = this.world.update(dtMs, now);
+      if (status.timedOut) {
+        this.deathStartTime = now;
+        this.triggerErrorFlash();
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          navigator.vibrate([60, 30, 90]);
+        }
+        this.restartButton.classList.remove('hidden');
+        this.onGameOverCallback?.(
+          this.world.getScore(),
+          this.world.getLevel(),
+          this.world.getClearedCount()
+        );
         this.updateHud();
+      } else if (status.leveledUp) {
+        this.updateHud();
+      } else if (this.world.isTimedLevel()) {
+        const sec = this.world.getTimeLeftSeconds();
+        if (sec !== this.lastShownSecond) {
+          this.updateTimerDisplay();
+        }
       }
     }
     const deathProgress =
@@ -114,8 +144,13 @@ export class ArrowsGame {
     if (outcome === 'NONE') {
       return;
     }
-    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-      navigator.vibrate(outcome === 'BLOCKED' ? [40, 25, 65] : 12);
+    if (outcome === 'BLOCKED') {
+      this.triggerErrorFlash();
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate([40, 25, 65]);
+      }
+    } else if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(12);
     }
     this.updateHud();
     if (this.world.isGameOver()) {
@@ -129,6 +164,12 @@ export class ArrowsGame {
     }
   }
 
+  private triggerErrorFlash(): void {
+    this.canvas.classList.remove('arrows-canvas-error');
+    void this.canvas.offsetWidth;
+    this.canvas.classList.add('arrows-canvas-error');
+  }
+
   private updateHud(): void {
     const currentScore = this.world.getScore();
     if (currentScore > this.bestScore) {
@@ -140,5 +181,21 @@ export class ArrowsGame {
     this.levelElement.textContent = this.world.getLevel().toString();
     this.scoreElement.textContent = currentScore.toString();
     this.bestScoreElement.textContent = this.bestScore.toString();
+    const isTimed = this.world.isTimedLevel();
+    this.hudElement.classList.toggle('arrows-hud-timed', isTimed);
+    this.timerBoxElement.classList.toggle('hidden', !isTimed);
+    if (isTimed) {
+      this.updateTimerDisplay();
+    } else {
+      this.lastShownSecond = -1;
+      this.timerBoxElement.classList.remove('arrows-stat-timer-urgent');
+    }
+  }
+
+  private updateTimerDisplay(): void {
+    const sec = this.world.getTimeLeftSeconds();
+    this.lastShownSecond = sec;
+    this.timerElement.textContent = `${sec}с`;
+    this.timerBoxElement.classList.toggle('arrows-stat-timer-urgent', sec <= 10 && sec > 0);
   }
 }

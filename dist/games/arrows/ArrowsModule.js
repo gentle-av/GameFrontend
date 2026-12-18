@@ -1,7 +1,7 @@
 import { GameHelpModal } from '../../portal/GameHelpModal.js';
 import { ArrowsGame } from './ArrowsGame.js';
-import { ARROW_PALETTES } from './core/ArrowGenerator.js';
-import { ArrowEntityRenderer } from './renderers/ArrowEntityRenderer.js';
+import { ARROW_PALETTES } from './core/ArrowsGenerator.js';
+import { ArrowEntityRenderer } from './renderers/ArrowsEntityRenderer.js';
 import { ArrowsBoardRenderer } from './renderers/ArrowsBoardRenderer.js';
 export class ArrowsModule {
     constructor() {
@@ -37,16 +37,16 @@ export class ArrowsModule {
                         { x: 2, y: 2 }
                     ],
                     headDir: 'RIGHT',
-                    tailDir: 'DOWN',
                     mechanic: 'NORMAL',
                     palette: ARROW_PALETTES[0],
-                    frozenHits: 0,
                     state: 'IDLE',
                     escapeDir: 'RIGHT',
+                    escapeWaypoints: [],
                     escapeDistance: 8,
                     escapeProgress: 0,
                     blockedProgress: 0,
                     blockedMaxSteps: 0,
+                    blockedWaypoints: [],
                     blockedHitPoint: null
                 },
                 {
@@ -59,21 +59,21 @@ export class ArrowsModule {
                         { x: 3, y: 4 }
                     ],
                     headDir: 'DOWN',
-                    tailDir: 'DOWN',
-                    mechanic: 'DOUBLE',
+                    mechanic: 'NORMAL',
                     palette: ARROW_PALETTES[1],
-                    frozenHits: 0,
                     state: 'IDLE',
                     escapeDir: 'DOWN',
+                    escapeWaypoints: [],
                     escapeDistance: 8,
                     escapeProgress: 0,
                     blockedProgress: 0,
                     blockedMaxSteps: 0,
+                    blockedWaypoints: [],
                     blockedHitPoint: null
                 }
             ];
             samples.forEach(item => {
-                arrowRenderer.render(ctx, item, item.cells, cellSize, 1.1, 0);
+                arrowRenderer.render(ctx, item, [item.cells], cellSize, 1.1, 0);
             });
         }
         container.appendChild(canvas);
@@ -84,10 +84,12 @@ export class ArrowsModule {
         app.className = 'arrows-app';
         const hud = document.createElement('div');
         hud.className = 'arrows-hud';
-        const livesEl = this.createStatBox(hud, 'Жизни');
-        const levelEl = this.createStatBox(hud, 'Уровень');
-        const scoreEl = this.createStatBox(hud, 'Счёт');
-        const bestEl = this.createStatBox(hud, 'Рекорд');
+        const livesEl = this.createStatBox(hud, 'Жизни').value;
+        const levelEl = this.createStatBox(hud, 'Уровень').value;
+        const timerStat = this.createStatBox(hud, 'Время');
+        timerStat.box.classList.add('hidden');
+        const scoreEl = this.createStatBox(hud, 'Счёт').value;
+        const bestEl = this.createStatBox(hud, 'Рекорд').value;
         bestEl.textContent = initialBest.toString();
         const gameArea = document.createElement('div');
         gameArea.className = 'arrows-game-area';
@@ -100,7 +102,7 @@ export class ArrowsModule {
         restartBtn.textContent = 'Играть снова';
         app.append(hud, gameArea, restartBtn);
         container.appendChild(app);
-        this.game = new ArrowsGame(canvas, livesEl, levelEl, scoreEl, bestEl, restartBtn, initialBest, (score, level, lines) => {
+        this.game = new ArrowsGame(canvas, hud, timerStat.box, timerStat.value, livesEl, levelEl, scoreEl, bestEl, restartBtn, initialBest, (score, level, lines) => {
             if (context) {
                 void context.onGameOver({ score, level, lines }).then(updated => {
                     if (updated && this.game) {
@@ -151,12 +153,15 @@ export class ArrowsModule {
         value.textContent = '0';
         box.append(title, value);
         parent.appendChild(box);
-        return value;
+        return { box, value };
     }
     createHelpEntries() {
         const renderer = new ArrowEntityRenderer();
         const renderPreview = (ctx, size, mechanic, paletteIdx) => {
             const cell = size / 3;
+            const palette = mechanic === 'BONUS'
+                ? { id: 'bonus_gold', main: '#fabd2f', light: '#fbf1c7', dark: '#fe8019' }
+                : ARROW_PALETTES[paletteIdx];
             const sample = {
                 id: 1,
                 cells: [
@@ -165,19 +170,19 @@ export class ArrowsModule {
                     { x: 0, y: 1 }
                 ],
                 headDir: 'RIGHT',
-                tailDir: 'LEFT',
                 mechanic,
-                palette: ARROW_PALETTES[paletteIdx],
-                frozenHits: mechanic === 'FROZEN' ? 1 : 0,
+                palette,
                 state: 'IDLE',
                 escapeDir: 'RIGHT',
+                escapeWaypoints: [],
                 escapeDistance: 5,
                 escapeProgress: 0,
                 blockedProgress: 0,
                 blockedMaxSteps: 0,
+                blockedWaypoints: [],
                 blockedHitPoint: null
             };
-            renderer.render(ctx, sample, sample.cells, cell, 1, 0);
+            renderer.render(ctx, sample, [sample.cells], cell, 1, 0);
         };
         return [
             {
@@ -189,22 +194,29 @@ export class ArrowsModule {
             },
             {
                 section: 'Усложнённые механики',
-                name: 'Двуглавые стрелки',
-                stats: 'Появляются с 2 уровня',
-                description: 'Имеют наконечники с обоих концов — нажимай ближе к той стороне, куда хочешь её запустить.',
-                render: (ctx, size) => renderPreview(ctx, size, 'DOUBLE', 1)
+                name: 'Бонус-стрелка',
+                stats: 'Спрятана в глубине клубка',
+                description: 'Сияющая золотая стрелка. При её освобождении автоматически разрешаются все соседние стрелки.',
+                render: (ctx, size) => renderPreview(ctx, size, 'BONUS', 5)
             },
             {
                 name: 'Замки и ключи',
-                stats: 'Появляются с 3 уровня',
-                description: 'Стрелка с замком заблокирована, пока не выведешь с поля стрелку-ключ того же цвета.',
-                render: (ctx, size) => renderPreview(ctx, size, 'LOCKED', 0)
+                stats: 'Со 2 уровня • -15 × ур. за клик по замку',
+                description: 'Стрелка с замком заблокирована, пока не выведешь ключ того же цвета. Клик по закрытой стрелке штрафует очки.',
+                render: (ctx, size) => renderPreview(ctx, size, 'LOCKED', 5)
             },
             {
-                name: 'Ледяная броня',
-                stats: 'Появляется с 4 уровня',
-                description: 'Требует двух нажатий: первое раскалывает лёд при свободном пути, второе выводит стрелку.',
-                render: (ctx, size) => renderPreview(ctx, size, 'FROZEN', 2)
+                name: 'Порталы',
+                stats: 'Со 2 уровня • больше с ростом уровня',
+                description: 'Если путь стрелки проходит через портал, она продолжает движение из парного портала в том же направлении.',
+                render: (ctx, size) => {
+                    renderer.renderPortals(ctx, [{ id: 1, entry: { x: 0, y: 0 }, exit: { x: 1, y: 1 }, color: '#d3869b' }], size / 2, 1);
+                }
+            },
+            {
+                name: 'Уровни на время',
+                stats: 'Каждый 4-й уровень • 55с -> 20с',
+                description: 'На каждом 4-м уровне включается таймер, который сокращается с каждым циклом.'
             }
         ];
     }
