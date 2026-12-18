@@ -55,7 +55,7 @@ export class ArrowsWorld {
     this.portals = generated.portals;
     if (this.level % 4 === 0) {
       const roundIndex = Math.floor(this.level / 4) - 1;
-      const seconds = Math.max(20, 55 - roundIndex * 5);
+      const seconds = Math.max(120, 210 - roundIndex * 5);
       this.levelTimeLimitMs = seconds * 1000;
       this.levelTimeLeftMs = this.levelTimeLimitMs;
     } else {
