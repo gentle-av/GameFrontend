@@ -2,18 +2,26 @@ export class ChessEngineClient {
     constructor() {
         this.storageKey = 'arcade_session_id';
     }
-    async requestBestMove(level, moves, signal) {
+    getAuthHeaders(withJson = false) {
         const token = localStorage.getItem(this.storageKey);
         if (!token) {
+            return null;
+        }
+        const headers = { Authorization: `Bearer ${token}` };
+        if (withJson) {
+            headers['Content-Type'] = 'application/json';
+        }
+        return headers;
+    }
+    async requestBestMove(level, moves, signal) {
+        const headers = this.getAuthHeaders(true);
+        if (!headers) {
             return { ok: false, error: 'Требуется авторизация' };
         }
         try {
             const response = await fetch('/api/chess/move', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`
-                },
+                headers,
                 body: JSON.stringify({ level, moves }),
                 signal
             });
@@ -36,18 +44,35 @@ export class ChessEngineClient {
             return { ok: false, error: 'Сервер шахмат недоступен' };
         }
     }
-    async saveGameRecord(record) {
-        const token = localStorage.getItem(this.storageKey);
-        if (!token) {
+    async startSession(level, playerColor) {
+        const headers = this.getAuthHeaders(true);
+        if (!headers) {
+            return 0;
+        }
+        try {
+            const response = await fetch('/api/chess/session/start', {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ level, player_color: playerColor })
+            });
+            const payload = (await response.json());
+            if (response.ok && payload.success && payload.data?.session_id) {
+                return payload.data.session_id;
+            }
+        }
+        catch {
+        }
+        return 0;
+    }
+    async appendSessionMove(record) {
+        const headers = this.getAuthHeaders(true);
+        if (!headers) {
             return false;
         }
         try {
-            const response = await fetch('/api/chess/games', {
+            const response = await fetch('/api/chess/session/move', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`
-                },
+                headers,
                 body: JSON.stringify(record)
             });
             return response.ok;
@@ -56,26 +81,80 @@ export class ChessEngineClient {
             return false;
         }
     }
-    async fetchSavedGames() {
-        const token = localStorage.getItem(this.storageKey);
-        if (!token) {
-            return [];
+    async fetchActiveSession() {
+        const headers = this.getAuthHeaders(false);
+        if (!headers) {
+            return null;
         }
         try {
-            const response = await fetch('/api/chess/games', {
+            const response = await fetch('/api/chess/active', {
                 method: 'GET',
-                headers: {
-                    Authorization: `Bearer ${token}`
-                }
+                headers
             });
             const payload = (await response.json());
-            if (response.ok && payload.success && payload.data?.games) {
-                return payload.data.games;
+            if (response.ok && payload.success && payload.data?.session) {
+                return payload.data.session;
             }
         }
         catch {
         }
-        return [];
+        return null;
+    }
+    async abandonSession(sessionId) {
+        const headers = this.getAuthHeaders(true);
+        if (!headers) {
+            return false;
+        }
+        try {
+            const response = await fetch('/api/chess/session/abandon', {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ session_id: sessionId })
+            });
+            return response.ok;
+        }
+        catch {
+            return false;
+        }
+    }
+    async saveGameRecord(record) {
+        const headers = this.getAuthHeaders(true);
+        if (!headers) {
+            return false;
+        }
+        try {
+            const response = await fetch('/api/chess/games', {
+                method: 'POST',
+                headers,
+                body: JSON.stringify(record)
+            });
+            return response.ok;
+        }
+        catch {
+            return false;
+        }
+    }
+    async fetchHistoryAndStats() {
+        const headers = this.getAuthHeaders(false);
+        if (!headers) {
+            return { games: [], stats: null };
+        }
+        try {
+            const response = await fetch('/api/chess/games', {
+                method: 'GET',
+                headers
+            });
+            const payload = (await response.json());
+            if (response.ok && payload.success && payload.data) {
+                return {
+                    games: payload.data.games ?? [],
+                    stats: payload.data.stats ?? null
+                };
+            }
+        }
+        catch {
+        }
+        return { games: [], stats: null };
     }
 }
 //# sourceMappingURL=ChessEngineClient.js.map

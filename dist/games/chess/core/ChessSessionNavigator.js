@@ -61,6 +61,19 @@ export class ChessSessionNavigator {
         animator.triggerJumpFlash();
         return { entered: false, lastMove };
     }
+    restoreActiveSession(session, rules, animator) {
+        this.replayMode = false;
+        this.analysisMode = false;
+        this.savedMatchUci = null;
+        this.savedMatchSan = null;
+        const uciTokens = session.uci_moves.trim().split(/\s+/).filter(Boolean);
+        const lastMove = rules.loadFromUciList(uciTokens);
+        const fullUci = rules.getUciHistory();
+        const fullSan = rules.getSanHistory();
+        this.moveTree.buildLinear(fullUci, fullSan);
+        animator.triggerJumpFlash();
+        return lastMove;
+    }
     loadReplay(item, rules, animator) {
         this.replayMode = true;
         this.analysisMode = false;

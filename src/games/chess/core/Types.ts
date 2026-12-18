@@ -1,6 +1,7 @@
 export type PieceColor = 'w' | 'b';
 export type PieceType = 'p' | 'n' | 'b' | 'r' | 'q' | 'k';
 export type PromotionPiece = 'q' | 'r' | 'b' | 'n';
+export type MoveQuality = 'BEST' | 'GOOD' | 'INACCURACY' | 'MISTAKE' | 'BLUNDER';
 
 export interface ChessPiece {
   color: PieceColor;
@@ -57,6 +58,13 @@ export interface HintArrow {
   to: Square;
 }
 
+export interface MoveEvalEntry {
+  ply: number;
+  quality: MoveQuality;
+  points: number;
+  cp_loss: number;
+}
+
 export interface SavedChessGame {
   id: number;
   level: number;
@@ -76,10 +84,12 @@ export interface ActiveChessSession {
   moves_count: number;
   uci_moves: string;
   san_moves: string;
+  move_score?: number;
   total_think_ms: number;
   analysis_moves: number;
   hints_used: number;
   updated_at: string;
+  move_evals?: MoveEvalEntry[];
 }
 
 export interface ChessDetailedStats {
@@ -96,6 +106,13 @@ export interface ChessDetailedStats {
   avg_player_think_ms: number;
   total_player_think_ms: number;
   max_player_think_ms: number;
+  best_moves?: number;
+  good_moves?: number;
+  inaccuracies?: number;
+  mistakes?: number;
+  blunders?: number;
+  avg_cp_loss?: number;
+  total_move_points?: number;
 }
 
 export interface MoveNode {
