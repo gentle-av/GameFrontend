@@ -1,0 +1,105 @@
+import { CHESS_LEVELS, getChessLevelInfo } from '../core/ChessLevels.js';
+import { PieceColor } from '../core/Types.js';
+
+export interface ChessToolbarElements {
+  levelSelect: HTMLSelectElement;
+  colorButton: HTMLButtonElement;
+  analysisButton: HTMLButtonElement;
+  hintButton: HTMLButtonElement;
+  historyButton: HTMLButtonElement;
+  newGameButton: HTMLButtonElement;
+  eloElement: HTMLElement;
+  statusElement: HTMLElement;
+  bestLevelElement: HTMLElement;
+  navFirstButton: HTMLButtonElement;
+  navPrevButton: HTMLButtonElement;
+  navNextButton: HTMLButtonElement;
+  navLastButton: HTMLButtonElement;
+}
+
+export interface ChessToolbarHandlers {
+  onLevelChange: (level: number) => void;
+  onColorToggle: () => void;
+  onNewGame: () => void;
+  onAnalysisToggle: () => void;
+  onHintRequest: () => void;
+  onHistoryOpen: () => void;
+  onNavFirst: () => void;
+  onNavPrev: () => void;
+  onNavNext: () => void;
+  onNavLast: () => void;
+}
+
+export class ChessToolbarView {
+  private elements: ChessToolbarElements;
+
+  constructor(elements: ChessToolbarElements, handlers: ChessToolbarHandlers) {
+    this.elements = elements;
+    this.elements.levelSelect.addEventListener('change', () => {
+      const val = parseInt(this.elements.levelSelect.value, 10);
+      if (!Number.isNaN(val)) {
+        handlers.onLevelChange(val);
+      }
+    });
+    this.elements.colorButton.addEventListener('click', () => handlers.onColorToggle());
+    this.elements.newGameButton.addEventListener('click', () => handlers.onNewGame());
+    this.elements.analysisButton.addEventListener('click', () => handlers.onAnalysisToggle());
+    this.elements.hintButton.addEventListener('click', () => handlers.onHintRequest());
+    this.elements.historyButton.addEventListener('click', () => handlers.onHistoryOpen());
+    this.elements.navFirstButton.addEventListener('click', () => handlers.onNavFirst());
+    this.elements.navPrevButton.addEventListener('click', () => handlers.onNavPrev());
+    this.elements.navNextButton.addEventListener('click', () => handlers.onNavNext());
+    this.elements.navLastButton.addEventListener('click', () => handlers.onNavLast());
+  }
+
+  public renderLevels(unlockedLevel: number, selectedLevel: number): void {
+    const select = this.elements.levelSelect;
+    select.innerHTML = '';
+    CHESS_LEVELS.forEach(info => {
+      const opt = document.createElement('option');
+      opt.value = info.level.toString();
+      const locked = info.level > unlockedLevel;
+      opt.textContent = locked
+        ? `🔒 Ур. ${info.level}: ${info.title} (${info.elo})`
+        : `Ур. ${info.level}: ${info.title} (${info.elo})`;
+      opt.disabled = locked;
+      select.appendChild(opt);
+    });
+    select.value = selectedLevel.toString();
+    this.elements.bestLevelElement.textContent = `${unlockedLevel}/20`;
+  }
+
+  public updateLevelInfo(selectedLevel: number): void {
+    const info = getChessLevelInfo(selectedLevel);
+    this.elements.eloElement.textContent = `${info.elo} (${info.engineLabel})`;
+  }
+
+  public updateColor(playerColor: PieceColor): void {
+    this.elements.colorButton.textContent =
+      playerColor === 'w' ? 'Цвет: Белые ♔' : 'Цвет: Чёрные ♚';
+  }
+
+  public setStatus(text: string): void {
+    this.elements.statusElement.textContent = text;
+  }
+
+  public getStatus(): string {
+    return this.elements.statusElement.textContent ?? '';
+  }
+
+  public updateControlsState(state: {
+    isAnalysisMode: boolean;
+    isReplayMode: boolean;
+    isThinking: boolean;
+    atStart: boolean;
+    atEnd: boolean;
+  }): void {
+    this.elements.analysisButton.classList.toggle('active', state.isAnalysisMode);
+    this.elements.analysisButton.disabled = state.isReplayMode;
+    this.elements.hintButton.disabled = state.isThinking;
+    this.elements.navFirstButton.disabled = state.atStart;
+    this.elements.navPrevButton.disabled = state.atStart;
+    this.elements.navNextButton.disabled = state.atEnd;
+    this.elements.navLastButton.disabled = state.atEnd;
+  }
+}
