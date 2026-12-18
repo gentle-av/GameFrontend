@@ -21,6 +21,7 @@ export interface ChessUiElements extends ChessToolbarElements {
 export class ChessGame {
   private match: ChessMatchController;
   private engine: ChessEngineCoordinator;
+  private engineClient: ChessEngineClient;
   private toolbar: ChessToolbarView;
   private notationRenderer: MoveNotationRenderer;
   private historyModal: ChessHistoryModal;
@@ -37,23 +38,26 @@ export class ChessGame {
   ) {
     this.unlockedLevel = Math.min(20, Math.max(1, initialUnlockedLevel));
     this.selectedLevel = this.unlockedLevel;
-    const engineClient = new ChessEngineClient();
-    this.engine = new ChessEngineCoordinator(engineClient, () => this.updateControls());
+    this.engineClient = new ChessEngineClient();
+    this.engine = new ChessEngineCoordinator(this.engineClient, () => this.updateControls());
     this.notationRenderer = new MoveNotationRenderer(ui.movesListElement, nodeId =>
-      this.match.navigate((r, a, l, f, c) => this.match.navigator.goToNode(nodeId, r, a, l, f, c), this.playerColor)
+      this.match.navigate(
+        (r, a, l, f, c) => this.match.navigator.goToNode(nodeId, r, a, l, f, c),
+        this.playerColor
+      )
     );
     this.historyModal = new ChessHistoryModal(
       ui.historyOverlay,
       ui.historyListElement,
       ui.historyCloseButton,
-      engineClient,
+      this.engineClient,
       item => this.loadReplayGame(item)
     );
     this.match = new ChessMatchController(
       new ChessBoardRenderer(ui.canvas),
       new ChessBoardAnimator(),
       this.engine,
-      engineClient,
+      this.engineClient,
       {
         onStatus: text => this.toolbar.setStatus(text),
         onSyncUi: () => this.syncUi(),
@@ -65,20 +69,47 @@ export class ChessGame {
     this.toolbar = new ChessToolbarView(ui, {
       onLevelChange: level => this.changeLevel(level),
       onColorToggle: () => this.togglePlayerColor(),
-      onNewGame: () => this.startNewMatch(),
+      onNewGame: () => this.startNewMatch(true),
       onAnalysisToggle: () => this.match.toggleAnalysis(this.playerColor, this.selectedLevel),
-      onHintRequest: () => void this.match.requestHint(this.selectedLevel, this.toolbar.getStatus()),
+      onHintRequest: () =>
+        void this.match.requestHint(this.selectedLevel, this.toolbar.getStatus()),
       onHistoryOpen: () => void this.historyModal.open(),
-      onNavFirst: () => this.match.navigate((r, a, l, f, c) => this.match.navigator.goToFirst(r, a, l, f, c), this.playerColor),
-      onNavPrev: () => this.match.navigate((r, a, l, f, c) => this.match.navigator.stepBackward(r, a, l, f, c), this.playerColor),
-      onNavNext: () => this.match.navigate((r, a, l, f, c) => this.match.navigator.stepForward(r, a, l, f, c), this.playerColor),
-      onNavLast: () => this.match.navigate((r, a, l, f, c) => this.match.navigator.goToLast(r, a, l, f, c), this.playerColor)
+      onNavFirst: () =>
+        this.match.navigate(
+          (r, a, l, f, c) => this.match.navigator.goToFirst(r, a, l, f, c),
+          this.playerColor
+        ),
+      onNavPrev: () =>
+        this.match.navigate(
+          (r, a, l, f, c) => this.match.navigator.stepBackward(r, a, l, f, c),
+          this.playerColor
+        ),
+      onNavNext: () =>
+        this.match.navigate(
+          (r, a, l, f, c) => this.match.navigator.stepForward(r, a, l, f, c),
+          this.playerColor
+        ),
+      onNavLast: () =>
+        this.match.navigate(
+          (r, a, l, f, c) => this.match.navigator.goToLast(r, a, l, f, c),
+          this.playerColor
+        )
     });
     this.inputController = new ChessInputController(ui.canvas, ui.promotionOverlay, {
-      onBoardPointerDown: (x, y) => this.match.handleBoardClick(x, y, this.playerColor, this.selectedLevel, this.unlockedLevel),
-      onPromotionSelect: promo => this.match.completePromotion(promo, this.playerColor, this.selectedLevel, this.unlockedLevel),
-      onStepBackward: () => this.match.navigate((r, a, l, f, c) => this.match.navigator.stepBackward(r, a, l, f, c), this.playerColor),
-      onStepForward: () => this.match.navigate((r, a, l, f, c) => this.match.navigator.stepForward(r, a, l, f, c), this.playerColor),
+      onBoardPointerDown: (x, y) =>
+        this.match.handleBoardClick(x, y, this.playerColor, this.selectedLevel, this.unlockedLevel),
+      onPromotionSelect: promo =>
+        this.match.completePromotion(promo, this.playerColor, this.selectedLevel, this.unlockedLevel),
+      onStepBackward: () =>
+        this.match.navigate(
+          (r, a, l, f, c) => this.match.navigator.stepBackward(r, a, l, f, c),
+          this.playerColor
+        ),
+      onStepForward: () =>
+        this.match.navigate(
+          (r, a, l, f, c) => this.match.navigator.stepForward(r, a, l, f, c),
+          this.playerColor
+        ),
       canHandleKeyboard: () => !this.isPaused && !this.historyModal.isOpen()
     });
     this.syncLevelSelector();
@@ -99,23 +130,38 @@ export class ChessGame {
     this.inputController.destroy();
   }
 
-  public startNewMatch(): void {
+  public async boot(): Promise<void> {
+    this.toolbar.setStatus('Проверка незаконченной партии...');
+    const active = await this.engineClient.fetchActiveSession();
+    if (active && active.uci_moves.trim().length > 0) {
+      this.playerColor = active.player_color === 'b' ? 'b' : 'w';
+      this.selectedLevel = Math.min(this.unlockedLevel, Math.max(1, active.level));
+      this.toolbar.renderLevels(this.unlockedLevel, this.selectedLevel);
+      this.toolbar.updateLevelInfo(this.selectedLevel);
+      this.toolbar.updateColor(this.playerColor);
+      this.match.resumeSession(active, this.unlockedLevel);
+      return;
+    }
+    this.startNewMatch(false);
+  }
+
+  public startNewMatch(abandonPrevious: boolean = true): void {
     this.historyModal.close();
     this.toolbar.updateLevelInfo(this.selectedLevel);
     this.toolbar.updateColor(this.playerColor);
-    this.match.startNew(this.playerColor, this.selectedLevel);
+    this.match.startNew(this.playerColor, this.selectedLevel, abandonPrevious);
   }
 
   private changeLevel(level: number): void {
     if (level >= 1 && level <= this.unlockedLevel) {
       this.selectedLevel = level;
-      this.startNewMatch();
+      this.startNewMatch(true);
     }
   }
 
   private togglePlayerColor(): void {
     this.playerColor = this.playerColor === 'w' ? 'b' : 'w';
-    this.startNewMatch();
+    this.startNewMatch(true);
   }
 
   private syncLevelSelector(): void {
@@ -135,7 +181,10 @@ export class ChessGame {
   }
 
   private syncUi(): void {
-    this.notationRenderer.render(this.match.navigator.getRootNode(), this.match.navigator.getCurrentNodeId());
+    this.notationRenderer.render(
+      this.match.navigator.getRootNode(),
+      this.match.navigator.getCurrentNodeId()
+    );
     this.updateControls();
   }
 
