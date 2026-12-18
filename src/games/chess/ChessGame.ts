@@ -61,6 +61,7 @@ export class ChessGame {
       {
         onStatus: text => this.toolbar.setStatus(text),
         onSyncUi: () => this.syncUi(),
+        onScoreChanged: (score, delta) => this.toolbar.updateMoveScore(score, delta),
         onLevelUnlocked: level => this.setUnlockedLevel(level),
         onMatchFinished,
         onShowPromotion: show => ui.promotionOverlay.classList.toggle('hidden', !show)
@@ -183,7 +184,8 @@ export class ChessGame {
   private syncUi(): void {
     this.notationRenderer.render(
       this.match.navigator.getRootNode(),
-      this.match.navigator.getCurrentNodeId()
+      this.match.navigator.getCurrentNodeId(),
+      ply => this.match.scorer.getEvalForPly(ply)
     );
     this.updateControls();
   }
