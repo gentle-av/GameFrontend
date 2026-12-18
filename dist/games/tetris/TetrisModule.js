@@ -1,3 +1,4 @@
+import { GameHelpModal } from '../../portal/GameHelpModal.js';
 import { TetrisGame } from './TetrisGame.js';
 import { BoardRenderer } from './renderers/BoardRenderer.js';
 import { PieceRenderer } from './renderers/PieceRenderer.js';
@@ -9,6 +10,7 @@ export class TetrisModule {
         this.icon = '';
         this.available = true;
         this.game = null;
+        this.helpModal = null;
     }
     renderIcon(container) {
         const canvas = document.createElement('canvas');
@@ -40,9 +42,7 @@ export class TetrisModule {
             pieceRenderer.renderPieceBlocks(ctx, [
                 { x: 2, y: 1 },
                 { x: 1, y: 2 },
-                {
-                    x: 2, y: 2
-                },
+                { x: 2, y: 2 },
                 { x: 3, y: 2 }
             ], 'T', cellSize, 1.4, 1.15, 0, true);
         }
@@ -79,6 +79,28 @@ export class TetrisModule {
         app.append(layout, restartBtn);
         container.appendChild(app);
         this.game = new TetrisGame(canvas, nextCanvas, scoreEl, levelEl, linesEl, restartBtn);
+        const infoBtn = document.createElement('button');
+        infoBtn.type = 'button';
+        infoBtn.className = 'game-modal-action-btn';
+        infoBtn.title = 'Правила игры';
+        infoBtn.setAttribute('aria-label', 'Правила игры');
+        infoBtn.textContent = '?';
+        this.helpModal = new GameHelpModal(app, 'Правила: Тетрис', this.createHelpEntries(), isOpen => {
+            this.game?.setPaused(isOpen);
+            infoBtn.classList.toggle('active', isOpen);
+        });
+        infoBtn.addEventListener('click', () => {
+            if (this.helpModal?.isOpen()) {
+                this.helpModal.close();
+            }
+            else {
+                this.helpModal?.open();
+            }
+        });
+        const extraActions = document.getElementById('game-modal-extra-actions');
+        if (extraActions) {
+            extraActions.appendChild(infoBtn);
+        }
         this.game.start();
     }
     unmount() {
@@ -86,6 +108,7 @@ export class TetrisModule {
             this.game.destroy();
             this.game = null;
         }
+        this.helpModal = null;
     }
     createStatRow(parent, label) {
         const row = document.createElement('div');
@@ -99,6 +122,43 @@ export class TetrisModule {
         row.append(title, value);
         parent.appendChild(row);
         return value;
+    }
+    createHelpEntries() {
+        return [
+            {
+                section: 'Управление на клавиатуре',
+                name: 'Сдвиг и поворот',
+                stats: '← → / A D • ↑ / W / X / Z',
+                description: 'Перемещение фигуры по горизонтали и вращение по или против часовой стрелки.',
+                render: (ctx, size) => {
+                    const pieceRenderer = new PieceRenderer();
+                    const cell = size / 4;
+                    pieceRenderer.renderPieceBlocks(ctx, [
+                        { x: 1.5, y: 1 },
+                        { x: 0.5, y: 2 },
+                        { x: 1.5, y: 2 },
+                        { x: 2.5, y: 2 }
+                    ], 'T', cell, 1.2, 1, 0, true);
+                }
+            },
+            {
+                name: 'Ускорение и сброс',
+                stats: '↓ / S — ускорить • Пробел — сброс',
+                description: 'Мягкое падение даёт +1 очко за клетку, мгновенный сброс — +2 очка за клетку.'
+            },
+            {
+                section: 'Жесты на сенсорном экране',
+                name: 'Свайпы и нажатия',
+                stats: 'Тап / свайп вверх — поворот',
+                description: 'Свайп влево/вправо двигает фигуру, вниз — ускоряет, быстрый резкий свайп вниз — мгновенно сбрасывает.'
+            },
+            {
+                section: 'Очки и уровни',
+                name: 'Сбор линий',
+                stats: '100 / 300 / 500 / 800 × уровень',
+                description: 'Каждые 10 убранных линий повышают уровень и ускоряют падение фигур.'
+            }
+        ];
     }
 }
 //# sourceMappingURL=TetrisModule.js.map

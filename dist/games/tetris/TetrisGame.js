@@ -24,6 +24,7 @@ export class TetrisGame {
         this.rotationAnimStart = 0;
         this.rotationAnimFrom = 0;
         this.rotationAnimDurationMs = 140;
+        this.isPaused = false;
         this.scoreElement = scoreElement;
         this.levelElement = levelElement;
         this.linesElement = linesElement;
@@ -34,6 +35,21 @@ export class TetrisGame {
         this.inputController = new InputController(action => this.handleAction(action), canvas);
         this.restartButton.addEventListener('click', () => this.start());
     }
+    setPaused(paused) {
+        if (this.isPaused === paused) {
+            return;
+        }
+        this.isPaused = paused;
+        if (!paused && !this.isGameOver) {
+            this.lastDropTime = performance.now();
+            if (this.lockDelayStart !== null) {
+                this.lockDelayStart = performance.now();
+            }
+            if (this.clearingLines.length > 0) {
+                this.clearStartTime = performance.now();
+            }
+        }
+    }
     destroy() {
         if (this.rafId !== null) {
             cancelAnimationFrame(this.rafId);
@@ -42,6 +58,7 @@ export class TetrisGame {
         this.inputController?.destroy();
     }
     start() {
+        this.isPaused = false;
         this.board.reset();
         this.levelManager.reset();
         this.score = 0;
@@ -76,6 +93,10 @@ export class TetrisGame {
             else {
                 this.rafId = null;
             }
+            return;
+        }
+        if (this.isPaused) {
+            this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
             return;
         }
         if (this.clearingLines.length > 0) {
@@ -173,7 +194,7 @@ export class TetrisGame {
         this.lastDropTime = performance.now();
     }
     handleAction(action) {
-        if (this.isGameOver || this.clearingLines.length > 0 || !this.activePiece) {
+        if (this.isPaused || this.isGameOver || this.clearingLines.length > 0 || !this.activePiece) {
             return;
         }
         if (action === 'LEFT') {

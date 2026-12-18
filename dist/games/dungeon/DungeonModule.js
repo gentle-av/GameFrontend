@@ -1,7 +1,7 @@
+import { GameHelpModal } from '../../portal/GameHelpModal.js';
 import { DungeonGame } from './DungeonGame.js';
 import { DungeonBoardRenderer } from './renderers/DungeonBoardRenderer.js';
 import { EntityRenderer } from './renderers/EntityRenderer.js';
-import { DungeonCodexModal } from './ui/DungeonCodexModal.js';
 export class DungeonModule {
     constructor() {
         this.id = 'dungeon';
@@ -10,7 +10,7 @@ export class DungeonModule {
         this.icon = '';
         this.available = true;
         this.game = null;
-        this.codex = null;
+        this.helpModal = null;
     }
     renderIcon(container) {
         const canvas = document.createElement('canvas');
@@ -93,16 +93,16 @@ export class DungeonModule {
         infoBtn.title = 'Герой и противники';
         infoBtn.setAttribute('aria-label', 'Герой и противники');
         infoBtn.textContent = '?';
-        this.codex = new DungeonCodexModal(app, isOpen => {
+        this.helpModal = new GameHelpModal(app, 'Герой и бестиарий', this.createHelpEntries(), isOpen => {
             this.game?.setPaused(isOpen);
             infoBtn.classList.toggle('active', isOpen);
         });
         infoBtn.addEventListener('click', () => {
-            if (this.codex?.isOpen()) {
-                this.codex.close();
+            if (this.helpModal?.isOpen()) {
+                this.helpModal.close();
             }
             else {
-                this.codex?.open();
+                this.helpModal?.open();
             }
         });
         const extraActions = document.getElementById('game-modal-extra-actions');
@@ -116,7 +116,7 @@ export class DungeonModule {
             this.game.destroy();
             this.game = null;
         }
-        this.codex = null;
+        this.helpModal = null;
     }
     createStatBox(parent, label) {
         const box = document.createElement('div');
@@ -130,6 +130,95 @@ export class DungeonModule {
         box.append(title, value);
         parent.appendChild(box);
         return value;
+    }
+    createHelpEntries() {
+        const renderer = new EntityRenderer();
+        const drawEnemy = (ctx, size, kind) => {
+            renderer.renderEnemy(ctx, {
+                id: 1,
+                kind,
+                x: 0,
+                y: 0,
+                prevX: 0,
+                prevY: 0,
+                hp: 10,
+                maxHp: 10,
+                atk: 4,
+                def: 1,
+                scoreValue: 50,
+                lungeX: 0,
+                lungeY: 0
+            }, size, 1, 1.2);
+        };
+        const drawItem = (ctx, size, kind) => {
+            renderer.renderItem(ctx, { id: 1, kind, x: 0, y: 0 }, size, 1.2);
+        };
+        return [
+            {
+                section: 'Персонаж',
+                name: 'Искатель приключений',
+                stats: 'HP 20 • ⚔4 • 🛡1 • Факел 4.6',
+                description: 'Атакует при шаге на врага. Пробел или тап по полю — пропуск хода.',
+                render: (ctx, size) => {
+                    renderer.renderPlayer(ctx, {
+                        x: 0,
+                        y: 0,
+                        prevX: 0,
+                        prevY: 0,
+                        hp: 20,
+                        maxHp: 20,
+                        atk: 4,
+                        def: 1,
+                        hasKey: false,
+                        facingX: 1
+                    }, { x: 0, y: 0 }, size, 1.2, 0);
+                }
+            },
+            {
+                section: 'Противники (базовые статы)',
+                name: 'Слизень',
+                stats: 'Этаж 1+ • HP 5 • ⚔2 • 🛡0',
+                description: 'Самый слабый враг. Медленный, блуждает случайно, убивается с 1 удара мечом.',
+                render: (ctx, size) => drawEnemy(ctx, size, 'SLIME')
+            },
+            {
+                name: 'Скелет',
+                stats: 'Этаж 2+ • HP 8 • ⚔4 • 🛡1',
+                description: 'Имеет броню и уверенно преследует героя при прямом зрительном контакте.',
+                render: (ctx, size) => drawEnemy(ctx, size, 'SKELETON')
+            },
+            {
+                name: 'Тёмный маг',
+                stats: 'Этаж 3+ • HP 6 • ⚔4 • 🛡0',
+                description: 'Стреляет магией по прямой на дистанции 2–3 клетки и отступает вблизи.',
+                render: (ctx, size) => drawEnemy(ctx, size, 'MAGE')
+            },
+            {
+                name: 'Призрак',
+                stats: 'Этаж 4+ • HP 7 • ⚔4 • 🛡0',
+                description: 'Проходит сквозь стены и игнорирует препятствия при преследовании.',
+                render: (ctx, size) => drawEnemy(ctx, size, 'GHOST')
+            },
+            {
+                name: 'Демон',
+                stats: 'Этаж 5+ • HP 12 • ⚔5 • 🛡2',
+                description: 'Опасный противник с высокой атакой и крепкой броней.',
+                render: (ctx, size) => drawEnemy(ctx, size, 'DEMON')
+            },
+            {
+                name: 'Хранитель этажа (Босс)',
+                stats: 'Этаж 3+ • HP 18 • ⚔5 • 🛡2',
+                description: 'Охраняет выход в глубоких подземельях. После победы роняет ключ от лестницы.',
+                render: (ctx, size) => drawEnemy(ctx, size, 'BOSS')
+            },
+            {
+                section: 'Предметы',
+                name: 'Ключ и снаряжение',
+                stats: '🔑 Выход • 🧪 +7 HP • ⚔ +1 • 🛡 +1',
+                description: 'Собери ключ, чтобы открыть лестницу вниз. Усиливай атаку и защиту по пути.',
+                render: (ctx, size) => drawItem(ctx, size, 'KEY')
+            }
+        ];
     }
 }
 //# sourceMappingURL=DungeonModule.js.map

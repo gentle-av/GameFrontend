@@ -1,4 +1,5 @@
 import { GameModule } from '../../portal/GameModule.js';
+import { GameHelpModal, HelpEntry } from '../../portal/GameHelpModal.js';
 import { SnakeGame } from './SnakeGame.js';
 import { BoardRenderer } from './renderers/BoardRenderer.js';
 import { FoodRenderer } from './renderers/FoodRenderer.js';
@@ -13,6 +14,7 @@ export class SnakeModule implements GameModule {
   public readonly icon = '';
   public readonly available = true;
   private game: SnakeGame | null = null;
+  private helpModal: GameHelpModal | null = null;
 
   public renderIcon(container: HTMLElement): void {
     const canvas = document.createElement('canvas');
@@ -90,6 +92,27 @@ export class SnakeModule implements GameModule {
     app.append(hud, gameArea, restartBtn);
     container.appendChild(app);
     this.game = new SnakeGame(canvas, scoreEl, levelEl, restartBtn);
+    const infoBtn = document.createElement('button');
+    infoBtn.type = 'button';
+    infoBtn.className = 'game-modal-action-btn';
+    infoBtn.title = 'Правила игры';
+    infoBtn.setAttribute('aria-label', 'Правила игры');
+    infoBtn.textContent = '?';
+    this.helpModal = new GameHelpModal(app, 'Правила: Змейка', this.createHelpEntries(), isOpen => {
+      this.game?.setPaused(isOpen);
+      infoBtn.classList.toggle('active', isOpen);
+    });
+    infoBtn.addEventListener('click', () => {
+      if (this.helpModal?.isOpen()) {
+        this.helpModal.close();
+      } else {
+        this.helpModal?.open();
+      }
+    });
+    const extraActions = document.getElementById('game-modal-extra-actions');
+    if (extraActions) {
+      extraActions.appendChild(infoBtn);
+    }
     this.game.start();
   }
 
@@ -98,5 +121,47 @@ export class SnakeModule implements GameModule {
       this.game.destroy();
       this.game = null;
     }
+    this.helpModal = null;
+  }
+
+  private createHelpEntries(): HelpEntry[] {
+    const palette: LevelPalette = {
+      head: '#fe8019',
+      body: '#d65d0e',
+      stripe: '#fabd2f',
+      accent: '#fbf1c7'
+    };
+    return [
+      {
+        section: 'Управление',
+        name: 'Движение змеи',
+        stats: 'Стрелки / WASD • Свайпы на экране',
+        description: 'Меняй направление движения. Разворот на 180° в обратную сторону заблокирован.',
+        render: (ctx, size) => {
+          const headRenderer = new SnakeHeadRenderer();
+          headRenderer.render(ctx, { x: 0, y: 0 }, 'RIGHT', palette, size, 0.4, 1, false, 8, 0);
+        }
+      },
+      {
+        section: 'Цель и прогресс',
+        name: 'Яблоки и очки',
+        stats: '+10 × уровень за яблоко',
+        description: 'Собирай яблоки, чтобы увеличивать длину и набирать очки.',
+        render: (ctx, size) => {
+          const foodRenderer = new FoodRenderer();
+          foodRenderer.render(ctx, { x: 0, y: 0 }, size, 0.8);
+        }
+      },
+      {
+        name: 'Смена уровня',
+        stats: 'Макс. длина: 20 клеток',
+        description: 'При достижении 20 сегментов змея сбрасывается до 3, цвет меняется, а скорость растёт.'
+      },
+      {
+        name: 'Препятствия',
+        stats: 'Стены • Края поля • Хвост',
+        description: 'Столкновение с каменными блоками, границей поля или собственным телом завершает игру.'
+      }
+    ];
   }
 }

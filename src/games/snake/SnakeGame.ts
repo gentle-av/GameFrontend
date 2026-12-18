@@ -27,6 +27,7 @@ export class SnakeGame {
   private impactPoint: Point | null = null;
   private readonly deathDurationMs: number = 5000;
   private inputController: InputController | null = null;
+  private isPaused: boolean = false;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -42,8 +43,24 @@ export class SnakeGame {
     this.levelManager = new LevelManager();
     this.boardGenerator = new BoardGenerator(this.tileCount);
     this.renderer = new GameRenderer(canvas, this.gridSize);
-    this.inputController = new InputController(direction => this.snake.setDirection(direction), canvas);
+    this.inputController = new InputController(
+      direction => {
+        if (!this.isPaused)
+          this.snake.setDirection(direction);
+      },
+      canvas
+    );
     this.restartButton.addEventListener('click', () => this.start());
+  }
+
+  public setPaused(paused: boolean): void {
+    if (this.isPaused === paused) {
+      return;
+    }
+    this.isPaused = paused;
+    if (!paused && !this.isGameOver) {
+      this.lastTickTime = performance.now() - this.lastProgress * this.levelManager.getTickInterval();
+    }
   }
 
   public destroy(): void {
@@ -55,6 +72,7 @@ export class SnakeGame {
   }
 
   public start(): void {
+    this.isPaused = false;
     this.snake.reset();
     this.levelManager.reset();
     this.obstacles = this.boardGenerator.generate(this.snake.getSegments());
@@ -108,6 +126,10 @@ export class SnakeGame {
       } else {
         this.rafId = null;
       }
+      return;
+    }
+    if (this.isPaused) {
+      this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
       return;
     }
     const tickInterval = this.levelManager.getTickInterval();

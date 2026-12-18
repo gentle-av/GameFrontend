@@ -32,6 +32,7 @@ export class TetrisGame {
   private rotationAnimStart: number = 0;
   private rotationAnimFrom: number = 0;
   private readonly rotationAnimDurationMs: number = 140;
+  private isPaused: boolean = false;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -52,6 +53,22 @@ export class TetrisGame {
     this.restartButton.addEventListener('click', () => this.start());
   }
 
+  public setPaused(paused: boolean): void {
+    if (this.isPaused === paused) {
+      return;
+    }
+    this.isPaused = paused;
+    if (!paused && !this.isGameOver) {
+      this.lastDropTime = performance.now();
+      if (this.lockDelayStart !== null) {
+        this.lockDelayStart = performance.now();
+      }
+      if (this.clearingLines.length > 0) {
+        this.clearStartTime = performance.now();
+      }
+    }
+  }
+
   public destroy(): void {
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
@@ -61,6 +78,7 @@ export class TetrisGame {
   }
 
   public start(): void {
+    this.isPaused = false;
     this.board.reset();
     this.levelManager.reset();
     this.score = 0;
@@ -108,6 +126,10 @@ export class TetrisGame {
       } else {
         this.rafId = null;
       }
+      return;
+    }
+    if (this.isPaused) {
+      this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
       return;
     }
     if (this.clearingLines.length > 0) {
@@ -235,7 +257,7 @@ export class TetrisGame {
   }
 
   private handleAction(action: TetrisAction): void {
-    if (this.isGameOver || this.clearingLines.length > 0 || !this.activePiece) {
+    if (this.isPaused || this.isGameOver || this.clearingLines.length > 0 || !this.activePiece) {
       return;
     }
     if (action === 'LEFT') {
