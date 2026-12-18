@@ -1,16 +1,16 @@
-import { ChessRules } from './core/ChessRules.js';
+import { ChessBoardSelection } from './core/ChessBoardSelection.js';
 import { ChessEngineClient } from './core/ChessEngineClient.js';
 import { ChessMatchEvaluator } from './core/ChessMatchEvaluator.js';
+import { ChessRules } from './core/ChessRules.js';
+import { ChessSessionNavigator, NavigationOutcome } from './core/ChessSessionNavigator.js';
 import { ChessPalette, pickRandomChessPalette } from './core/ChessTheme.js';
-import { MoveTree } from './core/MoveTree.js';
 import {
   ChessMove,
   GameOutcome,
   HintArrow,
   PieceColor,
   PromotionPiece,
-  SavedChessGame,
-  Square
+  SavedChessGame
 } from './core/Types.js';
 import { ChessInputController } from './input/ChessInputController.js';
 import { ChessBoardAnimator } from './renderers/ChessBoardAnimator.js';
@@ -34,7 +34,8 @@ export class ChessGame {
   private animator: ChessBoardAnimator = new ChessBoardAnimator();
   private engineClient: ChessEngineClient = new ChessEngineClient();
   private matchEvaluator: ChessMatchEvaluator = new ChessMatchEvaluator();
-  private moveTree: MoveTree = new MoveTree();
+  private navigator: ChessSessionNavigator = new ChessSessionNavigator();
+  private selection: ChessBoardSelection = new ChessBoardSelection();
   private toolbar: ChessToolbarView;
   private notationRenderer: MoveNotationRenderer;
   private historyModal: ChessHistoryModal;
@@ -45,15 +46,8 @@ export class ChessGame {
   private selectedLevel: number = 1;
   private unlockedLevel: number = 1;
   private currentPalette: ChessPalette = pickRandomChessPalette();
-  private selectedSquare: Square | null = null;
-  private legalMovesForSelected: ChessMove[] = [];
   private lastMove: ChessMove | null = null;
-  private pendingPromotion: { from: Square; to: Square } | null = null;
   private hintArrow: HintArrow | null = null;
-  private savedMatchUci: string[] | null = null;
-  private savedMatchSan: string[] | null = null;
-  private isAnalysisMode: boolean = false;
-  private isReplayMode: boolean = false;
   private isThinking: boolean = false;
   private isFinished: boolean = false;
   private isPaused: boolean = false;
@@ -72,7 +66,9 @@ export class ChessGame {
     this.promotionOverlay = ui.promotionOverlay;
     this.renderer = new ChessBoardRenderer(ui.canvas);
     this.notationRenderer = new MoveNotationRenderer(ui.movesListElement, nodeId =>
-      this.navigateToNode(nodeId)
+      this.applyNavigation(
+        this.navigator.goToNode(nodeId, this.rules, this.animator, this.lastMove, this.isFinished)
+      )
     );
     this.historyModal = new ChessHistoryModal(
       ui.historyOverlay,
@@ -88,16 +84,34 @@ export class ChessGame {
       onAnalysisToggle: () => this.toggleAnalysisMode(),
       onHintRequest: () => void this.requestHintMove(),
       onHistoryOpen: () => void this.historyModal.open(),
-      onNavFirst: () => this.navigateToNode('root'),
-      onNavPrev: () => this.stepBackward(),
-      onNavNext: () => this.stepForward(),
-      onNavLast: () => this.navigateToNode(this.moveTree.getEndOfActiveLine().id)
+      onNavFirst: () =>
+        this.applyNavigation(
+          this.navigator.goToFirst(this.rules, this.animator, this.lastMove, this.isFinished)
+        ),
+      onNavPrev: () =>
+        this.applyNavigation(
+          this.navigator.stepBackward(this.rules, this.animator, this.lastMove, this.isFinished)
+        ),
+      onNavNext: () =>
+        this.applyNavigation(
+          this.navigator.stepForward(this.rules, this.animator, this.lastMove, this.isFinished)
+        ),
+      onNavLast: () =>
+        this.applyNavigation(
+          this.navigator.goToLast(this.rules, this.animator, this.lastMove, this.isFinished)
+        )
     });
     this.inputController = new ChessInputController(ui.canvas, ui.promotionOverlay, {
       onBoardPointerDown: (x, y) => this.handleBoardClick(x, y),
       onPromotionSelect: promo => this.completePromotion(promo),
-      onStepBackward: () => this.stepBackward(),
-      onStepForward: () => this.stepForward(),
+      onStepBackward: () =>
+        this.applyNavigation(
+          this.navigator.stepBackward(this.rules, this.animator, this.lastMove, this.isFinished)
+        ),
+      onStepForward: () =>
+        this.applyNavigation(
+          this.navigator.stepForward(this.rules, this.animator, this.lastMove, this.isFinished)
+        ),
       canHandleKeyboard: () => !this.isPaused && !this.historyModal.isOpen()
     });
     this.syncLevelSelector();
@@ -123,16 +137,12 @@ export class ChessGame {
   }
 
   public startNewMatch(): void {
-    this.resetSessionState();
+    this.resetTurnTransientState();
     this.currentPalette = pickRandomChessPalette(this.currentPalette.id);
     this.rules.reset();
-    this.moveTree.reset();
+    this.navigator.reset();
     this.animator.reset();
-    this.savedMatchUci = null;
-    this.savedMatchSan = null;
     this.lastMove = null;
-    this.isAnalysisMode = false;
-    this.isReplayMode = false;
     this.isFinished = false;
     this.historyModal.close();
     this.toolbar.updateLevelInfo(this.selectedLevel);
@@ -147,15 +157,13 @@ export class ChessGame {
     }
   }
 
-  private resetSessionState(): void {
+  private resetTurnTransientState(): void {
     this.gameGeneration += 1;
     this.abortController?.abort();
     this.abortController = new AbortController();
     this.isThinking = false;
-    this.selectedSquare = null;
-    this.legalMovesForSelected = [];
-    this.pendingPromotion = null;
     this.hintArrow = null;
+    this.selection.clear();
     this.promotionOverlay.classList.add('hidden');
   }
 
@@ -179,28 +187,17 @@ export class ChessGame {
   }
 
   private toggleAnalysisMode(): void {
-    if (this.isReplayMode) {
+    this.resetTurnTransientState();
+    const res = this.navigator.toggleAnalysis(this.rules, this.animator);
+    if (!res) {
       return;
     }
-    this.resetSessionState();
-    this.animator.clearAnimation();
-    if (!this.isAnalysisMode) {
-      this.isAnalysisMode = true;
-      const matchLine = this.moveTree.getLineToNode(this.moveTree.getEndOfActiveLine().id);
-      this.savedMatchUci = matchLine.map(n => n.uci);
-      this.savedMatchSan = matchLine.map(n => n.san);
+    if (res.entered) {
       this.toolbar.setStatus('Обдумывание: ходите за обе стороны');
       this.updateControls();
       return;
     }
-    this.isAnalysisMode = false;
-    const restoreUci = this.savedMatchUci ?? [];
-    const restoreSan = this.savedMatchSan ?? [];
-    this.savedMatchUci = null;
-    this.savedMatchSan = null;
-    this.moveTree.buildLinear(restoreUci, restoreSan);
-    this.lastMove = this.rules.loadFromUciList(restoreUci, restoreUci.length);
-    this.animator.triggerJumpFlash();
+    this.lastMove = res.lastMove;
     this.syncUi();
     if (!this.isFinished && this.rules.getTurn() !== this.playerColor) {
       this.toolbar.setStatus('Бот думает...');
@@ -212,8 +209,24 @@ export class ChessGame {
     }
   }
 
+  private applyNavigation(outcome: NavigationOutcome): void {
+    if (!outcome.changed) {
+      return;
+    }
+    this.selection.clear();
+    this.hintArrow = null;
+    this.promotionOverlay.classList.add('hidden');
+    this.lastMove = outcome.lastMove;
+    this.syncUi();
+    if (outcome.statusText === '__PLAYER_TURN__') {
+      this.updatePlayerTurnStatus();
+    } else if (outcome.statusText !== null) {
+      this.toolbar.setStatus(outcome.statusText);
+    }
+  }
+
   private async requestHintMove(): Promise<void> {
-    if (this.isThinking || this.pendingPromotion || this.rules.getOutcome().status !== 'PLAYING') {
+    if (this.isThinking || this.selection.isPromoting() || this.rules.getOutcome().status !== 'PLAYING') {
       return;
     }
     const gen = this.gameGeneration;
@@ -242,110 +255,32 @@ export class ChessGame {
     this.toolbar.setStatus(`Подсказка: ${response.move}`);
   }
 
-  private stepBackward(): void {
-    const parentId = this.moveTree.getParentId();
-    if (parentId !== null) {
-      this.navigateToNode(parentId);
-    }
-  }
-
-  private stepForward(): void {
-    const nextId = this.moveTree.getNextChildId();
-    if (nextId !== null) {
-      this.navigateToNode(nextId);
-    }
-  }
-
-  private navigateToNode(targetNodeId: string): void {
-    const prevLastMove = this.lastMove;
-    const transition = this.moveTree.selectNode(targetNodeId);
-    if (!transition.changed) {
-      return;
-    }
-    this.selectedSquare = null;
-    this.legalMovesForSelected = [];
-    this.pendingPromotion = null;
-    this.hintArrow = null;
-    this.promotionOverlay.classList.add('hidden');
-    const uciSeq = transition.line.map(n => n.uci);
-    this.lastMove = this.rules.loadFromUciList(uciSeq, uciSeq.length);
-    if (transition.isStepForward && this.lastMove) {
-      const piece = this.rules.getPiece(this.lastMove.to.file, this.lastMove.to.rank);
-      if (piece) {
-        this.animator.animateMove(piece, this.lastMove, 145);
-      }
-    } else if (transition.isStepBackward && prevLastMove) {
-      this.animator.animateUndoMove(this.rules, prevLastMove, 145);
-    } else {
-      this.animator.triggerJumpFlash();
-    }
-    this.syncUi();
-    this.updateNavigationStatus(transition.line.length);
-  }
-
-  private updateNavigationStatus(currentPly: number): void {
-    const totalPlies = this.moveTree.getLineToNode(this.moveTree.getEndOfActiveLine().id).length;
-    if (this.isReplayMode) {
-      this.toolbar.setStatus(`Просмотр партии: ход ${currentPly} из ${totalPlies}`);
-    } else if (!this.moveTree.isAtEndOfActiveLine()) {
-      this.toolbar.setStatus(`Просмотр хода ${currentPly}/${totalPlies}`);
-    } else if (this.isAnalysisMode) {
-      const turnName = this.rules.getTurn() === 'w' ? 'Белых' : 'Чёрных';
-      this.toolbar.setStatus(`Обдумывание: ход ${turnName}`);
-    } else if (!this.isFinished) {
-      this.updatePlayerTurnStatus();
-    }
-  }
-
   private handleBoardClick(clientX: number, clientY: number): void {
-    if (this.isPaused || this.isThinking || this.pendingPromotion || this.isReplayMode) {
+    if (this.isPaused || this.isThinking || this.selection.isPromoting()) {
       return;
     }
-    const canInteract =
-      this.isAnalysisMode ||
-      (!this.isFinished &&
-        this.moveTree.isAtEndOfActiveLine() &&
-        this.rules.getTurn() === this.playerColor);
-    if (!canInteract) {
+    if (!this.navigator.canPlayerMove(this.isFinished, this.rules.getTurn(), this.playerColor)) {
       return;
     }
     const sq = this.renderer.getSquareFromClient(clientX, clientY, this.playerColor === 'b');
     if (!sq) {
       return;
     }
-    if (this.selectedSquare) {
-      const matchingMoves = this.legalMovesForSelected.filter(
-        m => m.to.file === sq.file && m.to.rank === sq.rank
-      );
-      if (matchingMoves.length > 0) {
-        if (matchingMoves.some(m => m.promotion !== undefined)) {
-          this.pendingPromotion = { from: this.selectedSquare, to: sq };
-          this.promotionOverlay.classList.remove('hidden');
-          return;
-        }
-        this.executeBoardMove(matchingMoves[0]);
-        return;
-      }
-    }
-    const piece = this.rules.getPiece(sq.file, sq.rank);
-    const allowedColor = this.isAnalysisMode ? this.rules.getTurn() : this.playerColor;
-    if (piece && piece.color === allowedColor) {
-      this.selectedSquare = sq;
-      this.legalMovesForSelected = this.rules.getLegalMovesForSquare(sq.file, sq.rank);
-    } else {
-      this.selectedSquare = null;
-      this.legalMovesForSelected = [];
+    const allowedColor = this.navigator.isAnalysisMode() ? this.rules.getTurn() : this.playerColor;
+    const action = this.selection.selectSquare(this.rules, sq, allowedColor);
+    if (action.type === 'PROMOTION_REQUIRED') {
+      this.promotionOverlay.classList.remove('hidden');
+    } else if (action.type === 'MOVE') {
+      this.executeBoardMove(action.move);
     }
   }
 
   private completePromotion(promo: PromotionPiece): void {
-    if (!this.pendingPromotion) {
-      return;
-    }
-    const { from, to } = this.pendingPromotion;
-    this.pendingPromotion = null;
+    const move = this.selection.resolvePromotion(promo);
     this.promotionOverlay.classList.add('hidden');
-    this.executeBoardMove({ from, to, promotion: promo });
+    if (move) {
+      this.executeBoardMove(move);
+    }
   }
 
   private executeBoardMove(move: ChessMove): void {
@@ -353,15 +288,14 @@ export class ChessGame {
     if (!movingPiece || !this.rules.makeMove(move)) {
       return;
     }
-    this.recordLatestMoveInTree();
-    this.selectedSquare = null;
-    this.legalMovesForSelected = [];
+    this.navigator.recordLatestMove(this.rules);
+    this.selection.clear();
     this.hintArrow = null;
     this.lastMove = move;
     this.animator.animateMove(movingPiece, move, 170);
     this.syncUi();
     const outcome = this.rules.getOutcome();
-    if (this.isAnalysisMode) {
+    if (this.navigator.isAnalysisMode()) {
       this.updateAnalysisOutcomeStatus(outcome);
       return;
     }
@@ -400,7 +334,7 @@ export class ChessGame {
       this.toolbar.setStatus(`Некорректный ход движка: ${response.move}`);
       return;
     }
-    this.recordLatestMoveInTree();
+    this.navigator.recordLatestMove(this.rules);
     this.hintArrow = null;
     this.lastMove = applied;
     if (botPiece) {
@@ -413,15 +347,6 @@ export class ChessGame {
       return;
     }
     this.updatePlayerTurnStatus();
-  }
-
-  private recordLatestMoveInTree(): void {
-    const uciHistory = this.rules.getUciHistory();
-    const sanHistory = this.rules.getSanHistory();
-    this.moveTree.appendOrSelect(
-      uciHistory[uciHistory.length - 1],
-      sanHistory[sanHistory.length - 1]
-    );
   }
 
   private updateAnalysisOutcomeStatus(outcome: GameOutcome): void {
@@ -477,41 +402,31 @@ export class ChessGame {
   }
 
   private loadReplayGame(item: SavedChessGame): void {
-    this.resetSessionState();
-    this.isReplayMode = true;
-    this.isAnalysisMode = false;
-    this.savedMatchUci = null;
-    this.savedMatchSan = null;
+    this.resetTurnTransientState();
     this.isFinished = true;
     this.playerColor = item.player_color === 'b' ? 'b' : 'w';
     this.selectedLevel = Math.min(20, Math.max(1, item.level));
     this.toolbar.renderLevels(this.unlockedLevel, this.selectedLevel);
     this.toolbar.updateLevelInfo(this.selectedLevel);
     this.toolbar.updateColor(this.playerColor);
-    const uciTokens = item.uci_moves.trim().split(/\s+/).filter(Boolean);
-    this.rules.loadFromUciList(uciTokens);
-    const fullUci = this.rules.getUciHistory();
-    const fullSan = this.rules.getSanHistory();
-    this.moveTree.buildLinear(fullUci, fullSan);
-    this.moveTree.selectNode('root');
-    this.lastMove = this.rules.loadFromUciList(fullUci, 0);
-    this.animator.triggerJumpFlash();
+    this.lastMove = this.navigator.loadReplay(item, this.rules, this.animator);
     this.syncUi();
     this.toolbar.setStatus(`Просмотр партии (Ур. ${item.level}): используйте < >`);
   }
 
   private syncUi(): void {
-    this.notationRenderer.render(this.moveTree.getRoot(), this.moveTree.getCurrentNodeId());
+    this.notationRenderer.render(this.navigator.getRootNode(), this.navigator.getCurrentNodeId());
     this.updateControls();
   }
 
   private updateControls(): void {
+    const navFlags = this.navigator.getNavFlags();
     this.toolbar.updateControlsState({
-      isAnalysisMode: this.isAnalysisMode,
-      isReplayMode: this.isReplayMode,
+      isAnalysisMode: this.navigator.isAnalysisMode(),
+      isReplayMode: this.navigator.isReplayMode(),
       isThinking: this.isThinking,
-      atStart: this.moveTree.getCurrentNodeId() === 'root',
-      atEnd: this.moveTree.isAtEndOfActiveLine()
+      atStart: navFlags.atStart,
+      atEnd: navFlags.atEnd
     });
   }
 
@@ -522,15 +437,15 @@ export class ChessGame {
     const tick = (now: number): void => {
       this.renderer.render(
         this.rules,
-        this.selectedSquare,
-        this.legalMovesForSelected,
+        this.selection.getSelectedSquare(),
+        this.selection.getLegalMoves(),
         this.lastMove,
         this.animator.getAnimation(),
         this.animator.getJumpFlashStart(),
         this.playerColor === 'b',
         this.currentPalette,
         this.hintArrow,
-        this.isAnalysisMode || this.isReplayMode,
+        this.navigator.isAnalysisOrReplay(),
         now
       );
       this.rafId = requestAnimationFrame(tick);
