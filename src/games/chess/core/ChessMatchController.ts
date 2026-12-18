@@ -44,7 +44,7 @@ export class ChessMatchController {
   private palette: ChessPalette = pickRandomChessPalette();
   private lastMove: ChessMove | null = null;
   private hintArrow: HintArrow | null = null;
-  private isFinished: boolean = false;
+  private finished: boolean = false;
   private isPaused: boolean = false;
   private rafId: number | null = null;
 
@@ -64,6 +64,14 @@ export class ChessMatchController {
       this.callbacks.onScoreChanged(this.scorer.getScore(), this.scorer.getLastDelta());
       this.callbacks.onSyncUi();
     });
+  }
+
+  public isFinished(): boolean {
+    return this.finished;
+  }
+
+  public hasMoves(): boolean {
+    return this.rules.getUciHistory().length > 0;
   }
 
   public setPaused(paused: boolean): void {
@@ -93,7 +101,7 @@ export class ChessMatchController {
     this.animator.reset();
     this.scorer.reset();
     this.lastMove = null;
-    this.isFinished = false;
+    this.finished = false;
     void this.tracker.beginNewSession(
       selectedLevel,
       playerColor,
@@ -120,7 +128,7 @@ export class ChessMatchController {
     this.lastMove = this.navigator.restoreActiveSession(session, this.rules, this.animator);
     this.tracker.attachExistingSession(session.id, level, playerColor);
     this.scorer.restore(session.move_score ?? 0, session.move_evals ?? []);
-    this.isFinished = false;
+    this.finished = false;
     this.callbacks.onScoreChanged(this.scorer.getScore(), this.scorer.getLastDelta());
     this.callbacks.onSyncUi();
     this.startLoop(playerColor);
@@ -140,6 +148,28 @@ export class ChessMatchController {
     }
   }
 
+  public resign(playerColor: PieceColor, selectedLevel: number, unlockedLevel: number): void {
+    if (this.finished || this.navigator.isAnalysisOrReplay() || !this.hasMoves()) {
+      return;
+    }
+    this.clearTransient();
+    this.finished = true;
+    const uciMoves = this.rules.getUciHistory();
+    const movesCount = Math.ceil(uciMoves.length / 2);
+    const score = Math.round(Math.max(0, this.scorer.getScore()) * 0.5);
+    this.callbacks.onScoreChanged(score, null);
+    this.callbacks.onStatus(`Вы сдались (за ходы: ${score})`);
+    this.callbacks.onSyncUi();
+    this.callbacks.onMatchFinished?.(score, unlockedLevel, movesCount);
+    void this.tracker.completeSession(
+      'LOSS',
+      score,
+      movesCount,
+      uciMoves.join(' '),
+      this.rules.getSanHistory().join(' ')
+    );
+  }
+
   public toggleAnalysis(playerColor: PieceColor, selectedLevel: number): void {
     this.clearTransient();
     const res = this.navigator.toggleAnalysis(this.rules, this.animator);
@@ -154,7 +184,7 @@ export class ChessMatchController {
     }
     this.lastMove = res.lastMove;
     this.callbacks.onSyncUi();
-    if (this.isFinished) {
+    if (this.finished) {
       this.callbacks.onStatus('Партия завершена');
     } else if (this.rules.getTurn() !== playerColor) {
       this.callbacks.onStatus('Бот думает...');
@@ -174,7 +204,7 @@ export class ChessMatchController {
     if (this.isPaused || this.engine.isThinking() || this.selection.isPromoting()) {
       return;
     }
-    if (!this.navigator.canPlayerMove(this.isFinished, this.rules.getTurn(), playerColor)) {
+    if (!this.navigator.canPlayerMove(this.finished, this.rules.getTurn(), playerColor)) {
       return;
     }
     const sq = this.renderer.getSquareFromClient(clientX, clientY, playerColor === 'b');
@@ -241,7 +271,7 @@ export class ChessMatchController {
     ) => { changed: boolean; lastMove: ChessMove | null; statusText: string | null },
     playerColor: PieceColor
   ): void {
-    const outcome = fn(this.rules, this.animator, this.lastMove, this.isFinished, playerColor);
+    const outcome = fn(this.rules, this.animator, this.lastMove, this.finished, playerColor);
     if (!outcome.changed) {
       return;
     }
@@ -259,7 +289,7 @@ export class ChessMatchController {
     this.clearTransient();
     this.tracker.detach();
     this.scorer.reset();
-    this.isFinished = true;
+    this.finished = true;
     this.lastMove = this.navigator.loadReplay(item, this.rules, this.animator);
     this.callbacks.onScoreChanged(item.score, null);
     this.callbacks.onSyncUi();
@@ -359,7 +389,7 @@ export class ChessMatchController {
     selectedLevel: number,
     unlockedLevel: number
   ): void {
-    this.isFinished = true;
+    this.finished = true;
     this.callbacks.onSyncUi();
     const uciMoves = this.rules.getUciHistory();
     const evaluated = this.evaluator.evaluate(
