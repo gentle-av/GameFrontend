@@ -16,33 +16,41 @@ export class ChessMatchEvaluator {
     playerColor: PieceColor,
     selectedLevel: number,
     unlockedLevel: number,
-    totalPlies: number
+    totalPlies: number,
+    movePoints: number
   ): EvaluatedMatchResult {
     const info = getChessLevelInfo(selectedLevel);
     const movesCount = Math.ceil(totalPlies / 2);
+    const safeMovePoints = Math.max(0, movePoints);
     if (outcome.status === 'CHECKMATE') {
       if (outcome.winner === playerColor) {
         const nextUnlockedLevel = Math.min(20, Math.max(unlockedLevel, selectedLevel + 1));
         const unlockedNew = nextUnlockedLevel > unlockedLevel;
-        const score = info.elo + Math.max(50, 400 - movesCount * 4);
+        const winBonus = info.elo + Math.max(50, 300 - movesCount * 3);
+        const score = winBonus + safeMovePoints;
         const statusText = unlockedNew
-          ? `Победа! Открыт уровень ${nextUnlockedLevel}`
-          : `Победа над ур. ${selectedLevel}!`;
+          ? `Победа (+${score})! Открыт ур. ${nextUnlockedLevel}`
+          : `Победа над ур. ${selectedLevel}! Счёт: ${score}`;
         return { resultCode: 'WIN', score, movesCount, nextUnlockedLevel, statusText };
       }
+      const score = Math.round(safeMovePoints * 0.5);
       return {
         resultCode: 'LOSS',
-        score: 0,
+        score,
         movesCount,
         nextUnlockedLevel: unlockedLevel,
-        statusText: 'Мат. Вы проиграли'
+        statusText: `Мат. Вы проиграли (за ходы: ${score})`
       };
     }
+    const drawBonus = Math.round(info.elo * 0.35);
+    const score = drawBonus + safeMovePoints;
     const statusText =
-      outcome.status === 'STALEMATE' ? 'Ничья (Пат)' : 'Ничья (недостаточно фигур)';
+      outcome.status === 'STALEMATE'
+        ? `Ничья (Пат) • Счёт: ${score}`
+        : `Ничья • Счёт: ${score}`;
     return {
       resultCode: 'DRAW',
-      score: Math.round(info.elo * 0.4),
+      score,
       movesCount,
       nextUnlockedLevel: unlockedLevel,
       statusText
