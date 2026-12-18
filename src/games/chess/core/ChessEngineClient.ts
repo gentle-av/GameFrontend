@@ -1,6 +1,7 @@
 import {
   ActiveChessSession,
   ChessDetailedStats,
+  MoveQuality,
   PieceColor,
   SavedChessGame
 } from './Types.js';
@@ -11,6 +12,18 @@ export interface EngineMoveResponse {
   ponder?: string;
   engineTitle?: string;
   approxElo?: number;
+  evalCp?: number;
+  error?: string;
+}
+
+export interface MoveEvaluateResponse {
+  ok: boolean;
+  evalBeforeCp?: number;
+  evalAfterCp?: number;
+  cpLoss?: number;
+  points?: number;
+  quality?: MoveQuality;
+  bestMove?: string;
   error?: string;
 }
 
@@ -47,6 +60,20 @@ interface ApiChessMovePayload {
     ponder?: string;
     engine_title?: string;
     approx_elo?: number;
+    eval_cp?: number;
+  };
+}
+
+interface ApiChessEvalPayload {
+  success: boolean;
+  error?: string;
+  data?: {
+    eval_before_cp?: number;
+    eval_after_cp?: number;
+    cp_loss?: number;
+    points?: number;
+    quality?: MoveQuality;
+    best_move?: string;
   };
 }
 
@@ -110,7 +137,8 @@ export class ChessEngineClient {
           move: payload.data.move,
           ponder: payload.data.ponder,
           engineTitle: payload.data.engine_title,
-          approxElo: payload.data.approx_elo
+          approxElo: payload.data.approx_elo,
+          evalCp: payload.data.eval_cp ?? 0
         };
       }
       return { ok: false, error: payload.error ?? 'Ошибка расчёта хода' };
@@ -119,6 +147,52 @@ export class ChessEngineClient {
         return { ok: false, error: 'ABORTED' };
       }
       return { ok: false, error: 'Сервер шахмат недоступен' };
+    }
+  }
+
+  public async evaluatePlayerMove(params: {
+    level: number;
+    sessionId: number;
+    ply: number;
+    movesBefore: string[];
+    playerMove: string;
+    signal?: AbortSignal;
+  }): Promise<MoveEvaluateResponse> {
+    const headers = this.getAuthHeaders(true);
+    if (!headers) {
+      return { ok: false, error: 'Требуется авторизация' };
+    }
+    try {
+      const response = await fetch('/api/chess/evaluate', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          level: params.level,
+          session_id: params.sessionId,
+          ply: params.ply,
+          moves_before: params.movesBefore,
+          player_move: params.playerMove
+        }),
+        signal: params.signal
+      });
+      const payload = (await response.json()) as ApiChessEvalPayload;
+      if (response.ok && payload.success && payload.data) {
+        return {
+          ok: true,
+          evalBeforeCp: payload.data.eval_before_cp ?? 0,
+          evalAfterCp: payload.data.eval_after_cp ?? 0,
+          cpLoss: payload.data.cp_loss ?? 0,
+          points: payload.data.points ?? 0,
+          quality: payload.data.quality ?? 'GOOD',
+          bestMove: payload.data.best_move
+        };
+      }
+      return { ok: false, error: payload.error ?? 'Ошибка оценки хода' };
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return { ok: false, error: 'ABORTED' };
+      }
+      return { ok: false, error: 'Сервер оценки недоступен' };
     }
   }
 
