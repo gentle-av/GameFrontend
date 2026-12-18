@@ -3,6 +3,7 @@ import { DungeonGame } from './DungeonGame.js';
 import { DungeonBoardRenderer } from './renderers/DungeonBoardRenderer.js';
 import { EntityRenderer } from './renderers/EntityRenderer.js';
 import { TileType, VisibilityState } from './core/Types.js';
+import { DungeonCodexModal } from './ui/DungeonCodexModal.js';
 
 export class DungeonModule implements GameModule {
   public readonly id = 'dungeon';
@@ -11,6 +12,8 @@ export class DungeonModule implements GameModule {
   public readonly icon = '';
   public readonly available = true;
   private game: DungeonGame | null = null;
+  private codex: DungeonCodexModal | null = null;
+
   public renderIcon(container: HTMLElement): void {
     const canvas = document.createElement('canvas');
     canvas.className = 'game-card-icon-canvas';
@@ -116,6 +119,27 @@ export class DungeonModule implements GameModule {
     app.append(hud, gameArea, restartBtn);
     container.appendChild(app);
     this.game = new DungeonGame(canvas, hpEl, statsEl, floorEl, scoreEl, restartBtn);
+    const infoBtn = document.createElement('button');
+    infoBtn.type = 'button';
+    infoBtn.className = 'game-modal-action-btn';
+    infoBtn.title = 'Герой и противники';
+    infoBtn.setAttribute('aria-label', 'Герой и противники');
+    infoBtn.textContent = '?';
+    this.codex = new DungeonCodexModal(app, isOpen => {
+      this.game?.setPaused(isOpen);
+      infoBtn.classList.toggle('active', isOpen);
+    });
+    infoBtn.addEventListener('click', () => {
+      if (this.codex?.isOpen()) {
+        this.codex.close();
+      } else {
+        this.codex?.open();
+      }
+    });
+    const extraActions = document.getElementById('game-modal-extra-actions');
+    if (extraActions) {
+      extraActions.appendChild(infoBtn);
+    }
     this.game.start();
   }
 
@@ -124,6 +148,7 @@ export class DungeonModule implements GameModule {
       this.game.destroy();
       this.game = null;
     }
+    this.codex = null;
   }
 
   private createStatBox(parent: HTMLElement, label: string): HTMLElement {

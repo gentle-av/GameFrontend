@@ -1,6 +1,7 @@
 import { DungeonGame } from './DungeonGame.js';
 import { DungeonBoardRenderer } from './renderers/DungeonBoardRenderer.js';
 import { EntityRenderer } from './renderers/EntityRenderer.js';
+import { DungeonCodexModal } from './ui/DungeonCodexModal.js';
 export class DungeonModule {
     constructor() {
         this.id = 'dungeon';
@@ -9,6 +10,7 @@ export class DungeonModule {
         this.icon = '';
         this.available = true;
         this.game = null;
+        this.codex = null;
     }
     renderIcon(container) {
         const canvas = document.createElement('canvas');
@@ -85,6 +87,28 @@ export class DungeonModule {
         app.append(hud, gameArea, restartBtn);
         container.appendChild(app);
         this.game = new DungeonGame(canvas, hpEl, statsEl, floorEl, scoreEl, restartBtn);
+        const infoBtn = document.createElement('button');
+        infoBtn.type = 'button';
+        infoBtn.className = 'game-modal-action-btn';
+        infoBtn.title = 'Герой и противники';
+        infoBtn.setAttribute('aria-label', 'Герой и противники');
+        infoBtn.textContent = '?';
+        this.codex = new DungeonCodexModal(app, isOpen => {
+            this.game?.setPaused(isOpen);
+            infoBtn.classList.toggle('active', isOpen);
+        });
+        infoBtn.addEventListener('click', () => {
+            if (this.codex?.isOpen()) {
+                this.codex.close();
+            }
+            else {
+                this.codex?.open();
+            }
+        });
+        const extraActions = document.getElementById('game-modal-extra-actions');
+        if (extraActions) {
+            extraActions.appendChild(infoBtn);
+        }
         this.game.start();
     }
     unmount() {
@@ -92,6 +116,7 @@ export class DungeonModule {
             this.game.destroy();
             this.game = null;
         }
+        this.codex = null;
     }
     createStatBox(parent, label) {
         const box = document.createElement('div');

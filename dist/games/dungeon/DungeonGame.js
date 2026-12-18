@@ -11,6 +11,7 @@ export class DungeonGame {
         this.deathDurationMs = 4500;
         this.descentStartTime = 0;
         this.descentDurationMs = 360;
+        this.isPaused = false;
         this.hpElement = hpElement;
         this.statsElement = statsElement;
         this.floorElement = floorElement;
@@ -20,6 +21,9 @@ export class DungeonGame {
         this.renderer = new GameRenderer(canvas, this.world.cols, this.world.rows);
         this.inputController = new InputController(action => this.handleAction(action), canvas);
         this.restartButton.addEventListener('click', () => this.start());
+    }
+    setPaused(paused) {
+        this.isPaused = paused;
     }
     destroy() {
         if (this.rafId !== null) {
@@ -72,7 +76,7 @@ export class DungeonGame {
         }
     }
     handleAction(action) {
-        if (this.world.isGameOver() || this.descentStartTime > 0) {
+        if (this.isPaused || this.world.isGameOver() || this.descentStartTime > 0) {
             return;
         }
         const now = performance.now();

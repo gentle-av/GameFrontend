@@ -19,6 +19,8 @@ export class DungeonGame {
   private readonly deathDurationMs: number = 4500;
   private descentStartTime: number = 0;
   private readonly descentDurationMs: number = 360;
+  private isPaused: boolean = false;
+
   constructor(
     canvas: HTMLCanvasElement,
     hpElement: HTMLElement,
@@ -36,6 +38,10 @@ export class DungeonGame {
     this.renderer = new GameRenderer(canvas, this.world.cols, this.world.rows);
     this.inputController = new InputController(action => this.handleAction(action), canvas);
     this.restartButton.addEventListener('click', () => this.start());
+  }
+
+  public setPaused(paused: boolean): void {
+    this.isPaused = paused;
   }
 
   public destroy(): void {
@@ -94,7 +100,7 @@ export class DungeonGame {
   }
 
   private handleAction(action: DungeonAction): void {
-    if (this.world.isGameOver() || this.descentStartTime > 0) {
+    if (this.isPaused || this.world.isGameOver() || this.descentStartTime > 0) {
       return;
     }
     const now = performance.now();

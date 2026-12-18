@@ -1,0 +1,207 @@
+import { EnemyKind, ItemKind } from '../core/Types.js';
+import { EntityRenderer } from '../renderers/EntityRenderer.js';
+
+interface CodexEntry {
+  section?: string;
+  name: string;
+  stats: string;
+  description: string;
+  render: (ctx: CanvasRenderingContext2D, gridSize: number) => void;
+}
+
+export class DungeonCodexModal {
+  private overlay: HTMLElement;
+  private renderer: EntityRenderer;
+  private onToggle: (isOpen: boolean) => void;
+
+  constructor(parent: HTMLElement, onToggle: (isOpen: boolean) => void) {
+    this.renderer = new EntityRenderer();
+    this.onToggle = onToggle;
+    this.overlay = this.buildOverlay();
+    parent.appendChild(this.overlay);
+  }
+
+  public open(): void {
+    this.overlay.classList.remove('hidden');
+    this.onToggle(true);
+  }
+
+  public close(): void {
+    this.overlay.classList.add('hidden');
+    this.onToggle(false);
+  }
+
+  public isOpen(): boolean {
+    return !this.overlay.classList.contains('hidden');
+  }
+
+  private buildOverlay(): HTMLElement {
+    const overlay = document.createElement('div');
+    overlay.className = 'dungeon-codex-overlay hidden';
+    overlay.addEventListener('click', (event: MouseEvent) => {
+      if (event.target === overlay) {
+        this.close();
+      }
+    });
+    const card = document.createElement('div');
+    card.className = 'dungeon-codex-card';
+    const header = document.createElement('div');
+    header.className = 'dungeon-codex-header';
+    const title = document.createElement('h3');
+    title.className = 'dungeon-codex-title';
+    title.textContent = 'Герой и бестиарий';
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'dungeon-codex-close';
+    closeBtn.textContent = 'В бой';
+    closeBtn.addEventListener('click', () => this.close());
+    header.append(title, closeBtn);
+    const list = document.createElement('div');
+    list.className = 'dungeon-codex-list';
+    this.createEntries().forEach(entry => {
+      if (entry.section) {
+        const sec = document.createElement('div');
+        sec.className = 'dungeon-codex-section';
+        sec.textContent = entry.section;
+        list.appendChild(sec);
+      }
+      list.appendChild(this.createEntryCard(entry));
+    });
+    card.append(header, list);
+    overlay.appendChild(card);
+    return overlay;
+  }
+
+  private createEntryCard(entry: CodexEntry): HTMLElement {
+    const item = document.createElement('div');
+    item.className = 'dungeon-codex-item';
+    const canvas = document.createElement('canvas');
+    canvas.className = 'dungeon-codex-icon';
+    const dpr = window.devicePixelRatio || 1;
+    const size = Math.round(44 * dpr);
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      entry.render(ctx, size);
+    }
+    const info = document.createElement('div');
+    info.className = 'dungeon-codex-info';
+    const name = document.createElement('strong');
+    name.className = 'dungeon-codex-name';
+    name.textContent = entry.name;
+    const stats = document.createElement('span');
+    stats.className = 'dungeon-codex-stats';
+    stats.textContent = entry.stats;
+    const desc = document.createElement('span');
+    desc.className = 'dungeon-codex-desc';
+    desc.textContent = entry.description;
+    info.append(name, stats, desc);
+    item.append(canvas, info);
+    return item;
+  }
+
+  private createEntries(): CodexEntry[] {
+    return [
+      {
+        section: 'Персонаж',
+        name: 'Искатель приключений',
+        stats: 'HP 20 • ⚔4 • 🛡1 • Факел 4.6',
+        description: 'Атакует при шаге на врага. Пробел или тап по полю — пропуск хода.',
+        render: (ctx, size) => {
+          this.renderer.renderPlayer(
+            ctx,
+            {
+              x: 0,
+              y: 0,
+              prevX: 0,
+              prevY: 0,
+              hp: 20,
+              maxHp: 20,
+              atk: 4,
+              def: 1,
+              hasKey: false,
+              facingX: 1
+            },
+            { x: 0, y: 0 },
+            size,
+            1.2,
+            0
+          );
+        }
+      },
+      {
+        section: 'Противники (базовые статы)',
+        name: 'Слизень',
+        stats: 'HP 5 • ⚔2 • 🛡0 • Обзор 3.5',
+        description: 'Медленный, часто блуждает случайно. Убивается с 1 удара после взятия меча.',
+        render: (ctx, size) => this.drawEnemyIcon(ctx, size, 'SLIME')
+      },
+      {
+        name: 'Скелет',
+        stats: 'HP 8 • ⚔4 • 🛡1 • Обзор 4.2',
+        description: 'Появляется со 2-го этажа. Имеет броню и уверенно преследует героя.',
+        render: (ctx, size) => this.drawEnemyIcon(ctx, size, 'SKELETON')
+      },
+      {
+        name: 'Тёмный маг',
+        stats: 'HP 6 • ⚔4 • 🛡0 • Дистанция 2–3',
+        description: 'Стреляет магией по прямой линии и отступает при сближении вплотную.',
+        render: (ctx, size) => this.drawEnemyIcon(ctx, size, 'MAGE')
+      },
+      {
+        name: 'Призрак',
+        stats: 'HP 7 • ⚔4 • 🛡0 • Обзор 4.1',
+        description: 'Со 2-го этажа. Проходит сквозь стены и игнорирует препятствия.',
+        render: (ctx, size) => this.drawEnemyIcon(ctx, size, 'GHOST')
+      },
+      {
+        name: 'Демон',
+        stats: 'HP 12 • ⚔5 • 🛡2 • Обзор 4.2',
+        description: 'С 3-го этажа. Высокая атака и крепкая броня.',
+        render: (ctx, size) => this.drawEnemyIcon(ctx, size, 'DEMON')
+      },
+      {
+        name: 'Хранитель этажа (Босс)',
+        stats: 'HP 18 • ⚔5 • 🛡2 • Обзор 4.8',
+        description: 'Охраняет выход со 2-го этажа. После победы роняет ключ от лестницы.',
+        render: (ctx, size) => this.drawEnemyIcon(ctx, size, 'BOSS')
+      },
+      {
+        section: 'Предметы',
+        name: 'Ключ и снаряжение',
+        stats: '🔑 Выход • 🧪 +7 HP • ⚔ +1 • 🛡 +1',
+        description: 'Собери ключ, чтобы открыть лестницу вниз. Усиливай атаку и защиту по пути.',
+        render: (ctx, size) => this.drawItemIcon(ctx, size, 'KEY')
+      }
+    ];
+  }
+
+  private drawEnemyIcon(ctx: CanvasRenderingContext2D, size: number, kind: EnemyKind): void {
+    this.renderer.renderEnemy(
+      ctx,
+      {
+        id: 1,
+        kind,
+        x: 0,
+        y: 0,
+        prevX: 0,
+        prevY: 0,
+        hp: 10,
+        maxHp: 10,
+        atk: 4,
+        def: 1,
+        scoreValue: 50,
+        lungeX: 0,
+        lungeY: 0
+      },
+      size,
+      1,
+      1.2
+    );
+  }
+
+  private drawItemIcon(ctx: CanvasRenderingContext2D, size: number, kind: ItemKind): void {
+    this.renderer.renderItem(ctx, { id: 1, kind, x: 0, y: 0 }, size, 1.2);
+  }
+}

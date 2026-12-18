@@ -34,6 +34,10 @@ export class PortalApp {
             this.activeGame.unmount();
             this.activeGame = null;
         }
+        const extraActions = document.getElementById('game-modal-extra-actions');
+        if (extraActions) {
+            extraActions.innerHTML = '';
+        }
         document.body.classList.remove('in-game');
         this.stageElement.innerHTML = '';
         this.modalElement.classList.add('hidden');
@@ -46,6 +50,10 @@ export class PortalApp {
         }
         if (this.activeGame) {
             this.activeGame.unmount();
+        }
+        const extraActions = document.getElementById('game-modal-extra-actions');
+        if (extraActions) {
+            extraActions.innerHTML = '';
         }
         this.activeGame = module;
         document.body.classList.add('in-game');

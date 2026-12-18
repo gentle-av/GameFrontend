@@ -11,6 +11,7 @@
 }
 
 .game-modal-dialog {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -46,7 +47,20 @@
   color: #fabd2f;
 }
 
-.game-modal-close {
+.game-modal-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.game-modal-extra-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.game-modal-close,
+.game-modal-action-btn {
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -63,7 +77,19 @@
   transition:
     background-color 0.12s ease,
     border-color 0.12s ease,
+    color 0.12s ease,
     transform 0.08s ease;
+}
+
+.game-modal-action-btn {
+  color: #fabd2f;
+}
+
+.game-modal-action-btn:hover,
+.game-modal-action-btn.active {
+  background-color: #fe8019;
+  border-color: #d65d0e;
+  color: #1d2021;
 }
 
 .game-modal-close:hover {
@@ -72,7 +98,8 @@
   color: #1d2021;
 }
 
-.game-modal-close:active {
+.game-modal-close:active,
+.game-modal-action-btn:active {
   transform: scale(0.94);
 }
 
@@ -83,25 +110,70 @@
   width: 100%;
 }
 
-@media (orientation: landscape) and (max-height: 540px) {
+@media (max-width: 768px) {
   .game-modal {
-    padding: 6px;
+    padding: 8px;
   }
 
   .game-modal-dialog {
-    gap: 6px;
-    max-width: 98vw;
+    gap: 8px;
     max-height: 98dvh;
-    padding: 6px 10px;
+    padding: 10px;
+    border-radius: 10px;
   }
 
   .game-modal-header {
-    padding-bottom: 4px;
+    justify-content: flex-end;
+    padding-bottom: 0;
+    border-bottom: none;
   }
 
-  .game-modal-close {
+  .game-modal-title {
+    display: none;
+  }
+  .game-modal-close,
+  .game-modal-action-btn {
+    width: 32px;
+    height: 32px;
+    font-size: 1rem;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .game-modal {
+    padding: 4px;
+  }
+
+  .game-modal-dialog {
+    gap: 0;
+    max-width: 99vw;
+    max-height: 99dvh;
+    padding: 6px 8px;
+  }
+
+  .game-modal-header {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    z-index: 30;
+    padding: 0;
+    border: none;
+    pointer-events: none;
+  }
+
+  .game-modal-actions {
+    gap: 6px;
+    pointer-events: auto;
+  }
+
+  .game-modal-title {
+    display: none;
+  }
+  .game-modal-close,
+  .game-modal-action-btn {
     width: 28px;
     height: 28px;
-    font-size: 0.95rem;
+    font-size: 0.9rem;
+    background-color: rgba(40, 40, 40, 0.88);
   }
 }
