@@ -4,7 +4,7 @@ export class LevelManager {
   private level: number = 1;
   private maxSnakeLength: number = 20;
   private baseSpeedTilesPerSec: number = 1000 / 300;
-  private speedStepTilesPerSec: number = 0.55;
+  private speedStepTilesPerSec: number = 0.25;
   private maxSpeedTilesPerSec: number = 1000 / 45;
   private palettes: LevelPalette[] = [
     { head: '#fe8019', body: '#d65d0e', stripe: '#fabd2f', accent: '#fbf1c7' },

@@ -3,7 +3,7 @@ export class LevelManager {
         this.level = 1;
         this.maxSnakeLength = 20;
         this.baseSpeedTilesPerSec = 1000 / 300;
-        this.speedStepTilesPerSec = 0.55;
+        this.speedStepTilesPerSec = 0.25;
         this.maxSpeedTilesPerSec = 1000 / 45;
         this.palettes = [
             { head: '#fe8019', body: '#d65d0e', stripe: '#fabd2f', accent: '#fbf1c7' },
