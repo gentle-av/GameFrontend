@@ -1,6 +1,6 @@
 import { ChessEngineClient } from '../core/ChessEngineClient.js';
 import { ChessSanFormatter } from '../core/ChessSanFormatter.js';
-import { SavedChessGame } from '../core/Types.js';
+import { ChessDetailedStats, SavedChessGame } from '../core/Types.js';
 
 export class ChessHistoryModal {
   private overlay: HTMLElement;
@@ -41,21 +41,56 @@ export class ChessHistoryModal {
     this.listElement.innerHTML = '';
     const loading = document.createElement('div');
     loading.className = 'chess-history-empty';
-    loading.textContent = 'Загрузка партий...';
+    loading.textContent = 'Загрузка статистики и партий...';
     this.listElement.appendChild(loading);
     this.overlay.classList.remove('hidden');
-    const games = await this.engineClient.fetchSavedGames();
+    const { games, stats } = await this.engineClient.fetchHistoryAndStats();
     this.listElement.innerHTML = '';
+    if (stats) {
+      this.listElement.appendChild(this.createStatsSummary(stats));
+    }
     if (games.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'chess-history-empty';
-      empty.textContent = 'Сыгранных партий пока нет. Завершите партию, чтобы она сохранилась.';
+      empty.textContent = 'Завершённых партий пока нет. Доиграйте партию, чтобы открыть её повтор.';
       this.listElement.appendChild(empty);
       return;
     }
+    const sectionTitle = document.createElement('div');
+    sectionTitle.className = 'chess-history-section-label';
+    sectionTitle.textContent = 'Партии (нажмите, чтобы открыть)';
+    this.listElement.appendChild(sectionTitle);
     games.forEach(item => {
       this.listElement.appendChild(this.createHistoryRow(item));
     });
+  }
+
+  private createStatsSummary(stats: ChessDetailedStats): HTMLElement {
+    const grid = document.createElement('div');
+    grid.className = 'chess-stats-summary';
+    const avgSec = (stats.avg_player_think_ms / 1000).toFixed(1);
+    const totalMin = Math.max(1, Math.round(stats.total_player_think_ms / 60000));
+    const cards: { label: string; value: string }[] = [
+      { label: 'Партий (В/П/Н)', value: `${stats.total_games} (${stats.wins}/${stats.losses}/${stats.draws})` },
+      { label: 'Ваших ходов', value: `${stats.total_player_moves}` },
+      { label: 'Среднее время хода', value: `${avgSec} с` },
+      { label: 'Всего обдумываний', value: `${stats.analysis_moves} ход. (~${totalMin} м)` },
+      { label: 'Побед Белые / Чёрные', value: `${stats.white_wins} / ${stats.black_wins}` },
+      { label: 'Подсказок', value: `${stats.hints_used}` }
+    ];
+    cards.forEach(c => {
+      const box = document.createElement('div');
+      box.className = 'chess-summary-cell';
+      const lbl = document.createElement('span');
+      lbl.className = 'chess-summary-label';
+      lbl.textContent = c.label;
+      const val = document.createElement('strong');
+      val.className = 'chess-summary-value';
+      val.textContent = c.value;
+      box.append(lbl, val);
+      grid.appendChild(box);
+    });
+    return grid;
   }
 
   private createHistoryRow(item: SavedChessGame): HTMLElement {
