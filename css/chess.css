@@ -350,6 +350,44 @@
   padding-right: 4px;
 }
 
+.chess-stats-summary {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #3c3836;
+}
+
+.chess-summary-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  background-color: #282828;
+  border: 1px solid #3c3836;
+  border-radius: 6px;
+}
+
+.chess-summary-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #a89984;
+}
+
+.chess-summary-value {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #b8bb26;
+}
+
+.chess-history-section-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #fe8019;
+}
+
 .chess-history-empty {
   padding: 16px;
   text-align: center;
