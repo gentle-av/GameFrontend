@@ -1,6 +1,7 @@
 import { GameHelpModal, HelpEntry } from '../../portal/GameHelpModal.js';
 import { GameModule, GameRuntimeContext } from '../../portal/GameModule.js';
 import { ChessGame } from './ChessGame.js';
+import { CHESS_PALETTES } from './core/ChessTheme.js';
 import { PromotionPiece } from './core/Types.js';
 import { ChessPieceRenderer } from './renderers/ChessPieceRenderer.js';
 
@@ -22,16 +23,31 @@ export class ChessModule implements GameModule {
     canvas.height = size;
     const ctx = canvas.getContext('2d');
     if (ctx) {
+      const palette = CHESS_PALETTES[0];
       const cell = size / 2;
       for (let r = 0; r < 2; r++) {
         for (let c = 0; c < 2; c++) {
-          ctx.fillStyle = (r + c) % 2 === 0 ? '#665c54' : '#32302f';
+          ctx.fillStyle = (r + c) % 2 === 0 ? '#6e5c4d' : '#352e29';
           ctx.fillRect(c * cell, r * cell, cell, cell);
         }
       }
       const pieceRenderer = new ChessPieceRenderer();
-      pieceRenderer.render(ctx, { color: 'b', type: 'k' }, cell * 0.54, cell * 0.54, cell * 0.92);
-      pieceRenderer.render(ctx, { color: 'w', type: 'n' }, cell * 1.46, cell * 1.46, cell * 0.92);
+      pieceRenderer.render(
+        ctx,
+        { color: 'b', type: 'k' },
+        cell * 0.54,
+        cell * 0.54,
+        cell * 0.92,
+        palette
+      );
+      pieceRenderer.render(
+        ctx,
+        { color: 'w', type: 'n' },
+        cell * 1.46,
+        cell * 1.46,
+        cell * 0.92,
+        palette
+      );
     }
     container.appendChild(canvas);
   }
@@ -161,6 +177,7 @@ export class ChessModule implements GameModule {
 
   private createHelpEntries(): HelpEntry[] {
     const pieceRenderer = new ChessPieceRenderer();
+    const palette = CHESS_PALETTES[0];
     return [
       {
         section: 'Система прокачки',
@@ -168,7 +185,14 @@ export class ChessModule implements GameModule {
         stats: 'Уровни 1–8: Fairy-Stockfish • 9–20: Stockfish',
         description: 'Победа на максимальном открытом уровне разблокирует следующего соперника и сохраняется в профиле.',
         render: (ctx, size) => {
-          pieceRenderer.render(ctx, { color: 'w', type: 'k' }, size / 2, size / 2, size * 0.9);
+          pieceRenderer.render(
+            ctx,
+            { color: 'w', type: 'k' },
+            size / 2,
+            size / 2,
+            size * 0.9,
+            palette
+          );
         }
       },
       {
@@ -177,7 +201,14 @@ export class ChessModule implements GameModule {
         stats: 'Клик по фигуре -> клик по клетке',
         description: 'Поддерживаются рокировка, взятие на проходе, превращение пешки и игра белыми или чёрными.',
         render: (ctx, size) => {
-          pieceRenderer.render(ctx, { color: 'b', type: 'q' }, size / 2, size / 2, size * 0.9);
+          pieceRenderer.render(
+            ctx,
+            { color: 'b', type: 'q' },
+            size / 2,
+            size / 2,
+            size * 0.9,
+            palette
+          );
         }
       }
     ];

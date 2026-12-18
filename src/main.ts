@@ -4,6 +4,7 @@ import { SnakeModule } from './games/snake/SnakeModule.js';
 import { TetrisModule } from './games/tetris/TetrisModule.js';
 import { DungeonModule } from './games/dungeon/DungeonModule.js';
 import { ArrowsModule } from './games/arrows/ArrowsModule.js';
+import { ChessModule } from './games/chess/ChessModule.js';
 import { AuthService, AuthUser } from './auth/AuthService.js';
 import { AuthModal } from './auth/AuthModal.js';
 import { StatsService } from './stats/StatsService.js';
@@ -87,6 +88,7 @@ async function bootstrap(): Promise<void> {
   registry.register(new TetrisModule());
   registry.register(new DungeonModule());
   registry.register(new ArrowsModule());
+  registry.register(new ChessModule());
   const portal = new PortalApp(
     registry,
     lobby,

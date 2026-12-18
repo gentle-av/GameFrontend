@@ -1,6 +1,7 @@
-import { ChessRules } from './ChessRules.js';
+import { ChessRules } from './core/ChessRules.js';
 import { ChessEngineClient } from './core/ChessEngineClient.js';
 import { CHESS_LEVELS, getChessLevelInfo } from './core/ChessLevels.js';
+import { ChessPalette, pickRandomChessPalette } from './core/ChessTheme.js';
 import {
   ChessMove,
   GameOutcome,
@@ -31,6 +32,7 @@ export class ChessGame {
   private playerColor: PieceColor = 'w';
   private selectedLevel: number = 1;
   private unlockedLevel: number = 1;
+  private currentPalette: ChessPalette;
   private selectedSquare: Square | null = null;
   private legalMovesForSelected: ChessMove[] = [];
   private lastMove: ChessMove | null = null;
@@ -52,6 +54,7 @@ export class ChessGame {
     this.unlockedLevel = Math.min(20, Math.max(1, initialUnlockedLevel));
     this.selectedLevel = this.unlockedLevel;
     this.onMatchFinished = onMatchFinished;
+    this.currentPalette = pickRandomChessPalette();
     this.rules = new ChessRules();
     this.renderer = new ChessBoardRenderer(ui.canvas);
     this.engineClient = new ChessEngineClient();
@@ -82,6 +85,7 @@ export class ChessGame {
     this.gameGeneration += 1;
     this.abortController?.abort();
     this.abortController = new AbortController();
+    this.currentPalette = pickRandomChessPalette(this.currentPalette.id);
     this.rules.reset();
     this.selectedSquare = null;
     this.legalMovesForSelected = [];
@@ -319,6 +323,7 @@ export class ChessGame {
         this.lastMove,
         this.animation,
         this.playerColor === 'b',
+        this.currentPalette,
         now
       );
       this.rafId = requestAnimationFrame(tick);

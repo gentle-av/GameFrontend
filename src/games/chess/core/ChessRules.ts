@@ -7,7 +7,7 @@ import {
   PieceType,
   PromotionPiece,
   Square
-} from './core/Types.js';
+} from './Types.js';
 
 export class ChessRules {
   private board: (ChessPiece | null)[][] = [];
