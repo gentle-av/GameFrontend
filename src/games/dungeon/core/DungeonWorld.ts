@@ -13,8 +13,9 @@ import {
 } from './Types.js';
 
 export class DungeonWorld {
-  public readonly size: number = 20;
-  private readonly visionRadius: number = 4.4;
+  public readonly cols: number = 28;
+  public readonly rows: number = 18;
+  private readonly visionRadius: number = 4.6;
   private generator: DungeonGenerator;
   private tiles: TileType[][] = [];
   private visibility: VisibilityState[][] = [];
@@ -39,7 +40,7 @@ export class DungeonWorld {
   private nextDropId: number = 10000;
 
   constructor() {
-    this.generator = new DungeonGenerator(this.size);
+    this.generator = new DungeonGenerator(this.cols, this.rows);
     this.player = this.createInitialPlayer();
     this.reset();
   }
@@ -82,8 +83,8 @@ export class DungeonWorld {
     this.player.prevY = generated.playerStart.y;
     this.player.hasKey = false;
     this.playerLunge = { x: 0, y: 0 };
-    this.visibility = Array.from({ length: this.size }, () =>
-      Array<VisibilityState>(this.size).fill('HIDDEN')
+    this.visibility = Array.from({ length: this.rows }, () =>
+      Array<VisibilityState>(this.cols).fill('HIDDEN')
     );
     this.updateVisibility();
   }
@@ -238,10 +239,10 @@ export class DungeonWorld {
         this.dealDamageToPlayer(enemy.atk, now);
         continue;
       }
-      const aggroRange = enemy.kind === 'SLIME' ? 4.2 : enemy.kind === 'BOSS' ? 5.5 : 6.5;
+      const aggroRange = enemy.kind === 'SLIME' ? 3.5 : enemy.kind === 'BOSS' ? 4.8 : 4.2;
       if (dist <= aggroRange && this.hasLineOfSight(enemy.x, enemy.y, this.player.x, this.player.y)) {
         this.moveEnemyTowardPlayer(enemy, false);
-      } else if (enemy.kind === 'SLIME' && Math.random() < 0.45) {
+      } else if (enemy.kind === 'SLIME' && Math.random() < 0.4) {
         this.moveEnemyRandomly(enemy);
       }
     }
@@ -281,7 +282,7 @@ export class DungeonWorld {
       this.dealDamageToPlayer(Math.max(1, enemy.atk - 1), now);
       return;
     }
-    if (dist <= 6.5 && hasSight) {
+    if (dist <= 4.3 && hasSight) {
       this.moveEnemyTowardPlayer(enemy, false);
     }
   }
@@ -298,7 +299,7 @@ export class DungeonWorld {
       this.dealDamageToPlayer(enemy.atk, now);
       return;
     }
-    if (dist <= 5.2) {
+    if (dist <= 4.1) {
       this.moveEnemyTowardPlayer(enemy, true);
     }
   }
@@ -354,7 +355,7 @@ export class DungeonWorld {
   }
 
   private canEnemyOccupy(x: number, y: number, phaseWalls: boolean): boolean {
-    if (x <= 0 || x >= this.size - 1 || y <= 0 || y >= this.size - 1) {
+    if (x <= 0 || x >= this.cols - 1 || y <= 0 || y >= this.rows - 1) {
       return false;
     }
     if (!phaseWalls && !this.isWalkable(x, y)) {
@@ -370,22 +371,22 @@ export class DungeonWorld {
   }
 
   private isWalkable(x: number, y: number): boolean {
-    if (x < 0 || x >= this.size || y < 0 || y >= this.size) {
+    if (x < 0 || x >= this.cols || y < 0 || y >= this.rows) {
       return false;
     }
     return this.tiles[y][x] === 'FLOOR';
   }
 
   private updateVisibility(): void {
-    for (let y = 0; y < this.size; y++) {
-      for (let x = 0; x < this.size; x++) {
+    for (let y = 0; y < this.rows; y++) {
+      for (let x = 0; x < this.cols; x++) {
         if (this.visibility[y][x] === 'VISIBLE') {
           this.visibility[y][x] = 'EXPLORED';
         }
       }
     }
-    for (let y = 0; y < this.size; y++) {
-      for (let x = 0; x < this.size; x++) {
+    for (let y = 0; y < this.rows; y++) {
+      for (let x = 0; x < this.cols; x++) {
         const dist = Math.hypot(x - this.player.x, y - this.player.y);
         if (dist <= this.visionRadius && this.hasLineOfSight(this.player.x, this.player.y, x, y)) {
           this.visibility[y][x] = 'VISIBLE';

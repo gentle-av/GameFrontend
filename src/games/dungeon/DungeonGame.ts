@@ -19,7 +19,6 @@ export class DungeonGame {
   private readonly deathDurationMs: number = 4500;
   private descentStartTime: number = 0;
   private readonly descentDurationMs: number = 360;
-
   constructor(
     canvas: HTMLCanvasElement,
     hpElement: HTMLElement,
@@ -34,7 +33,7 @@ export class DungeonGame {
     this.scoreElement = scoreElement;
     this.restartButton = restartButton;
     this.world = new DungeonWorld();
-    this.renderer = new GameRenderer(canvas, this.world.size);
+    this.renderer = new GameRenderer(canvas, this.world.cols, this.world.rows);
     this.inputController = new InputController(action => this.handleAction(action), canvas);
     this.restartButton.addEventListener('click', () => this.start());
   }

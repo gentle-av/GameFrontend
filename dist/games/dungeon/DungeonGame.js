@@ -17,7 +17,7 @@ export class DungeonGame {
         this.scoreElement = scoreElement;
         this.restartButton = restartButton;
         this.world = new DungeonWorld();
-        this.renderer = new GameRenderer(canvas, this.world.size);
+        this.renderer = new GameRenderer(canvas, this.world.cols, this.world.rows);
         this.inputController = new InputController(action => this.handleAction(action), canvas);
         this.restartButton.addEventListener('click', () => this.start());
     }

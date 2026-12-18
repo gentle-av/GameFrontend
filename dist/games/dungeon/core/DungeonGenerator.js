@@ -1,12 +1,15 @@
 export class DungeonGenerator {
-    constructor(size) {
+    constructor(cols, rows) {
         this.nextEntityId = 1;
-        this.size = size;
+        this.cols = cols;
+        this.rows = rows;
     }
     generate(floor) {
-        const tiles = Array.from({ length: this.size }, () => Array(this.size).fill('WALL'));
+        const tiles = Array.from({ length: this.rows }, () => Array(this.cols).fill('WALL'));
         const rooms = this.carveRooms(tiles);
         this.connectRooms(tiles, rooms);
+        this.carveBypassCorridors(tiles, rooms);
+        this.addRoomPillars(tiles, rooms);
         const playerStart = this.roomCenter(rooms[0]);
         const exitRoom = rooms[rooms.length - 1];
         const exitPos = this.roomCenter(exitRoom);
@@ -43,12 +46,12 @@ export class DungeonGenerator {
     }
     carveRooms(tiles) {
         const rooms = [];
-        const targetRooms = 5;
-        for (let attempt = 0; attempt < 90 && rooms.length < targetRooms; attempt++) {
+        const targetRooms = 7;
+        for (let attempt = 0; attempt < 150 && rooms.length < targetRooms; attempt++) {
             const w = 4 + Math.floor(Math.random() * 3);
             const h = 4 + Math.floor(Math.random() * 3);
-            const x = 1 + Math.floor(Math.random() * (this.size - w - 2));
-            const y = 1 + Math.floor(Math.random() * (this.size - h - 2));
+            const x = 1 + Math.floor(Math.random() * (this.cols - w - 2));
+            const y = 1 + Math.floor(Math.random() * (this.rows - h - 2));
             const candidate = { x, y, w, h };
             const overlaps = rooms.some(other => candidate.x - 1 < other.x + other.w &&
                 candidate.x + candidate.w + 1 > other.x &&
@@ -65,7 +68,7 @@ export class DungeonGenerator {
         }
         if (rooms.length < 2) {
             const fallbackA = { x: 2, y: 2, w: 5, h: 5 };
-            const fallbackB = { x: 12, y: 12, w: 5, h: 5 };
+            const fallbackB = { x: this.cols - 8, y: this.rows - 8, w: 5, h: 5 };
             [fallbackA, fallbackB].forEach(room => {
                 for (let ry = room.y; ry < room.y + room.h; ry++) {
                     for (let rx = room.x; rx < room.x + room.w; rx++) {
@@ -75,14 +78,42 @@ export class DungeonGenerator {
             });
             return [fallbackA, fallbackB];
         }
+        rooms.sort((a, b) => a.x - b.x);
         return rooms;
     }
     connectRooms(tiles, rooms) {
         for (let i = 1; i < rooms.length; i++) {
             const a = this.roomCenter(rooms[i - 1]);
             const b = this.roomCenter(rooms[i]);
-            let cx = a.x;
-            let cy = a.y;
+            this.carveTunnel(tiles, a, b, i % 2 === 0);
+        }
+    }
+    carveBypassCorridors(tiles, rooms) {
+        if (rooms.length >= 3) {
+            this.carveTunnel(tiles, this.roomCenter(rooms[0]), this.roomCenter(rooms[2]), false);
+        }
+        if (rooms.length >= 5) {
+            const midIndex = Math.floor(rooms.length / 2);
+            this.carveTunnel(tiles, this.roomCenter(rooms[midIndex]), this.roomCenter(rooms[rooms.length - 1]), true);
+        }
+        if (rooms.length >= 4) {
+            this.carveTunnel(tiles, this.roomCenter(rooms[1]), this.roomCenter(rooms[rooms.length - 2]), false);
+        }
+    }
+    carveTunnel(tiles, a, b, verticalFirst) {
+        let cx = a.x;
+        let cy = a.y;
+        if (verticalFirst) {
+            while (cy !== b.y) {
+                tiles[cy][cx] = 'FLOOR';
+                cy += cy < b.y ? 1 : -1;
+            }
+            while (cx !== b.x) {
+                tiles[cy][cx] = 'FLOOR';
+                cx += cx < b.x ? 1 : -1;
+            }
+        }
+        else {
             while (cx !== b.x) {
                 tiles[cy][cx] = 'FLOOR';
                 cx += cx < b.x ? 1 : -1;
@@ -91,14 +122,26 @@ export class DungeonGenerator {
                 tiles[cy][cx] = 'FLOOR';
                 cy += cy < b.y ? 1 : -1;
             }
-            tiles[cy][cx] = 'FLOOR';
+        }
+        tiles[cy][cx] = 'FLOOR';
+    }
+    addRoomPillars(tiles, rooms) {
+        for (let i = 1; i < rooms.length - 1; i++) {
+            const room = rooms[i];
+            if (room.w >= 5 && room.h >= 5) {
+                const px = room.x + Math.floor(room.w / 2);
+                const py = room.y + Math.floor(room.h / 2);
+                tiles[py][px] = 'WALL';
+            }
         }
     }
     roomCenter(room) {
-        return {
-            x: Math.floor(room.x + room.w / 2),
-            y: Math.floor(room.y + room.h / 2)
-        };
+        const cx = Math.floor(room.x + room.w / 2);
+        const cy = Math.floor(room.y + room.h / 2);
+        if (room.w >= 5 && room.h >= 5) {
+            return { x: cx - 1, y: cy };
+        }
+        return { x: cx, y: cy };
     }
     pickFreeCellInRoom(tiles, room, occupied) {
         const candidates = [];
@@ -125,7 +168,7 @@ export class DungeonGenerator {
             boss.dropsKey = true;
             enemies.push(boss);
         }
-        const totalEnemies = Math.min(9, 3 + floor);
+        const totalEnemies = Math.min(10, 4 + floor);
         for (let i = 0; i < totalEnemies; i++) {
             const room = rooms[1 + (i % Math.max(1, rooms.length - 1))];
             const spot = this.pickFreeCellInRoom(tiles, room, occupied);

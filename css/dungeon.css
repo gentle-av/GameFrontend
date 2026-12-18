@@ -10,7 +10,7 @@
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 8px;
-  width: min(100%, 540px, 68dvh);
+  width: min(100%, 1120px, calc(74dvh * 28 / 18));
 }
 
 .dungeon-stat {
@@ -49,8 +49,8 @@
 
 .dungeon-canvas {
   display: block;
-  width: min(100%, 540px, 68dvh);
-  aspect-ratio: 1 / 1;
+  width: min(100%, 1120px, calc(74dvh * 28 / 18));
+  aspect-ratio: 28 / 18;
   height: auto;
   background-color: #141617;
   border: 2px solid #504945;
@@ -62,7 +62,7 @@
 }
 
 .dungeon-restart-btn {
-  width: min(100%, 540px, 68dvh);
+  width: min(100%, 420px);
   padding: 12px 24px;
   font-size: 1.1rem;
   font-weight: 600;
@@ -78,7 +78,47 @@
   background-color: #d65d0e;
 }
 
-@media (min-width: 650px) {
+@media (orientation: landscape) and (max-height: 540px) {
+  .dungeon-app {
+    display: grid;
+    grid-template-columns: 108px 1fr;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .dungeon-hud {
+    grid-template-columns: 1fr;
+    gap: 5px;
+    width: 100%;
+  }
+
+  .dungeon-stat {
+    padding: 4px 6px;
+  }
+
+  .dungeon-stat-label {
+    font-size: 0.62rem;
+  }
+
+  .dungeon-stat-value {
+    font-size: 0.88rem;
+  }
+
+  .dungeon-canvas {
+    width: min(100%, calc((100dvh - 54px) * 28 / 18));
+    max-height: calc(100dvh - 54px);
+  }
+
+  .dungeon-restart-btn {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: auto;
+    padding: 8px 20px;
+    font-size: 0.95rem;
+  }
+}
+
+@media (min-width: 650px) and (min-height: 541px) {
   .dungeon-restart-btn {
     width: auto;
   }

@@ -31,7 +31,7 @@ export class DungeonModule {
             ];
             const vis = Array.from({ length: 6 }, () => Array(6).fill('VISIBLE'));
             const boardRenderer = new DungeonBoardRenderer();
-            boardRenderer.render(ctx, size, tileCount, gridSize, tiles, vis, { x: 2, y: 3 }, { x: 4, y: 1 }, true, { tint: '#fe8019', torch: '#fabd2f', accent: '#fbf1c7' }, 1.1);
+            boardRenderer.render(ctx, size, size, tileCount, tileCount, gridSize, tiles, vis, { x: 2, y: 3 }, { x: 4, y: 1 }, true, { tint: '#fe8019', torch: '#fabd2f', accent: '#fbf1c7' }, 1.1);
             const entityRenderer = new EntityRenderer();
             entityRenderer.renderItem(ctx, { id: 1, kind: 'KEY', x: 1, y: 1 }, gridSize, 1.1);
             entityRenderer.renderEnemy(ctx, {

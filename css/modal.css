@@ -25,6 +25,10 @@
   overflow-y: auto;
 }
 
+.game-modal-dialog:has(.dungeon-app) {
+  max-width: 1180px;
+}
+
 .game-modal-header {
   display: flex;
   justify-content: space-between;
@@ -77,4 +81,27 @@
   flex-direction: column;
   align-items: center;
   width: 100%;
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .game-modal {
+    padding: 6px;
+  }
+
+  .game-modal-dialog {
+    gap: 6px;
+    max-width: 98vw;
+    max-height: 98dvh;
+    padding: 6px 10px;
+  }
+
+  .game-modal-header {
+    padding-bottom: 4px;
+  }
+
+  .game-modal-close {
+    width: 28px;
+    height: 28px;
+    font-size: 0.95rem;
+  }
 }

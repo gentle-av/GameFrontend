@@ -37,6 +37,8 @@ export class DungeonModule implements GameModule {
       boardRenderer.render(
         ctx,
         size,
+        size,
+        tileCount,
         tileCount,
         gridSize,
         tiles,

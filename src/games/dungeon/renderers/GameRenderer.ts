@@ -7,14 +7,17 @@ import { GameOverRenderer } from './GameOverRenderer.js';
 export class GameRenderer {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
-  private tileCount: number;
+  private cols: number;
+  private rows: number;
   private gridSize: number = 27;
   private boardRenderer: DungeonBoardRenderer;
   private entityRenderer: EntityRenderer;
   private gameOverRenderer: GameOverRenderer;
-  constructor(canvas: HTMLCanvasElement, tileCount: number) {
+
+  constructor(canvas: HTMLCanvasElement, cols: number, rows: number) {
     this.canvas = canvas;
-    this.tileCount = tileCount;
+    this.cols = cols;
+    this.rows = rows;
     const context = canvas.getContext('2d');
     if (!context) {
       throw new Error('2D context unavailable');
@@ -29,14 +32,15 @@ export class GameRenderer {
 
   private setupResolution(): void {
     const rect = this.canvas.getBoundingClientRect();
-    const displaySize = rect.width > 0 ? rect.width : 540;
+    const displayWidth = rect.width > 0 ? rect.width : 960;
     const dpr = window.devicePixelRatio || 1;
-    const pixelSize = Math.round(displaySize * dpr);
-    if (this.canvas.width !== pixelSize || this.canvas.height !== pixelSize) {
-      this.canvas.width = pixelSize;
-      this.canvas.height = pixelSize;
+    const pixelWidth = Math.round(displayWidth * dpr);
+    const pixelHeight = Math.round((pixelWidth * this.rows) / this.cols);
+    if (this.canvas.width !== pixelWidth || this.canvas.height !== pixelHeight) {
+      this.canvas.width = pixelWidth;
+      this.canvas.height = pixelHeight;
     }
-    this.gridSize = pixelSize / this.tileCount;
+    this.gridSize = pixelWidth / this.cols;
   }
 
   public render(
@@ -67,7 +71,9 @@ export class GameRenderer {
     this.boardRenderer.render(
       this.ctx,
       this.canvas.width,
-      this.tileCount,
+      this.canvas.height,
+      this.cols,
+      this.rows,
       this.gridSize,
       world.getTiles(),
       visibility,
@@ -112,6 +118,7 @@ export class GameRenderer {
       this.gameOverRenderer.render(
         this.ctx,
         this.canvas.width,
+        this.canvas.height,
         this.gridSize,
         world.getFloor(),
         world.getScore(),

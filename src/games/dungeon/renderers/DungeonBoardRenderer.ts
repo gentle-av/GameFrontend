@@ -12,8 +12,10 @@ export class DungeonBoardRenderer {
 
   public render(
     ctx: CanvasRenderingContext2D,
-    size: number,
-    tileCount: number,
+    width: number,
+    height: number,
+    cols: number,
+    rows: number,
     gridSize: number,
     tiles: TileType[][],
     visibility: VisibilityState[][],
@@ -24,12 +26,12 @@ export class DungeonBoardRenderer {
     phase: number
   ): void {
     ctx.fillStyle = '#141617';
-    ctx.fillRect(0, 0, size, size);
+    ctx.fillRect(0, 0, width, height);
     const tint = this.hexToRgb(palette.tint);
     const darkFloor = this.mixColors(this.baseDark, tint, 0.06);
     const lightFloor = this.mixColors(this.baseLight, tint, 0.1);
-    for (let y = 0; y < tileCount; y++) {
-      for (let x = 0; x < tileCount; x++) {
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
         const vis = visibility[y][x];
         if (vis === 'HIDDEN') {
           continue;
@@ -40,49 +42,57 @@ export class DungeonBoardRenderer {
         }
       }
     }
-    this.drawGridLines(ctx, size, tileCount, gridSize, tint);
+    this.drawGridLines(ctx, width, height, cols, rows, gridSize, tint);
     if (visibility[exitPos.y][exitPos.x] !== 'HIDDEN') {
       this.drawExitPortal(ctx, exitPos, gridSize, hasKey, phase);
     }
-    this.drawWalls(ctx, tileCount, gridSize, tiles, visibility, tint);
-    this.drawTorchGlow(ctx, playerVisualPos, gridSize, palette);
-    this.drawFogOverlay(ctx, tileCount, gridSize, visibility);
+    this.drawWalls(ctx, cols, rows, gridSize, tiles, visibility, tint);
+    this.drawTorchGlow(ctx, width, height, playerVisualPos, gridSize, palette);
+    this.drawFogOverlay(ctx, cols, rows, gridSize, visibility);
+    const maxDim = Math.max(width, height);
     const vignette = ctx.createRadialGradient(
-      size / 2,
-      size / 2,
-      size * 0.3,
-      size / 2,
-      size / 2,
-      size * 0.72
+      width / 2,
+      height / 2,
+      maxDim * 0.28,
+      width / 2,
+      height / 2,
+      maxDim * 0.65
     );
     vignette.addColorStop(0, 'rgba(20, 22, 23, 0)');
     vignette.addColorStop(1, 'rgba(8, 10, 11, 0.72)');
     ctx.fillStyle = vignette;
-    ctx.fillRect(0, 0, size, size);
+    ctx.fillRect(0, 0, width, height);
     const inset = gridSize * 0.1;
     ctx.save();
     ctx.strokeStyle = this.rgba(tint, 0.28);
     ctx.lineWidth = Math.max(1.5, gridSize * 0.07);
-    ctx.strokeRect(inset, inset, size - inset * 2, size - inset * 2);
+    ctx.strokeRect(inset, inset, width - inset * 2, height - inset * 2);
     ctx.restore();
   }
 
   private drawGridLines(
     ctx: CanvasRenderingContext2D,
-    size: number,
-    tileCount: number,
+    width: number,
+    height: number,
+    cols: number,
+    rows: number,
     gridSize: number,
     tint: RgbColor
   ): void {
     ctx.strokeStyle = this.rgba(tint, 0.08);
     ctx.lineWidth = Math.max(1, gridSize * 0.04);
-    for (let i = 1; i < tileCount; i++) {
-      const pos = i * gridSize;
+    for (let x = 1; x < cols; x++) {
+      const pos = x * gridSize;
       ctx.beginPath();
       ctx.moveTo(pos, 0);
-      ctx.lineTo(pos, size);
+      ctx.lineTo(pos, height);
+      ctx.stroke();
+    }
+    for (let y = 1; y < rows; y++) {
+      const pos = y * gridSize;
+      ctx.beginPath();
       ctx.moveTo(0, pos);
-      ctx.lineTo(size, pos);
+      ctx.lineTo(width, pos);
       ctx.stroke();
     }
   }
@@ -174,7 +184,8 @@ export class DungeonBoardRenderer {
 
   private drawWalls(
     ctx: CanvasRenderingContext2D,
-    tileCount: number,
+    cols: number,
+    rows: number,
     gridSize: number,
     tiles: TileType[][],
     visibility: VisibilityState[][],
@@ -184,8 +195,8 @@ export class DungeonBoardRenderer {
     const inner = gridSize - pad * 2;
     const radius = gridSize * 0.2;
     ctx.save();
-    for (let y = 0; y < tileCount; y++) {
-      for (let x = 0; x < tileCount; x++) {
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
         if (tiles[y][x] !== 'WALL' || visibility[y][x] === 'HIDDEN') {
           continue;
         }
@@ -225,6 +236,8 @@ export class DungeonBoardRenderer {
 
   private drawTorchGlow(
     ctx: CanvasRenderingContext2D,
+    width: number,
+    height: number,
     playerVisualPos: Point,
     gridSize: number,
     palette: FloorPalette
@@ -233,22 +246,23 @@ export class DungeonBoardRenderer {
     const cx = playerVisualPos.x * gridSize + half;
     const cy = playerVisualPos.y * gridSize + half;
     const torch = this.hexToRgb(palette.torch);
-    const glow = ctx.createRadialGradient(cx, cy, gridSize * 0.3, cx, cy, gridSize * 4.5);
+    const glow = ctx.createRadialGradient(cx, cy, gridSize * 0.3, cx, cy, gridSize * 4.7);
     glow.addColorStop(0, this.rgba(torch, 0.16));
     glow.addColorStop(0.55, this.rgba(torch, 0.06));
     glow.addColorStop(1, 'rgba(29, 32, 33, 0)');
     ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, gridSize * 20, gridSize * 20);
+    ctx.fillRect(0, 0, width, height);
   }
 
   private drawFogOverlay(
     ctx: CanvasRenderingContext2D,
-    tileCount: number,
+    cols: number,
+    rows: number,
     gridSize: number,
     visibility: VisibilityState[][]
   ): void {
-    for (let y = 0; y < tileCount; y++) {
-      for (let x = 0; x < tileCount; x++) {
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
         const vis = visibility[y][x];
         if (vis === 'HIDDEN') {
           ctx.fillStyle = '#141617';

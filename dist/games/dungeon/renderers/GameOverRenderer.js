@@ -1,16 +1,16 @@
 export class GameOverRenderer {
-    render(ctx, size, gridSize, floor, score, deathProgress) {
+    render(ctx, width, height, gridSize, floor, score, deathProgress) {
         const appear = Math.min(1, deathProgress / 0.16);
         if (appear <= 0) {
             return;
         }
         const ease = 1 - Math.pow(1 - appear, 3);
         const slam = appear < 0.7 ? 1.18 - (appear / 0.7) * 0.22 : 0.96 + ((appear - 0.7) / 0.3) * 0.04;
-        const cx = size / 2;
-        const cy = size * 0.44;
+        const cx = width / 2;
+        const cy = height * 0.44;
         ctx.save();
         ctx.fillStyle = `rgba(12, 13, 14, ${ease * 0.54})`;
-        ctx.fillRect(0, 0, size, size);
+        ctx.fillRect(0, 0, width, height);
         ctx.translate(cx, cy);
         ctx.scale(slam, slam);
         ctx.globalAlpha = ease;
