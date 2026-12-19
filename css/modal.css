@@ -30,6 +30,10 @@
   max-width: 1180px;
 }
 
+.game-modal-dialog:has(.chess-app) {
+  max-width: 960px;
+}
+
 .game-modal-header {
   display: flex;
   justify-content: space-between;

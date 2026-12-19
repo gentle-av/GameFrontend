@@ -6,6 +6,7 @@ import { PieceColor, SavedChessGame } from './core/Types.js';
 import { ChessInputController } from './input/ChessInputController.js';
 import { ChessBoardAnimator } from './renderers/ChessBoardAnimator.js';
 import { ChessBoardRenderer } from './renderers/ChessBoardRenderer.js';
+import { ChessAnalysisPanel } from './ui/ChessAnalysisPanel.js';
 import { ChessHistoryModal } from './ui/ChessHistoryModal.js';
 import { ChessToolbarElements, ChessToolbarView } from './ui/ChessToolbarView.js';
 import { MoveNotationRenderer } from './ui/MoveNotationRenderer.js';
@@ -13,6 +14,7 @@ import { MoveNotationRenderer } from './ui/MoveNotationRenderer.js';
 export interface ChessUiElements extends ChessToolbarElements {
   canvas: HTMLCanvasElement;
   movesListElement: HTMLElement;
+  analysisPanelElement: HTMLElement;
   promotionOverlay: HTMLElement;
   historyOverlay: HTMLElement;
   historyListElement: HTMLElement;
@@ -25,6 +27,7 @@ export class ChessGame {
   private engineClient: ChessEngineClient;
   private toolbar: ChessToolbarView;
   private notationRenderer: MoveNotationRenderer;
+  private analysisPanel: ChessAnalysisPanel;
   private historyModal: ChessHistoryModal;
   private inputController: ChessInputController;
   private playerColor: PieceColor = 'w';
@@ -41,6 +44,9 @@ export class ChessGame {
     this.selectedLevel = this.unlockedLevel;
     this.engineClient = new ChessEngineClient();
     this.engine = new ChessEngineCoordinator(this.engineClient, () => this.updateControls());
+    this.analysisPanel = new ChessAnalysisPanel(ui.analysisPanelElement, uciMove =>
+      this.match.playAnalysisUciMove(uciMove, this.playerColor, this.selectedLevel, this.unlockedLevel)
+    );
     this.notationRenderer = new MoveNotationRenderer(ui.movesListElement, nodeId =>
       this.match.navigate(
         (r, a, l, f, c) => this.match.navigator.goToNode(nodeId, r, a, l, f, c),
@@ -65,7 +71,12 @@ export class ChessGame {
         onScoreChanged: (score, delta) => this.toolbar.updateMoveScore(score, delta),
         onLevelUnlocked: level => this.setUnlockedLevel(level),
         onMatchFinished,
-        onShowPromotion: show => ui.promotionOverlay.classList.toggle('hidden', !show)
+        onShowPromotion: show => ui.promotionOverlay.classList.toggle('hidden', !show),
+        onAnalysisLoading: (historySan, playedSan, playedEval) =>
+          this.analysisPanel.setLoading(historySan, playedSan, playedEval),
+        onAnalysisResult: (lines, historySan, bestSan, playedSan, playedEval, error) =>
+          this.analysisPanel.render(lines, historySan, bestSan, playedSan, playedEval, error),
+        onAnalysisClear: () => this.analysisPanel.setVisible(false)
       }
     );
     this.toolbar = new ChessToolbarView(ui, {
@@ -73,6 +84,7 @@ export class ChessGame {
       onColorToggle: () => this.togglePlayerColor(),
       onNewGame: () => this.startNewMatch(true),
       onAnalysisToggle: () => this.match.toggleAnalysis(this.playerColor, this.selectedLevel),
+      onEngineAnalysisToggle: () => this.match.toggleEngineAnalysis(),
       onHintRequest: () =>
         void this.match.requestHint(this.selectedLevel, this.toolbar.getStatus()),
       onResign: () => this.match.resign(this.playerColor, this.selectedLevel, this.unlockedLevel),
@@ -187,7 +199,7 @@ export class ChessGame {
     this.notationRenderer.render(
       this.match.navigator.getRootNode(),
       this.match.navigator.getCurrentNodeId(),
-      ply => this.match.scorer.getEvalForPly(ply)
+      ply => (this.match.isEngineAnalysisEnabled() ? this.match.scorer.getEvalForPly(ply) : undefined)
     );
     this.updateControls();
   }
@@ -196,6 +208,7 @@ export class ChessGame {
     const navFlags = this.match.navigator.getNavFlags();
     this.toolbar.updateControlsState({
       isAnalysisMode: this.match.navigator.isAnalysisMode(),
+      isEngineAnalysisEnabled: this.match.isEngineAnalysisEnabled(),
       isReplayMode: this.match.navigator.isReplayMode(),
       isThinking: this.engine.isThinking(),
       isFinished: this.match.isFinished(),

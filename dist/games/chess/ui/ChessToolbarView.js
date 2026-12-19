@@ -11,6 +11,7 @@ export class ChessToolbarView {
         this.elements.colorButton.addEventListener('click', () => handlers.onColorToggle());
         this.elements.newGameButton.addEventListener('click', () => handlers.onNewGame());
         this.elements.analysisButton.addEventListener('click', () => handlers.onAnalysisToggle());
+        this.elements.engineAnalysisButton.addEventListener('click', () => handlers.onEngineAnalysisToggle());
         this.elements.hintButton.addEventListener('click', () => handlers.onHintRequest());
         this.elements.resignButton.addEventListener('click', () => handlers.onResign());
         this.elements.historyButton.addEventListener('click', () => handlers.onHistoryOpen());
@@ -40,8 +41,20 @@ export class ChessToolbarView {
         this.elements.eloElement.textContent = `${info.elo} (${info.engineLabel})`;
     }
     updateColor(playerColor) {
-        this.elements.colorButton.textContent =
-            playerColor === 'w' ? 'Цвет: Белые ♔' : 'Цвет: Чёрные ♚';
+        const isWhite = playerColor === 'w';
+        const text = isWhite ? 'Цвет: Белые' : 'Цвет: Чёрные';
+        const icon = isWhite ? '♔' : '♚';
+        const iconEl = this.elements.colorButton.querySelector('.chess-btn-icon');
+        const labelEl = this.elements.colorButton.querySelector('.chess-btn-label');
+        if (iconEl && labelEl) {
+            iconEl.textContent = icon;
+            labelEl.textContent = text;
+        }
+        else {
+            this.elements.colorButton.textContent = `${icon} ${text}`;
+        }
+        this.elements.colorButton.title = text;
+        this.elements.colorButton.setAttribute('aria-label', text);
     }
     updateMoveScore(score, delta) {
         if (delta === null || delta === 0) {
@@ -59,7 +72,10 @@ export class ChessToolbarView {
     }
     updateControlsState(state) {
         this.elements.analysisButton.classList.toggle('active', state.isAnalysisMode);
-        this.elements.analysisButton.disabled = state.isReplayMode;
+        this.elements.analysisButton.disabled = false;
+        this.elements.engineAnalysisButton.classList.toggle('active', state.isEngineAnalysisEnabled);
+        this.elements.engineAnalysisButton.disabled =
+            state.isThinking || (!state.hasMoves && !state.isReplayMode && !state.isAnalysisMode);
         this.elements.hintButton.disabled = state.isThinking || state.isFinished || state.isReplayMode;
         this.elements.resignButton.disabled =
             state.isFinished || state.isReplayMode || state.isAnalysisMode || !state.hasMoves;

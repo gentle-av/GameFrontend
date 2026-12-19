@@ -45,29 +45,12 @@ export class ChessModule {
         const levelSelect = document.createElement('select');
         levelSelect.className = 'chess-select';
         levelSelect.setAttribute('aria-label', 'Уровень соперника');
-        const colorBtn = document.createElement('button');
-        colorBtn.type = 'button';
-        colorBtn.className = 'chess-btn';
-        const analysisBtn = document.createElement('button');
-        analysisBtn.type = 'button';
-        analysisBtn.className = 'chess-btn chess-btn-toggle';
-        analysisBtn.textContent = 'Обдумывание';
-        const hintBtn = document.createElement('button');
-        hintBtn.type = 'button';
-        hintBtn.className = 'chess-btn';
-        hintBtn.textContent = 'Подсказка';
-        const resignBtn = document.createElement('button');
-        resignBtn.type = 'button';
-        resignBtn.className = 'chess-btn chess-btn-danger';
-        resignBtn.textContent = 'Сдаться';
-        const historyBtn = document.createElement('button');
-        historyBtn.type = 'button';
-        historyBtn.className = 'chess-btn';
-        historyBtn.textContent = 'История';
-        const newGameBtn = document.createElement('button');
-        newGameBtn.type = 'button';
-        newGameBtn.className = 'chess-btn chess-btn-primary';
-        newGameBtn.textContent = 'Новая партия';
+        const colorBtn = this.createActionButton('♔', 'Цвет: Белые', 'Выбрать цвет фигур');
+        const analysisBtn = this.createActionButton('🔍', 'Обдумывание', 'Режим обдумывания вариантов', 'chess-btn chess-btn-toggle');
+        const hintBtn = this.createActionButton('💡', 'Подсказка', 'Показать лучший ход');
+        const resignBtn = this.createActionButton('🏳', 'Сдаться', 'Сдаться в текущей партии', 'chess-btn chess-btn-danger');
+        const historyBtn = this.createActionButton('📜', 'История', 'История партий и статистика');
+        const newGameBtn = this.createActionButton('➕', 'Новая партия', 'Начать новую партию', 'chess-btn chess-btn-primary');
         controls.append(levelSelect, colorBtn, analysisBtn, hintBtn, resignBtn, historyBtn, newGameBtn);
         const hud = document.createElement('div');
         hud.className = 'chess-hud';
@@ -75,6 +58,8 @@ export class ChessModule {
         const statusEl = this.createStatBox(hud, 'Статус');
         const scoreEl = this.createStatBox(hud, 'Очки партии');
         const bestLevelEl = this.createStatBox(hud, 'Прогресс');
+        const mainLayout = document.createElement('div');
+        mainLayout.className = 'chess-main-layout';
         const boardWrap = document.createElement('div');
         boardWrap.className = 'chess-board-wrap';
         const canvas = document.createElement('canvas');
@@ -90,17 +75,22 @@ export class ChessModule {
         const navPrevBtn = this.createNavButton('<', 'Предыдущий ход');
         const navNextBtn = this.createNavButton('>', 'Следующий ход');
         const navLastBtn = this.createNavButton('>|', 'В конец партии');
-        navBar.append(navFirstBtn, navPrevBtn, navNextBtn, navLastBtn);
+        const engineAnalysisBtn = this.createActionButton('📊', 'Анализ', 'Включить анализ позиции Stockfish (Топ-3 линии)', 'chess-nav-btn chess-btn-analysis');
+        navBar.append(navFirstBtn, navPrevBtn, navNextBtn, navLastBtn, engineAnalysisBtn);
         const movesList = document.createElement('div');
         movesList.className = 'chess-moves-list';
-        notationPanel.append(navBar, movesList);
-        app.append(controls, hud, boardWrap, notationPanel);
+        const analysisPanel = document.createElement('div');
+        analysisPanel.className = 'chess-analysis-panel hidden';
+        notationPanel.append(navBar, movesList, analysisPanel);
+        mainLayout.append(boardWrap, notationPanel);
+        app.append(controls, hud, mainLayout);
         container.appendChild(app);
         this.game = new ChessGame({
             canvas,
             levelSelect,
             colorButton: colorBtn,
             analysisButton: analysisBtn,
+            engineAnalysisButton: engineAnalysisBtn,
             hintButton: hintBtn,
             resignButton: resignBtn,
             historyButton: historyBtn,
@@ -110,6 +100,7 @@ export class ChessModule {
             scoreElement: scoreEl,
             bestLevelElement: bestLevelEl,
             movesListElement: movesList,
+            analysisPanelElement: analysisPanel,
             navFirstButton: navFirstBtn,
             navPrevButton: navPrevBtn,
             navNextButton: navNextBtn,
@@ -152,6 +143,22 @@ export class ChessModule {
             extraActions.appendChild(infoBtn);
         }
         void this.game.boot();
+    }
+    createActionButton(icon, label, title, className = 'chess-btn') {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = className;
+        btn.title = title;
+        btn.setAttribute('aria-label', label);
+        const iconSpan = document.createElement('span');
+        iconSpan.className = 'chess-btn-icon';
+        iconSpan.setAttribute('aria-hidden', 'true');
+        iconSpan.textContent = icon;
+        const labelSpan = document.createElement('span');
+        labelSpan.className = 'chess-btn-label';
+        labelSpan.textContent = label;
+        btn.append(iconSpan, labelSpan);
+        return btn;
     }
     unmount() {
         if (this.game) {

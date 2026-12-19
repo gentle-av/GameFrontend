@@ -45,11 +45,11 @@ export class ChessSessionNavigator {
   }
 
   public canPlayerMove(isFinished: boolean, turn: PieceColor, playerColor: PieceColor): boolean {
-    if (this.replayMode) {
-      return false;
-    }
     if (this.analysisMode) {
       return true;
+    }
+    if (this.replayMode) {
+      return false;
     }
     return !isFinished && this.moveTree.isAtEndOfActiveLine() && turn === playerColor;
   }
@@ -67,9 +67,6 @@ export class ChessSessionNavigator {
     rules: ChessRules,
     animator: ChessBoardAnimator
   ): { entered: boolean; lastMove: ChessMove | null } | null {
-    if (this.replayMode) {
-      return null;
-    }
     animator.clearAnimation();
     if (!this.analysisMode) {
       this.analysisMode = true;
@@ -84,9 +81,58 @@ export class ChessSessionNavigator {
     this.savedMatchUci = null;
     this.savedMatchSan = null;
     this.moveTree.buildLinear(restoreUci, restoreSan);
+    if (this.replayMode) {
+      this.moveTree.selectNode('root');
+      const lastMove = rules.loadFromUciList(restoreUci, 0);
+      animator.triggerJumpFlash();
+      return { entered: false, lastMove };
+    }
     const lastMove = rules.loadFromUciList(restoreUci, restoreUci.length);
     animator.triggerJumpFlash();
     return { entered: false, lastMove };
+  }
+
+  public getNextMainlineUci(): string | null {
+    const current = this.moveTree.getCurrentNode();
+    if (current.children.length === 0) {
+      return null;
+    }
+    return current.children[0].uci;
+  }
+
+  public getMainlineUci(): string[] {
+    const line: string[] = [];
+    let cursor = this.moveTree.getRoot();
+    while (cursor.children.length > 0) {
+      const next = cursor.children[0];
+      line.push(next.uci);
+      cursor = next;
+    }
+    return line;
+  }
+
+  public getCurrentMainlinePly(): number | null {
+    const line = this.moveTree.getLineToNode(this.moveTree.getCurrentNodeId());
+    if (line.length === 0) {
+      return 0;
+    }
+    let cursor = this.moveTree.getRoot();
+    for (let i = 0; i < line.length; i++) {
+      if (cursor.children.length === 0 || cursor.children[0].id !== line[i].id) {
+        return null;
+      }
+      cursor = cursor.children[0];
+    }
+    return line.length;
+  }
+
+  public getCurrentMoveSan(): string | null {
+    const current = this.moveTree.getCurrentNode();
+    return current.parentId !== null ? current.san : null;
+  }
+
+  public getCurrentLineUci(): string[] {
+    return this.moveTree.getLineToNode(this.moveTree.getCurrentNodeId()).map(n => n.uci);
   }
 
   public restoreActiveSession(

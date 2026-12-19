@@ -26,11 +26,11 @@ export class ChessSessionNavigator {
         return this.analysisMode || this.replayMode;
     }
     canPlayerMove(isFinished, turn, playerColor) {
-        if (this.replayMode) {
-            return false;
-        }
         if (this.analysisMode) {
             return true;
+        }
+        if (this.replayMode) {
+            return false;
         }
         return !isFinished && this.moveTree.isAtEndOfActiveLine() && turn === playerColor;
     }
@@ -40,9 +40,6 @@ export class ChessSessionNavigator {
         this.moveTree.appendOrSelect(uciHistory[uciHistory.length - 1], sanHistory[sanHistory.length - 1]);
     }
     toggleAnalysis(rules, animator) {
-        if (this.replayMode) {
-            return null;
-        }
         animator.clearAnimation();
         if (!this.analysisMode) {
             this.analysisMode = true;
@@ -57,9 +54,53 @@ export class ChessSessionNavigator {
         this.savedMatchUci = null;
         this.savedMatchSan = null;
         this.moveTree.buildLinear(restoreUci, restoreSan);
+        if (this.replayMode) {
+            this.moveTree.selectNode('root');
+            const lastMove = rules.loadFromUciList(restoreUci, 0);
+            animator.triggerJumpFlash();
+            return { entered: false, lastMove };
+        }
         const lastMove = rules.loadFromUciList(restoreUci, restoreUci.length);
         animator.triggerJumpFlash();
         return { entered: false, lastMove };
+    }
+    getNextMainlineUci() {
+        const current = this.moveTree.getCurrentNode();
+        if (current.children.length === 0) {
+            return null;
+        }
+        return current.children[0].uci;
+    }
+    getMainlineUci() {
+        const line = [];
+        let cursor = this.moveTree.getRoot();
+        while (cursor.children.length > 0) {
+            const next = cursor.children[0];
+            line.push(next.uci);
+            cursor = next;
+        }
+        return line;
+    }
+    getCurrentMainlinePly() {
+        const line = this.moveTree.getLineToNode(this.moveTree.getCurrentNodeId());
+        if (line.length === 0) {
+            return 0;
+        }
+        let cursor = this.moveTree.getRoot();
+        for (let i = 0; i < line.length; i++) {
+            if (cursor.children.length === 0 || cursor.children[0].id !== line[i].id) {
+                return null;
+            }
+            cursor = cursor.children[0];
+        }
+        return line.length;
+    }
+    getCurrentMoveSan() {
+        const current = this.moveTree.getCurrentNode();
+        return current.parentId !== null ? current.san : null;
+    }
+    getCurrentLineUci() {
+        return this.moveTree.getLineToNode(this.moveTree.getCurrentNodeId()).map(n => n.uci);
     }
     restoreActiveSession(session, rules, animator) {
         this.replayMode = false;

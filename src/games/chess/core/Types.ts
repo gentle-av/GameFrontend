@@ -56,6 +56,17 @@ export interface MoveAnimation {
 export interface HintArrow {
   from: Square;
   to: Square;
+  kind?: 'BEST' | 'HISTORY';
+}
+
+export interface EngineAnalysisLine {
+  rank: number;
+  scoreCp: number;
+  mateIn: number;
+  bestMoveUci: string;
+  pvUci: string[];
+  pvSan: string[];
+  scoreLabel: string;
 }
 
 export interface MoveEvalEntry {
@@ -63,6 +74,7 @@ export interface MoveEvalEntry {
   quality: MoveQuality;
   points: number;
   cp_loss: number;
+  best_move?: string;
 }
 
 export interface SavedChessGame {

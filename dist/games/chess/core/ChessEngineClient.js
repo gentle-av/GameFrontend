@@ -196,5 +196,39 @@ export class ChessEngineClient {
         }
         return { games: [], stats: null };
     }
+    async analyzePosition(moves, multiPv = 3, signal) {
+        const headers = this.getAuthHeaders(true);
+        if (!headers) {
+            return { ok: false, lines: [], error: 'Требуется авторизация' };
+        }
+        try {
+            const response = await fetch('/api/chess/analyze', {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ moves, multipv: multiPv, movetime_ms: 320 }),
+                signal
+            });
+            const payload = (await response.json());
+            if (response.ok && payload.success && payload.data?.lines) {
+                return {
+                    ok: true,
+                    lines: payload.data.lines.map((item, idx) => ({
+                        rank: item.rank ?? idx + 1,
+                        scoreCp: item.score_cp ?? 0,
+                        mateIn: item.mate_in ?? 0,
+                        bestMove: item.best_move ?? '',
+                        pv: item.pv ?? []
+                    }))
+                };
+            }
+            return { ok: false, lines: [], error: payload.error ?? 'Ошибка анализа' };
+        }
+        catch (err) {
+            if (err instanceof DOMException && err.name === 'AbortError') {
+                return { ok: false, lines: [], error: 'ABORTED' };
+            }
+            return { ok: false, lines: [], error: 'Сервер анализа недоступен' };
+        }
+    }
 }
 //# sourceMappingURL=ChessEngineClient.js.map

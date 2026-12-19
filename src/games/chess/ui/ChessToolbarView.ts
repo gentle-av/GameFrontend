@@ -5,6 +5,7 @@ export interface ChessToolbarElements {
   levelSelect: HTMLSelectElement;
   colorButton: HTMLButtonElement;
   analysisButton: HTMLButtonElement;
+  engineAnalysisButton: HTMLButtonElement;
   hintButton: HTMLButtonElement;
   resignButton: HTMLButtonElement;
   historyButton: HTMLButtonElement;
@@ -24,6 +25,7 @@ export interface ChessToolbarHandlers {
   onColorToggle: () => void;
   onNewGame: () => void;
   onAnalysisToggle: () => void;
+  onEngineAnalysisToggle: () => void;
   onHintRequest: () => void;
   onResign: () => void;
   onHistoryOpen: () => void;
@@ -47,6 +49,9 @@ export class ChessToolbarView {
     this.elements.colorButton.addEventListener('click', () => handlers.onColorToggle());
     this.elements.newGameButton.addEventListener('click', () => handlers.onNewGame());
     this.elements.analysisButton.addEventListener('click', () => handlers.onAnalysisToggle());
+    this.elements.engineAnalysisButton.addEventListener('click', () =>
+      handlers.onEngineAnalysisToggle()
+    );
     this.elements.hintButton.addEventListener('click', () => handlers.onHintRequest());
     this.elements.resignButton.addEventListener('click', () => handlers.onResign());
     this.elements.historyButton.addEventListener('click', () => handlers.onHistoryOpen());
@@ -79,8 +84,19 @@ export class ChessToolbarView {
   }
 
   public updateColor(playerColor: PieceColor): void {
-    this.elements.colorButton.textContent =
-      playerColor === 'w' ? 'Цвет: Белые ♔' : 'Цвет: Чёрные ♚';
+    const isWhite = playerColor === 'w';
+    const text = isWhite ? 'Цвет: Белые' : 'Цвет: Чёрные';
+    const icon = isWhite ? '♔' : '♚';
+    const iconEl = this.elements.colorButton.querySelector<HTMLElement>('.chess-btn-icon');
+    const labelEl = this.elements.colorButton.querySelector<HTMLElement>('.chess-btn-label');
+    if (iconEl && labelEl) {
+      iconEl.textContent = icon;
+      labelEl.textContent = text;
+    } else {
+      this.elements.colorButton.textContent = `${icon} ${text}`;
+    }
+    this.elements.colorButton.title = text;
+    this.elements.colorButton.setAttribute('aria-label', text);
   }
 
   public updateMoveScore(score: number, delta: number | null): void {
@@ -102,6 +118,7 @@ export class ChessToolbarView {
 
   public updateControlsState(state: {
     isAnalysisMode: boolean;
+    isEngineAnalysisEnabled: boolean;
     isReplayMode: boolean;
     isThinking: boolean;
     isFinished: boolean;
@@ -110,7 +127,10 @@ export class ChessToolbarView {
     atEnd: boolean;
   }): void {
     this.elements.analysisButton.classList.toggle('active', state.isAnalysisMode);
-    this.elements.analysisButton.disabled = state.isReplayMode;
+    this.elements.analysisButton.disabled = false;
+    this.elements.engineAnalysisButton.classList.toggle('active', state.isEngineAnalysisEnabled);
+    this.elements.engineAnalysisButton.disabled =
+      state.isThinking || (!state.hasMoves && !state.isReplayMode && !state.isAnalysisMode);
     this.elements.hintButton.disabled = state.isThinking || state.isFinished || state.isReplayMode;
     this.elements.resignButton.disabled =
       state.isFinished || state.isReplayMode || state.isAnalysisMode || !state.hasMoves;

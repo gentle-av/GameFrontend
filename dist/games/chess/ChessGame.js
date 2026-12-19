@@ -5,6 +5,7 @@ import { ChessMatchController } from './core/ChessMatchController.js';
 import { ChessInputController } from './input/ChessInputController.js';
 import { ChessBoardAnimator } from './renderers/ChessBoardAnimator.js';
 import { ChessBoardRenderer } from './renderers/ChessBoardRenderer.js';
+import { ChessAnalysisPanel } from './ui/ChessAnalysisPanel.js';
 import { ChessHistoryModal } from './ui/ChessHistoryModal.js';
 import { ChessToolbarView } from './ui/ChessToolbarView.js';
 import { MoveNotationRenderer } from './ui/MoveNotationRenderer.js';
@@ -18,6 +19,7 @@ export class ChessGame {
         this.selectedLevel = this.unlockedLevel;
         this.engineClient = new ChessEngineClient();
         this.engine = new ChessEngineCoordinator(this.engineClient, () => this.updateControls());
+        this.analysisPanel = new ChessAnalysisPanel(ui.analysisPanelElement, uciMove => this.match.playAnalysisUciMove(uciMove, this.playerColor, this.selectedLevel, this.unlockedLevel));
         this.notationRenderer = new MoveNotationRenderer(ui.movesListElement, nodeId => this.match.navigate((r, a, l, f, c) => this.match.navigator.goToNode(nodeId, r, a, l, f, c), this.playerColor));
         this.historyModal = new ChessHistoryModal(ui.historyOverlay, ui.historyListElement, ui.historyCloseButton, this.engineClient, item => this.loadReplayGame(item));
         this.match = new ChessMatchController(new ChessBoardRenderer(ui.canvas), new ChessBoardAnimator(), this.engine, this.engineClient, {
@@ -26,13 +28,17 @@ export class ChessGame {
             onScoreChanged: (score, delta) => this.toolbar.updateMoveScore(score, delta),
             onLevelUnlocked: level => this.setUnlockedLevel(level),
             onMatchFinished,
-            onShowPromotion: show => ui.promotionOverlay.classList.toggle('hidden', !show)
+            onShowPromotion: show => ui.promotionOverlay.classList.toggle('hidden', !show),
+            onAnalysisLoading: (historySan, playedSan, playedEval) => this.analysisPanel.setLoading(historySan, playedSan, playedEval),
+            onAnalysisResult: (lines, historySan, bestSan, playedSan, playedEval, error) => this.analysisPanel.render(lines, historySan, bestSan, playedSan, playedEval, error),
+            onAnalysisClear: () => this.analysisPanel.setVisible(false)
         });
         this.toolbar = new ChessToolbarView(ui, {
             onLevelChange: level => this.changeLevel(level),
             onColorToggle: () => this.togglePlayerColor(),
             onNewGame: () => this.startNewMatch(true),
             onAnalysisToggle: () => this.match.toggleAnalysis(this.playerColor, this.selectedLevel),
+            onEngineAnalysisToggle: () => this.match.toggleEngineAnalysis(),
             onHintRequest: () => void this.match.requestHint(this.selectedLevel, this.toolbar.getStatus()),
             onResign: () => this.match.resign(this.playerColor, this.selectedLevel, this.unlockedLevel),
             onHistoryOpen: () => void this.historyModal.open(),
@@ -107,13 +113,14 @@ export class ChessGame {
         this.match.loadReplay(item);
     }
     syncUi() {
-        this.notationRenderer.render(this.match.navigator.getRootNode(), this.match.navigator.getCurrentNodeId(), ply => this.match.scorer.getEvalForPly(ply));
+        this.notationRenderer.render(this.match.navigator.getRootNode(), this.match.navigator.getCurrentNodeId(), ply => (this.match.isEngineAnalysisEnabled() ? this.match.scorer.getEvalForPly(ply) : undefined));
         this.updateControls();
     }
     updateControls() {
         const navFlags = this.match.navigator.getNavFlags();
         this.toolbar.updateControlsState({
             isAnalysisMode: this.match.navigator.isAnalysisMode(),
+            isEngineAnalysisEnabled: this.match.isEngineAnalysisEnabled(),
             isReplayMode: this.match.navigator.isReplayMode(),
             isThinking: this.engine.isThinking(),
             isFinished: this.match.isFinished(),

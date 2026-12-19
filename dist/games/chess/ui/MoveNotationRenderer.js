@@ -22,7 +22,16 @@ export class MoveNotationRenderer {
         this.renderBranch(this.container, rootNode, 0, false, currentNodeId, getEvalForPly);
         const activeChip = this.container.querySelector('.chess-move-chip.active');
         if (activeChip) {
-            activeChip.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+            const chipTop = activeChip.offsetTop - this.container.offsetTop;
+            const chipBottom = chipTop + activeChip.offsetHeight;
+            const viewTop = this.container.scrollTop;
+            const viewBottom = viewTop + this.container.clientHeight;
+            if (chipTop < viewTop) {
+                this.container.scrollTop = chipTop;
+            }
+            else if (chipBottom > viewBottom) {
+                this.container.scrollTop = chipBottom - this.container.clientHeight;
+            }
         }
     }
     renderBranch(target, startParent, startPlyIndex, isSubVariation, currentNodeId, getEvalForPly) {
@@ -90,7 +99,8 @@ export class MoveNotationRenderer {
         btn.textContent = meta && meta.glyph ? `${node.san}${meta.glyph}` : node.san;
         if (evalEntry && meta) {
             const sign = evalEntry.points > 0 ? '+' : '';
-            btn.title = `${meta.label} (${sign}${evalEntry.points} очк., потеря ${evalEntry.cp_loss} cp)`;
+            const bestHint = evalEntry.best_move ? `, лучший: ${evalEntry.best_move}` : '';
+            btn.title = `${meta.label} (${sign}${evalEntry.points} очк., потеря ${evalEntry.cp_loss} cp${bestHint})`;
         }
         btn.addEventListener('click', () => this.onSelectNode(node.id));
         return btn;

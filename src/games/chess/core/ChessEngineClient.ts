@@ -310,4 +310,64 @@ export class ChessEngineClient {
     }
     return { games: [], stats: null };
   }
+
+  public async analyzePosition(
+    moves: string[],
+    multiPv: number = 3,
+    signal?: AbortSignal
+  ): Promise<{
+    ok: boolean;
+    lines: Array<{
+      rank: number;
+      scoreCp: number;
+      mateIn: number;
+      bestMove: string;
+      pv: string[];
+    }>;
+    error?: string;
+  }> {
+    const headers = this.getAuthHeaders(true);
+    if (!headers) {
+      return { ok: false, lines: [], error: 'Требуется авторизация' };
+    }
+    try {
+      const response = await fetch('/api/chess/analyze', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ moves, multipv: multiPv, movetime_ms: 320 }),
+        signal
+      });
+      const payload = (await response.json()) as {
+        success: boolean;
+        error?: string;
+        data?: {
+          lines?: Array<{
+            rank?: number;
+            score_cp?: number;
+            mate_in?: number;
+            best_move?: string;
+            pv?: string[];
+          }>;
+        };
+      };
+      if (response.ok && payload.success && payload.data?.lines) {
+        return {
+          ok: true,
+          lines: payload.data.lines.map((item, idx) => ({
+            rank: item.rank ?? idx + 1,
+            scoreCp: item.score_cp ?? 0,
+            mateIn: item.mate_in ?? 0,
+            bestMove: item.best_move ?? '',
+            pv: item.pv ?? []
+          }))
+        };
+      }
+      return { ok: false, lines: [], error: payload.error ?? 'Ошибка анализа' };
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return { ok: false, lines: [], error: 'ABORTED' };
+      }
+      return { ok: false, lines: [], error: 'Сервер анализа недоступен' };
+    }
+  }
 }
