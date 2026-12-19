@@ -1,8 +1,14 @@
-import { CHESS_LEVELS, getChessLevelInfo, MAX_CHESS_LEVEL } from '../core/ChessLevels.js';
+import {
+  CHESS_LEVELS,
+  getChessLevelInfo,
+  MAX_CHESS_LEVEL,
+  TWO_PLAYERS_LEVEL
+} from '../core/ChessLevels.js';
 import { PieceColor } from '../core/Types.js';
 
 export interface ChessToolbarElements {
   levelSelect: HTMLSelectElement;
+  twoPlayersButton: HTMLButtonElement;
   colorButton: HTMLButtonElement;
   analysisButton: HTMLButtonElement;
   engineAnalysisButton: HTMLButtonElement;
@@ -22,6 +28,7 @@ export interface ChessToolbarElements {
 
 export interface ChessToolbarHandlers {
   onLevelChange: (level: number) => void;
+  onTwoPlayersToggle: () => void;
   onColorToggle: () => void;
   onNewGame: () => void;
   onAnalysisToggle: () => void;
@@ -46,12 +53,11 @@ export class ChessToolbarView {
         handlers.onLevelChange(val);
       }
     });
+    this.elements.twoPlayersButton.addEventListener('click', () => handlers.onTwoPlayersToggle());
     this.elements.colorButton.addEventListener('click', () => handlers.onColorToggle());
     this.elements.newGameButton.addEventListener('click', () => handlers.onNewGame());
     this.elements.analysisButton.addEventListener('click', () => handlers.onAnalysisToggle());
-    this.elements.engineAnalysisButton.addEventListener('click', () =>
-      handlers.onEngineAnalysisToggle()
-    );
+    this.elements.engineAnalysisButton.addEventListener('click', () => handlers.onEngineAnalysisToggle());
     this.elements.hintButton.addEventListener('click', () => handlers.onHintRequest());
     this.elements.resignButton.addEventListener('click', () => handlers.onResign());
     this.elements.historyButton.addEventListener('click', () => handlers.onHistoryOpen());
@@ -64,13 +70,17 @@ export class ChessToolbarView {
   public renderLevels(unlockedLevel: number, selectedLevel: number): void {
     const select = this.elements.levelSelect;
     select.innerHTML = '';
-    CHESS_LEVELS.forEach(info => {
+    const twoPlayersOpt = document.createElement('option');
+    twoPlayersOpt.value = TWO_PLAYERS_LEVEL.toString();
+    twoPlayersOpt.textContent = '👥 Вдвоём (2 игрока)';
+    select.appendChild(twoPlayersOpt);
+    CHESS_LEVELS.forEach((info) => {
       const opt = document.createElement('option');
       opt.value = info.level.toString();
       const locked = info.level > unlockedLevel;
-      opt.textContent = locked
-        ? `🔒 Ур. ${info.level}: ${info.title} (${info.elo})`
-        : `Ур. ${info.level}: ${info.title} (${info.elo})`;
+      const cleanTitle = info.title.toLowerCase() === 'уровень' ? '' : `${info.title}`;
+      const label = `${cleanTitle} (${info.elo})`;
+      opt.textContent = locked ? `🔒 ${label}` : label;
       opt.disabled = locked;
       select.appendChild(opt);
     });
@@ -79,13 +89,25 @@ export class ChessToolbarView {
   }
 
   public updateLevelInfo(selectedLevel: number): void {
+    const isTwo = selectedLevel === TWO_PLAYERS_LEVEL;
+    this.elements.twoPlayersButton.classList.toggle('active', isTwo);
+    if (isTwo) {
+      this.elements.eloElement.textContent = 'Вдвоём (локально)';
+      return;
+    }
     const info = getChessLevelInfo(selectedLevel);
     this.elements.eloElement.textContent = `${info.elo} (${info.engineLabel})`;
   }
 
-  public updateColor(playerColor: PieceColor): void {
+  public updateColor(playerColor: PieceColor, isTwoPlayers: boolean = false): void {
     const isWhite = playerColor === 'w';
-    const text = isWhite ? 'Цвет: Белые' : 'Цвет: Чёрные';
+    const text = isTwoPlayers
+      ? isWhite
+        ? 'Низ: Белые'
+        : 'Низ: Чёрные'
+      : isWhite
+        ? 'Цвет: Белые'
+        : 'Цвет: Чёрные';
     const icon = isWhite ? '♔' : '♚';
     const iconEl = this.elements.colorButton.querySelector<HTMLElement>('.chess-btn-icon');
     const labelEl = this.elements.colorButton.querySelector<HTMLElement>('.chess-btn-label');
@@ -95,7 +117,7 @@ export class ChessToolbarView {
     } else {
       this.elements.colorButton.textContent = `${icon} ${text}`;
     }
-    this.elements.colorButton.title = text;
+    this.elements.colorButton.title = isTwoPlayers ? 'Перевернуть доску' : text;
     this.elements.colorButton.setAttribute('aria-label', text);
   }
 
@@ -117,6 +139,7 @@ export class ChessToolbarView {
   }
 
   public updateControlsState(state: {
+    isTwoPlayers: boolean;
     isAnalysisMode: boolean;
     isEngineAnalysisEnabled: boolean;
     isReplayMode: boolean;
@@ -126,14 +149,13 @@ export class ChessToolbarView {
     atStart: boolean;
     atEnd: boolean;
   }): void {
+    this.elements.twoPlayersButton.classList.toggle('active', state.isTwoPlayers);
     this.elements.analysisButton.classList.toggle('active', state.isAnalysisMode);
     this.elements.analysisButton.disabled = false;
     this.elements.engineAnalysisButton.classList.toggle('active', state.isEngineAnalysisEnabled);
-    this.elements.engineAnalysisButton.disabled =
-      state.isThinking || (!state.hasMoves && !state.isReplayMode && !state.isAnalysisMode);
+    this.elements.engineAnalysisButton.disabled = state.isThinking || (!state.hasMoves && !state.isReplayMode && !state.isAnalysisMode);
     this.elements.hintButton.disabled = state.isThinking || state.isFinished || state.isReplayMode;
-    this.elements.resignButton.disabled =
-      state.isFinished || state.isReplayMode || state.isAnalysisMode || !state.hasMoves;
+    this.elements.resignButton.disabled = state.isFinished || state.isReplayMode || state.isAnalysisMode || !state.hasMoves;
     this.elements.navFirstButton.disabled = state.atStart;
     this.elements.navPrevButton.disabled = state.atStart;
     this.elements.navNextButton.disabled = state.atEnd;

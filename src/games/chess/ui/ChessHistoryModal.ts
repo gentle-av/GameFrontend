@@ -1,4 +1,5 @@
 import { ChessEngineClient } from '../core/ChessEngineClient.js';
+import { TWO_PLAYERS_LEVEL } from '../core/ChessLevels.js';
 import { ChessSanFormatter } from '../core/ChessSanFormatter.js';
 import { ChessDetailedStats, SavedChessGame } from '../core/Types.js';
 
@@ -14,7 +15,7 @@ export class ChessHistoryModal {
     listElement: HTMLElement,
     closeButton: HTMLButtonElement,
     engineClient: ChessEngineClient,
-    onSelectGame: (item: SavedChessGame) => void
+    onSelectGame: (item: SavedChessGame) => void,
   ) {
     this.overlay = overlay;
     this.listElement = listElement;
@@ -60,7 +61,7 @@ export class ChessHistoryModal {
     sectionTitle.className = 'chess-history-section-label';
     sectionTitle.textContent = 'Партии (нажмите, чтобы открыть)';
     this.listElement.appendChild(sectionTitle);
-    games.forEach(item => {
+    games.forEach((item) => {
       this.listElement.appendChild(this.createHistoryRow(item));
     });
   }
@@ -80,7 +81,7 @@ export class ChessHistoryModal {
     const cards: { label: string; value: string }[] = [
       {
         label: 'Партий (В/П/Н)',
-        value: `${stats.total_games} (${stats.wins}/${stats.losses}/${stats.draws})`
+        value: `${stats.total_games} (${stats.wins}/${stats.losses}/${stats.draws})`,
       },
       { label: 'Очки за точность', value: `${movePts} (ср. потеря ${avgCpl} cp)` },
       { label: 'Точные / Хорошие', value: `${bestMoves} (!) / ${goodMoves}` },
@@ -88,10 +89,10 @@ export class ChessHistoryModal {
       { label: 'Среднее время хода', value: `${avgSec} с (${stats.total_player_moves} ход.)` },
       {
         label: 'Обдумывания / Подсказки',
-        value: `${stats.analysis_moves} (~${totalMin} м) • ${stats.hints_used}`
-      }
+        value: `${stats.analysis_moves} (~${totalMin} м) • ${stats.hints_used}`,
+      },
     ];
-    cards.forEach(c => {
+    cards.forEach((c) => {
       const box = document.createElement('div');
       box.className = 'chess-summary-cell';
       const lbl = document.createElement('span');
@@ -113,14 +114,13 @@ export class ChessHistoryModal {
     const top = document.createElement('div');
     top.className = 'chess-history-top';
     const badge = document.createElement('span');
-    const resultLabel =
-      item.result === 'WIN' ? 'Победа' : item.result === 'LOSS' ? 'Поражение' : 'Ничья';
+    const resultLabel = item.result === 'WIN' ? 'Победа' : item.result === 'LOSS' ? 'Поражение' : 'Ничья';
     badge.className = `chess-history-badge chess-res-${item.result.toLowerCase()}`;
     badge.textContent = resultLabel;
     const meta = document.createElement('span');
     meta.className = 'chess-history-meta';
-    const colorText = item.player_color === 'b' ? 'Чёрные' : 'Белые';
-    meta.textContent = `Ур. ${item.level} • ${colorText} • ${item.moves_count} ход. • ${item.score} очк.`;
+    const levelLabel = item.level === TWO_PLAYERS_LEVEL ? 'Вдвоём' : `Уровень ${item.level}`;
+    meta.textContent = `${levelLabel} • ${item.moves_count} ход. • ${item.score} очк.`;
     const date = document.createElement('span');
     date.className = 'chess-history-date';
     date.textContent = this.formatDate(item.played_at);

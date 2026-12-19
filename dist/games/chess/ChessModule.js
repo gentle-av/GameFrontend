@@ -45,13 +45,14 @@ export class ChessModule {
         const levelSelect = document.createElement('select');
         levelSelect.className = 'chess-select';
         levelSelect.setAttribute('aria-label', 'Уровень соперника');
+        const twoPlayersBtn = this.createActionButton('👥', 'Вдвоём', 'Режим игры вдвоём на одном экране', 'chess-btn chess-btn-toggle');
         const colorBtn = this.createActionButton('♔', 'Цвет: Белые', 'Выбрать цвет фигур');
         const analysisBtn = this.createActionButton('🔍', 'Обдумывание', 'Режим обдумывания вариантов', 'chess-btn chess-btn-toggle');
         const hintBtn = this.createActionButton('💡', 'Подсказка', 'Показать лучший ход');
         const resignBtn = this.createActionButton('🏳', 'Сдаться', 'Сдаться в текущей партии', 'chess-btn chess-btn-danger');
         const historyBtn = this.createActionButton('📜', 'История', 'История партий и статистика');
         const newGameBtn = this.createActionButton('➕', 'Новая партия', 'Начать новую партию', 'chess-btn chess-btn-primary');
-        controls.append(levelSelect, colorBtn, analysisBtn, hintBtn, resignBtn, historyBtn, newGameBtn);
+        controls.append(levelSelect, twoPlayersBtn, colorBtn, analysisBtn, hintBtn, resignBtn, historyBtn, newGameBtn);
         const hud = document.createElement('div');
         hud.className = 'chess-hud';
         const eloEl = this.createStatBox(hud, 'Рейтинг / Движок');
@@ -88,6 +89,7 @@ export class ChessModule {
         this.game = new ChessGame({
             canvas,
             levelSelect,
+            twoPlayersButton: twoPlayersBtn,
             colorButton: colorBtn,
             analysisButton: analysisBtn,
             engineAnalysisButton: engineAnalysisBtn,

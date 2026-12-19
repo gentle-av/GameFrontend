@@ -1,34 +1,38 @@
 import { ChessLevelInfo } from './Types.js';
+export const TWO_PLAYERS_LEVEL = 0;
 
 export const CHESS_LEVELS: ChessLevelInfo[] = [
-  { level: 1, title: 'Новичок I', elo: 600, engineLabel: 'Fairy-SF' },
-  { level: 2, title: 'Новичок II', elo: 650, engineLabel: 'Fairy-SF' },
-  { level: 3, title: 'Новичок III', elo: 700, engineLabel: 'Fairy-SF' },
-  { level: 4, title: 'Ученик I', elo: 750, engineLabel: 'Fairy-SF' },
-  { level: 5, title: 'Ученик II', elo: 800, engineLabel: 'Fairy-SF' },
-  { level: 6, title: 'Ученик III', elo: 850, engineLabel: 'Fairy-SF' },
-  { level: 7, title: 'Любитель I', elo: 900, engineLabel: 'Fairy-SF' },
-  { level: 8, title: 'Любитель II', elo: 950, engineLabel: 'Fairy-SF' },
-  { level: 9, title: 'Любитель III', elo: 1000, engineLabel: 'Fairy-SF' },
-  { level: 10, title: 'Любитель IV', elo: 1050, engineLabel: 'Fairy-SF' },
-  { level: 11, title: 'Клубный I', elo: 1100, engineLabel: 'Fairy-SF' },
-  { level: 12, title: 'Клубный II', elo: 1150, engineLabel: 'Fairy-SF' },
-  { level: 13, title: 'Клубный III', elo: 1200, engineLabel: 'Fairy-SF' },
-  { level: 14, title: 'Клубный IV', elo: 1250, engineLabel: 'Fairy-SF' },
-  { level: 15, title: 'III разряд I', elo: 1300, engineLabel: 'Fairy-SF' },
-  { level: 16, title: 'III разряд II', elo: 1350, engineLabel: 'Stockfish' },
-  { level: 17, title: 'III разряд III', elo: 1400, engineLabel: 'Stockfish' },
-  { level: 18, title: 'II разряд I', elo: 1475, engineLabel: 'Stockfish' },
-  { level: 19, title: 'II разряд II', elo: 1550, engineLabel: 'Stockfish' },
-  { level: 20, title: 'I разряд I', elo: 1625, engineLabel: 'Stockfish' },
-  { level: 21, title: 'I разряд II', elo: 1700, engineLabel: 'Stockfish' },
-  { level: 22, title: 'I разряд III', elo: 1800, engineLabel: 'Stockfish' },
-  { level: 23, title: 'КМС I', elo: 1900, engineLabel: 'Stockfish' },
-  { level: 24, title: 'КМС II', elo: 2000, engineLabel: 'Stockfish' }
+  { level: 1, title: 'Уровень 1', elo: 200, engineLabel: 'Fairy-SF' },
+  { level: 2, title: 'Уровень 2', elo: 250, engineLabel: 'Fairy-SF' },
+  { level: 3, title: 'Уровень 3', elo: 300, engineLabel: 'Fairy-SF' },
+  { level: 4, title: 'Уровень 4', elo: 350, engineLabel: 'Fairy-SF' },
+  { level: 5, title: 'Уровень 5', elo: 400, engineLabel: 'Fairy-SF' },
+  { level: 6, title: 'Уровень 6', elo: 450, engineLabel: 'Fairy-SF' },
+  { level: 7, title: 'Уровень 7', elo: 500, engineLabel: 'Fairy-SF' },
+  { level: 8, title: 'Уровень 8', elo: 550, engineLabel: 'Fairy-SF' },
+  { level: 9, title: 'Уровень 9', elo: 600, engineLabel: 'Fairy-SF' },
+  { level: 10, title: 'Уровень 10', elo: 650, engineLabel: 'Fairy-SF' },
+  { level: 11, title: 'Уровень 11', elo: 700, engineLabel: 'Fairy-SF' },
+  { level: 12, title: 'Уровень 12', elo: 750, engineLabel: 'Fairy-SF' },
+  { level: 13, title: 'Уровень 13', elo: 800, engineLabel: 'Fairy-SF' },
+  { level: 14, title: 'Уровень 14', elo: 850, engineLabel: 'Fairy-SF' },
+  { level: 15, title: 'Уровень 15', elo: 900, engineLabel: 'Fairy-SF' },
+  { level: 16, title: 'Уровень 16', elo: 950, engineLabel: 'Stockfish' },
+  { level: 17, title: 'Уровень 17', elo: 1000, engineLabel: 'Stockfish' },
+  { level: 18, title: 'Уровень 18', elo: 1050, engineLabel: 'Stockfish' },
+  { level: 19, title: 'Уровень 19', elo: 1100, engineLabel: 'Stockfish' },
+  { level: 20, title: 'Уровень 20', elo: 1150, engineLabel: 'Stockfish' },
+  { level: 21, title: 'Уровень 21', elo: 1200, engineLabel: 'Stockfish' },
+  { level: 22, title: 'Уровень 22', elo: 1250, engineLabel: 'Stockfish' },
+  { level: 23, title: 'Уровень 23', elo: 1300, engineLabel: 'Stockfish' },
+  { level: 24, title: 'Уровень 24', elo: 1350, engineLabel: 'Stockfish' }
 ];
 export const MAX_CHESS_LEVEL = CHESS_LEVELS.length;
 
 export function getChessLevelInfo(level: number): ChessLevelInfo {
+  if (level === TWO_PLAYERS_LEVEL) {
+    return { level: 0, title: 'Вдвоём', elo: 0, engineLabel: '2 игрока' };
+  }
   const idx = Math.min(CHESS_LEVELS.length - 1, Math.max(0, level - 1));
   return CHESS_LEVELS[idx];
 }

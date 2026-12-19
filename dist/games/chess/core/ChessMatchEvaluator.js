@@ -1,9 +1,30 @@
-import { getChessLevelInfo, MAX_CHESS_LEVEL } from './ChessLevels.js';
+import { getChessLevelInfo, MAX_CHESS_LEVEL, TWO_PLAYERS_LEVEL } from './ChessLevels.js';
 export class ChessMatchEvaluator {
     evaluate(outcome, playerColor, selectedLevel, unlockedLevel, totalPlies, movePoints) {
         const info = getChessLevelInfo(selectedLevel);
         const movesCount = Math.ceil(totalPlies / 2);
         const safeMovePoints = Math.max(0, movePoints);
+        if (selectedLevel === TWO_PLAYERS_LEVEL) {
+            if (outcome.status === 'CHECKMATE') {
+                const winnerLabel = outcome.winner === 'w' ? 'Белые' : 'Чёрные';
+                const resultCode = outcome.winner === playerColor ? 'WIN' : 'LOSS';
+                return {
+                    resultCode,
+                    score: safeMovePoints,
+                    movesCount,
+                    nextUnlockedLevel: unlockedLevel,
+                    statusText: `Мат! Победили ${winnerLabel}`
+                };
+            }
+            const statusText = outcome.status === 'STALEMATE' ? 'Ничья (Пат) • 2 игрока' : 'Ничья • 2 игрока';
+            return {
+                resultCode: 'DRAW',
+                score: safeMovePoints,
+                movesCount,
+                nextUnlockedLevel: unlockedLevel,
+                statusText
+            };
+        }
         if (outcome.status === 'CHECKMATE') {
             if (outcome.winner === playerColor) {
                 const nextUnlockedLevel = Math.min(MAX_CHESS_LEVEL, Math.max(unlockedLevel, selectedLevel + 1));

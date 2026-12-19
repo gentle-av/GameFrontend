@@ -1,5 +1,10 @@
 export class ChessStatusFormatter {
-    formatPlayerTurn(rules, playerColor) {
+    formatPlayerTurn(rules, playerColor, isTwoPlayers = false) {
+        if (isTwoPlayers) {
+            const sideLabel = rules.getTurn() === 'w' ? 'Белых' : 'Чёрных';
+            const checkSuffix = rules.isInCheck(rules.getTurn()) ? ' • ШАХ!' : '';
+            return `Ход ${sideLabel}${checkSuffix}`;
+        }
         if (rules.getTurn() !== playerColor) {
             return 'Бот думает...';
         }
@@ -17,7 +22,7 @@ export class ChessStatusFormatter {
         const checkTag = rules.isInCheck(rules.getTurn()) ? ' • ШАХ!' : '';
         return `Анализ: ход ${turnName}${checkTag}`;
     }
-    formatNavigation(rules, currentPly, totalPlies, isReplayMode, isAnalysisMode, isAtEnd, isFinished, playerColor) {
+    formatNavigation(rules, currentPly, totalPlies, isReplayMode, isAnalysisMode, isAtEnd, isFinished, playerColor, isTwoPlayers = false) {
         if (isReplayMode) {
             return `Повтор: ${currentPly}/${totalPlies}`;
         }
@@ -29,7 +34,7 @@ export class ChessStatusFormatter {
             return `Анализ: ход ${turnName}`;
         }
         if (!isFinished) {
-            return this.formatPlayerTurn(rules, playerColor);
+            return this.formatPlayerTurn(rules, playerColor, isTwoPlayers);
         }
         return null;
     }

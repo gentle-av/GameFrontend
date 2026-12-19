@@ -44,14 +44,22 @@ export class ChessSessionNavigator {
     return this.analysisMode || this.replayMode;
   }
 
-  public canPlayerMove(isFinished: boolean, turn: PieceColor, playerColor: PieceColor): boolean {
+  public canPlayerMove(
+    isFinished: boolean,
+    turn: PieceColor,
+    playerColor: PieceColor,
+    isTwoPlayers: boolean = false
+  ): boolean {
     if (this.analysisMode) {
       return true;
     }
     if (this.replayMode) {
       return false;
     }
-    return !isFinished && this.moveTree.isAtEndOfActiveLine() && turn === playerColor;
+    if (isFinished || !this.moveTree.isAtEndOfActiveLine()) {
+      return false;
+    }
+    return isTwoPlayers || turn === playerColor;
   }
 
   public recordLatestMove(rules: ChessRules): void {
@@ -178,9 +186,10 @@ export class ChessSessionNavigator {
     animator: ChessBoardAnimator,
     prevLastMove: ChessMove | null,
     isFinished: boolean,
-    playerColor: PieceColor
+    playerColor: PieceColor,
+    isTwoPlayers: boolean = false
   ): NavigationOutcome {
-    return this.goToNode('root', rules, animator, prevLastMove, isFinished, playerColor);
+    return this.goToNode('root', rules, animator, prevLastMove, isFinished, playerColor, isTwoPlayers);
   }
 
   public goToLast(
@@ -188,7 +197,8 @@ export class ChessSessionNavigator {
     animator: ChessBoardAnimator,
     prevLastMove: ChessMove | null,
     isFinished: boolean,
-    playerColor: PieceColor
+    playerColor: PieceColor,
+    isTwoPlayers: boolean = false
   ): NavigationOutcome {
     return this.goToNode(
       this.moveTree.getEndOfActiveLine().id,
@@ -196,7 +206,8 @@ export class ChessSessionNavigator {
       animator,
       prevLastMove,
       isFinished,
-      playerColor
+      playerColor,
+      isTwoPlayers
     );
   }
 
@@ -205,13 +216,14 @@ export class ChessSessionNavigator {
     animator: ChessBoardAnimator,
     prevLastMove: ChessMove | null,
     isFinished: boolean,
-    playerColor: PieceColor
+    playerColor: PieceColor,
+    isTwoPlayers: boolean = false
   ): NavigationOutcome {
     const parentId = this.moveTree.getParentId();
     if (parentId === null) {
       return { changed: false, lastMove: prevLastMove, statusText: null };
     }
-    return this.goToNode(parentId, rules, animator, prevLastMove, isFinished, playerColor);
+    return this.goToNode(parentId, rules, animator, prevLastMove, isFinished, playerColor, isTwoPlayers);
   }
 
   public stepForward(
@@ -219,13 +231,14 @@ export class ChessSessionNavigator {
     animator: ChessBoardAnimator,
     prevLastMove: ChessMove | null,
     isFinished: boolean,
-    playerColor: PieceColor
+    playerColor: PieceColor,
+    isTwoPlayers: boolean = false
   ): NavigationOutcome {
     const nextId = this.moveTree.getNextChildId();
     if (nextId === null) {
       return { changed: false, lastMove: prevLastMove, statusText: null };
     }
-    return this.goToNode(nextId, rules, animator, prevLastMove, isFinished, playerColor);
+    return this.goToNode(nextId, rules, animator, prevLastMove, isFinished, playerColor, isTwoPlayers);
   }
 
   public goToNode(
@@ -234,7 +247,8 @@ export class ChessSessionNavigator {
     animator: ChessBoardAnimator,
     prevLastMove: ChessMove | null,
     isFinished: boolean,
-    playerColor: PieceColor
+    playerColor: PieceColor,
+    isTwoPlayers: boolean = false
   ): NavigationOutcome {
     const transition = this.moveTree.selectNode(targetNodeId);
     if (!transition.changed) {
@@ -261,7 +275,8 @@ export class ChessSessionNavigator {
       this.analysisMode,
       this.moveTree.isAtEndOfActiveLine(),
       isFinished,
-      playerColor
+      playerColor,
+      isTwoPlayers
     );
     return { changed: true, lastMove, statusText };
   }

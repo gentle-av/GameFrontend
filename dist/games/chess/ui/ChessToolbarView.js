@@ -1,4 +1,4 @@
-import { CHESS_LEVELS, getChessLevelInfo, MAX_CHESS_LEVEL } from '../core/ChessLevels.js';
+import { CHESS_LEVELS, getChessLevelInfo, MAX_CHESS_LEVEL, TWO_PLAYERS_LEVEL } from '../core/ChessLevels.js';
 export class ChessToolbarView {
     constructor(elements, handlers) {
         this.elements = elements;
@@ -8,6 +8,7 @@ export class ChessToolbarView {
                 handlers.onLevelChange(val);
             }
         });
+        this.elements.twoPlayersButton.addEventListener('click', () => handlers.onTwoPlayersToggle());
         this.elements.colorButton.addEventListener('click', () => handlers.onColorToggle());
         this.elements.newGameButton.addEventListener('click', () => handlers.onNewGame());
         this.elements.analysisButton.addEventListener('click', () => handlers.onAnalysisToggle());
@@ -23,13 +24,17 @@ export class ChessToolbarView {
     renderLevels(unlockedLevel, selectedLevel) {
         const select = this.elements.levelSelect;
         select.innerHTML = '';
-        CHESS_LEVELS.forEach(info => {
+        const twoPlayersOpt = document.createElement('option');
+        twoPlayersOpt.value = TWO_PLAYERS_LEVEL.toString();
+        twoPlayersOpt.textContent = '👥 Вдвоём (2 игрока)';
+        select.appendChild(twoPlayersOpt);
+        CHESS_LEVELS.forEach((info) => {
             const opt = document.createElement('option');
             opt.value = info.level.toString();
             const locked = info.level > unlockedLevel;
-            opt.textContent = locked
-                ? `🔒 Ур. ${info.level}: ${info.title} (${info.elo})`
-                : `Ур. ${info.level}: ${info.title} (${info.elo})`;
+            const cleanTitle = info.title.toLowerCase() === 'уровень' ? '' : `${info.title}`;
+            const label = `${cleanTitle} (${info.elo})`;
+            opt.textContent = locked ? `🔒 ${label}` : label;
             opt.disabled = locked;
             select.appendChild(opt);
         });
@@ -37,12 +42,24 @@ export class ChessToolbarView {
         this.elements.bestLevelElement.textContent = `${unlockedLevel}/${MAX_CHESS_LEVEL}`;
     }
     updateLevelInfo(selectedLevel) {
+        const isTwo = selectedLevel === TWO_PLAYERS_LEVEL;
+        this.elements.twoPlayersButton.classList.toggle('active', isTwo);
+        if (isTwo) {
+            this.elements.eloElement.textContent = 'Вдвоём (локально)';
+            return;
+        }
         const info = getChessLevelInfo(selectedLevel);
         this.elements.eloElement.textContent = `${info.elo} (${info.engineLabel})`;
     }
-    updateColor(playerColor) {
+    updateColor(playerColor, isTwoPlayers = false) {
         const isWhite = playerColor === 'w';
-        const text = isWhite ? 'Цвет: Белые' : 'Цвет: Чёрные';
+        const text = isTwoPlayers
+            ? isWhite
+                ? 'Низ: Белые'
+                : 'Низ: Чёрные'
+            : isWhite
+                ? 'Цвет: Белые'
+                : 'Цвет: Чёрные';
         const icon = isWhite ? '♔' : '♚';
         const iconEl = this.elements.colorButton.querySelector('.chess-btn-icon');
         const labelEl = this.elements.colorButton.querySelector('.chess-btn-label');
@@ -53,7 +70,7 @@ export class ChessToolbarView {
         else {
             this.elements.colorButton.textContent = `${icon} ${text}`;
         }
-        this.elements.colorButton.title = text;
+        this.elements.colorButton.title = isTwoPlayers ? 'Перевернуть доску' : text;
         this.elements.colorButton.setAttribute('aria-label', text);
     }
     updateMoveScore(score, delta) {
@@ -71,14 +88,13 @@ export class ChessToolbarView {
         return this.elements.statusElement.textContent ?? '';
     }
     updateControlsState(state) {
+        this.elements.twoPlayersButton.classList.toggle('active', state.isTwoPlayers);
         this.elements.analysisButton.classList.toggle('active', state.isAnalysisMode);
         this.elements.analysisButton.disabled = false;
         this.elements.engineAnalysisButton.classList.toggle('active', state.isEngineAnalysisEnabled);
-        this.elements.engineAnalysisButton.disabled =
-            state.isThinking || (!state.hasMoves && !state.isReplayMode && !state.isAnalysisMode);
+        this.elements.engineAnalysisButton.disabled = state.isThinking || (!state.hasMoves && !state.isReplayMode && !state.isAnalysisMode);
         this.elements.hintButton.disabled = state.isThinking || state.isFinished || state.isReplayMode;
-        this.elements.resignButton.disabled =
-            state.isFinished || state.isReplayMode || state.isAnalysisMode || !state.hasMoves;
+        this.elements.resignButton.disabled = state.isFinished || state.isReplayMode || state.isAnalysisMode || !state.hasMoves;
         this.elements.navFirstButton.disabled = state.atStart;
         this.elements.navPrevButton.disabled = state.atStart;
         this.elements.navNextButton.disabled = state.atEnd;

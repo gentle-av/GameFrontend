@@ -3,7 +3,12 @@ import { GameOutcome, PieceColor } from './Types.js';
 
 export class ChessStatusFormatter {
 
-  public formatPlayerTurn(rules: ChessRules, playerColor: PieceColor): string {
+  public formatPlayerTurn(rules: ChessRules, playerColor: PieceColor, isTwoPlayers: boolean = false): string {
+    if (isTwoPlayers) {
+      const sideLabel = rules.getTurn() === 'w' ? 'Белых' : 'Чёрных';
+      const checkSuffix = rules.isInCheck(rules.getTurn()) ? ' • ШАХ!' : '';
+      return `Ход ${sideLabel}${checkSuffix}`;
+    }
     if (rules.getTurn() !== playerColor) {
       return 'Бот думает...';
     }
@@ -31,7 +36,8 @@ export class ChessStatusFormatter {
     isAnalysisMode: boolean,
     isAtEnd: boolean,
     isFinished: boolean,
-    playerColor: PieceColor
+    playerColor: PieceColor,
+    isTwoPlayers: boolean = false
   ): string | null {
     if (isReplayMode) {
       return `Повтор: ${currentPly}/${totalPlies}`;
@@ -44,7 +50,7 @@ export class ChessStatusFormatter {
       return `Анализ: ход ${turnName}`;
     }
     if (!isFinished) {
-      return this.formatPlayerTurn(rules, playerColor);
+      return this.formatPlayerTurn(rules, playerColor, isTwoPlayers);
     }
     return null;
   }

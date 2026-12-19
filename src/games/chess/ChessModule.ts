@@ -65,6 +65,12 @@ export class ChessModule implements GameModule {
     const levelSelect = document.createElement('select');
     levelSelect.className = 'chess-select';
     levelSelect.setAttribute('aria-label', 'Уровень соперника');
+    const twoPlayersBtn = this.createActionButton(
+      '👥',
+      'Вдвоём',
+      'Режим игры вдвоём на одном экране',
+      'chess-btn chess-btn-toggle'
+    );
     const colorBtn = this.createActionButton('♔', 'Цвет: Белые', 'Выбрать цвет фигур');
     const analysisBtn = this.createActionButton(
       '🔍',
@@ -88,6 +94,7 @@ export class ChessModule implements GameModule {
     );
     controls.append(
       levelSelect,
+      twoPlayersBtn,
       colorBtn,
       analysisBtn,
       hintBtn,
@@ -137,6 +144,7 @@ export class ChessModule implements GameModule {
       {
         canvas,
         levelSelect,
+        twoPlayersButton: twoPlayersBtn,
         colorButton: colorBtn,
         analysisButton: analysisBtn,
         engineAnalysisButton: engineAnalysisBtn,

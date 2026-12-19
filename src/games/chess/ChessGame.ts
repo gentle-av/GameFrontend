@@ -1,6 +1,7 @@
+import { ChessBoardOrientation } from './core/ChessBoardOrientation.js';
 import { ChessEngineClient } from './core/ChessEngineClient.js';
 import { ChessEngineCoordinator } from './core/ChessEngineCoordinator.js';
-import { MAX_CHESS_LEVEL } from './core/ChessLevels.js';
+import { MAX_CHESS_LEVEL, TWO_PLAYERS_LEVEL } from './core/ChessLevels.js';
 import { ChessMatchController } from './core/ChessMatchController.js';
 import { PieceColor, SavedChessGame } from './core/Types.js';
 import { ChessInputController } from './input/ChessInputController.js';
@@ -23,6 +24,7 @@ export interface ChessUiElements extends ChessToolbarElements {
 
 export class ChessGame {
   private match: ChessMatchController;
+  private orientation: ChessBoardOrientation;
   private engine: ChessEngineCoordinator;
   private engineClient: ChessEngineClient;
   private toolbar: ChessToolbarView;
@@ -32,6 +34,7 @@ export class ChessGame {
   private inputController: ChessInputController;
   private playerColor: PieceColor = 'w';
   private selectedLevel: number = 1;
+  private lastBotLevel: number = 1;
   private unlockedLevel: number = 1;
   private isPaused: boolean = false;
 
@@ -42,14 +45,18 @@ export class ChessGame {
   ) {
     this.unlockedLevel = Math.min(MAX_CHESS_LEVEL, Math.max(1, initialUnlockedLevel));
     this.selectedLevel = this.unlockedLevel;
+    this.lastBotLevel = this.unlockedLevel;
     this.engineClient = new ChessEngineClient();
     this.engine = new ChessEngineCoordinator(this.engineClient, () => this.updateControls());
+    this.orientation = new ChessBoardOrientation(side => {
+      this.toolbar.updateColor(side, this.selectedLevel === TWO_PLAYERS_LEVEL);
+    });
     this.analysisPanel = new ChessAnalysisPanel(ui.analysisPanelElement, uciMove =>
       this.match.playAnalysisUciMove(uciMove, this.playerColor, this.selectedLevel, this.unlockedLevel)
     );
     this.notationRenderer = new MoveNotationRenderer(ui.movesListElement, nodeId =>
       this.match.navigate(
-        (r, a, l, f, c) => this.match.navigator.goToNode(nodeId, r, a, l, f, c),
+        (r, a, l, f, c, two) => this.match.navigator.goToNode(nodeId, r, a, l, f, c, two),
         this.playerColor
       )
     );
@@ -63,6 +70,7 @@ export class ChessGame {
     this.match = new ChessMatchController(
       new ChessBoardRenderer(ui.canvas),
       new ChessBoardAnimator(),
+      this.orientation,
       this.engine,
       this.engineClient,
       {
@@ -81,32 +89,36 @@ export class ChessGame {
     );
     this.toolbar = new ChessToolbarView(ui, {
       onLevelChange: level => this.changeLevel(level),
+      onTwoPlayersToggle: () => this.toggleTwoPlayersMode(),
       onColorToggle: () => this.togglePlayerColor(),
       onNewGame: () => this.startNewMatch(true),
       onAnalysisToggle: () => this.match.toggleAnalysis(this.playerColor, this.selectedLevel),
       onEngineAnalysisToggle: () => this.match.toggleEngineAnalysis(),
       onHintRequest: () =>
-        void this.match.requestHint(this.selectedLevel, this.toolbar.getStatus()),
+        void this.match.requestHint(
+          this.selectedLevel === TWO_PLAYERS_LEVEL ? 20 : this.selectedLevel,
+          this.toolbar.getStatus()
+        ),
       onResign: () => this.match.resign(this.playerColor, this.selectedLevel, this.unlockedLevel),
       onHistoryOpen: () => void this.historyModal.open(),
       onNavFirst: () =>
         this.match.navigate(
-          (r, a, l, f, c) => this.match.navigator.goToFirst(r, a, l, f, c),
+          (r, a, l, f, c, two) => this.match.navigator.goToFirst(r, a, l, f, c, two),
           this.playerColor
         ),
       onNavPrev: () =>
         this.match.navigate(
-          (r, a, l, f, c) => this.match.navigator.stepBackward(r, a, l, f, c),
+          (r, a, l, f, c, two) => this.match.navigator.stepBackward(r, a, l, f, c, two),
           this.playerColor
         ),
       onNavNext: () =>
         this.match.navigate(
-          (r, a, l, f, c) => this.match.navigator.stepForward(r, a, l, f, c),
+          (r, a, l, f, c, two) => this.match.navigator.stepForward(r, a, l, f, c, two),
           this.playerColor
         ),
       onNavLast: () =>
         this.match.navigate(
-          (r, a, l, f, c) => this.match.navigator.goToLast(r, a, l, f, c),
+          (r, a, l, f, c, two) => this.match.navigator.goToLast(r, a, l, f, c, two),
           this.playerColor
         )
     });
@@ -117,12 +129,12 @@ export class ChessGame {
         this.match.completePromotion(promo, this.playerColor, this.selectedLevel, this.unlockedLevel),
       onStepBackward: () =>
         this.match.navigate(
-          (r, a, l, f, c) => this.match.navigator.stepBackward(r, a, l, f, c),
+          (r, a, l, f, c, two) => this.match.navigator.stepBackward(r, a, l, f, c, two),
           this.playerColor
         ),
       onStepForward: () =>
         this.match.navigate(
-          (r, a, l, f, c) => this.match.navigator.stepForward(r, a, l, f, c),
+          (r, a, l, f, c, two) => this.match.navigator.stepForward(r, a, l, f, c, two),
           this.playerColor
         ),
       canHandleKeyboard: () => !this.isPaused && !this.historyModal.isOpen()
@@ -150,10 +162,16 @@ export class ChessGame {
     const active = await this.engineClient.fetchActiveSession();
     if (active && active.uci_moves.trim().length > 0) {
       this.playerColor = active.player_color === 'b' ? 'b' : 'w';
-      this.selectedLevel = Math.min(this.unlockedLevel, Math.max(1, active.level));
+      if (active.level === TWO_PLAYERS_LEVEL) {
+        this.selectedLevel = TWO_PLAYERS_LEVEL;
+      } else {
+        this.selectedLevel = Math.min(this.unlockedLevel, Math.max(1, active.level));
+        this.lastBotLevel = this.selectedLevel;
+      }
+      const isTwo = this.selectedLevel === TWO_PLAYERS_LEVEL;
       this.toolbar.renderLevels(this.unlockedLevel, this.selectedLevel);
       this.toolbar.updateLevelInfo(this.selectedLevel);
-      this.toolbar.updateColor(this.playerColor);
+      this.toolbar.updateColor(this.orientation.getOrientation(), isTwo);
       this.match.resumeSession(active, this.unlockedLevel);
       return;
     }
@@ -162,36 +180,70 @@ export class ChessGame {
 
   public startNewMatch(abandonPrevious: boolean = true): void {
     this.historyModal.close();
+    const isTwo = this.selectedLevel === TWO_PLAYERS_LEVEL;
+    this.toolbar.renderLevels(this.unlockedLevel, this.selectedLevel);
     this.toolbar.updateLevelInfo(this.selectedLevel);
-    this.toolbar.updateColor(this.playerColor);
+    this.toolbar.updateColor(isTwo ? 'w' : this.playerColor, isTwo);
     this.match.startNew(this.playerColor, this.selectedLevel, abandonPrevious);
   }
 
+  private toggleTwoPlayersMode(): void {
+    if (this.selectedLevel === TWO_PLAYERS_LEVEL) {
+      this.selectedLevel = Math.min(this.unlockedLevel, Math.max(1, this.lastBotLevel));
+    } else {
+      this.lastBotLevel = this.selectedLevel;
+      this.selectedLevel = TWO_PLAYERS_LEVEL;
+    }
+    this.startNewMatch(true);
+  }
+
   private changeLevel(level: number): void {
+    if (level === TWO_PLAYERS_LEVEL) {
+      if (this.selectedLevel !== TWO_PLAYERS_LEVEL) {
+        this.lastBotLevel = this.selectedLevel;
+      }
+      this.selectedLevel = TWO_PLAYERS_LEVEL;
+      this.startNewMatch(true);
+      return;
+    }
     if (level >= 1 && level <= this.unlockedLevel) {
       this.selectedLevel = level;
+      this.lastBotLevel = level;
       this.startNewMatch(true);
     }
   }
 
   private togglePlayerColor(): void {
+    if (this.selectedLevel === TWO_PLAYERS_LEVEL) {
+      this.orientation.toggle();
+      return;
+    }
     this.playerColor = this.playerColor === 'w' ? 'b' : 'w';
     this.startNewMatch(true);
   }
 
   private syncLevelSelector(): void {
-    if (this.selectedLevel > this.unlockedLevel) {
+    if (this.selectedLevel !== TWO_PLAYERS_LEVEL && this.selectedLevel > this.unlockedLevel) {
       this.selectedLevel = this.unlockedLevel;
+    }
+    if (this.lastBotLevel > this.unlockedLevel) {
+      this.lastBotLevel = this.unlockedLevel;
     }
     this.toolbar.renderLevels(this.unlockedLevel, this.selectedLevel);
   }
 
   private loadReplayGame(item: SavedChessGame): void {
     this.playerColor = item.player_color === 'b' ? 'b' : 'w';
-    this.selectedLevel = Math.min(MAX_CHESS_LEVEL, Math.max(1, item.level));
+    if (item.level === TWO_PLAYERS_LEVEL) {
+      this.selectedLevel = TWO_PLAYERS_LEVEL;
+    } else {
+      this.selectedLevel = Math.min(MAX_CHESS_LEVEL, Math.max(1, item.level));
+      this.lastBotLevel = this.selectedLevel;
+    }
+    const isTwo = this.selectedLevel === TWO_PLAYERS_LEVEL;
     this.toolbar.renderLevels(this.unlockedLevel, this.selectedLevel);
     this.toolbar.updateLevelInfo(this.selectedLevel);
-    this.toolbar.updateColor(this.playerColor);
+    this.toolbar.updateColor(this.playerColor, isTwo);
     this.match.loadReplay(item);
   }
 
@@ -207,6 +259,7 @@ export class ChessGame {
   private updateControls(): void {
     const navFlags = this.match.navigator.getNavFlags();
     this.toolbar.updateControlsState({
+      isTwoPlayers: this.selectedLevel === TWO_PLAYERS_LEVEL,
       isAnalysisMode: this.match.navigator.isAnalysisMode(),
       isEngineAnalysisEnabled: this.match.isEngineAnalysisEnabled(),
       isReplayMode: this.match.navigator.isReplayMode(),
