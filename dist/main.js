@@ -7,6 +7,8 @@ import { ArrowsModule } from './games/arrows/ArrowsModule.js';
 import { ChessModule } from './games/chess/ChessModule.js';
 import { AuthService } from './auth/AuthService.js';
 import { AuthModal } from './auth/AuthModal.js';
+import { PresenceTracker } from './presence/PresenceTracker.js';
+import { OnlineUsersWidget } from './presence/OnlineUsersWidget.js';
 import { StatsService } from './stats/StatsService.js';
 import { StatsModal } from './stats/StatsModal.js';
 function bindAutoHideScrollbars() {
@@ -27,6 +29,18 @@ function bindAutoHideScrollbars() {
         }, 700);
         timers.set(target, timerId);
     }, true);
+}
+function createHeaderPresenceHost() {
+    const header = document.getElementById('portal-header');
+    const titleEl = document.getElementById('portal-title');
+    if (!header || !titleEl) {
+        return null;
+    }
+    const group = document.createElement('div');
+    group.className = 'portal-title-group';
+    header.insertBefore(group, titleEl);
+    group.appendChild(titleEl);
+    return group;
 }
 function renderAuthBar(container, user, authService, statsModal) {
     container.innerHTML = '';
@@ -64,6 +78,9 @@ async function bootstrap() {
     }
     const authService = new AuthService();
     const authModal = new AuthModal(authService);
+    const presenceTracker = new PresenceTracker(() => authService.getSessionId());
+    const presenceHost = createHeaderPresenceHost() ?? lobby;
+    const onlineWidget = new OnlineUsersWidget(presenceHost, presenceTracker);
     const statsService = new StatsService(authService);
     const statsModal = new StatsModal(statsService, authService);
     await authService.checkSession();
@@ -76,7 +93,7 @@ async function bootstrap() {
     registry.register(new DungeonModule());
     registry.register(new ArrowsModule());
     registry.register(new ChessModule());
-    const portal = new PortalApp(registry, lobby, modal, modalTitle, stage, closeBtn, authService, authModal, statsService);
+    const portal = new PortalApp(registry, lobby, modal, modalTitle, stage, closeBtn, authService, authModal, statsService, presenceTracker, onlineWidget);
     portal.init();
 }
 if (document.readyState === 'loading') {

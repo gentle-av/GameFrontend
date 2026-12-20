@@ -1,5 +1,6 @@
 import { ChessBoardAnimator } from '../renderers/ChessBoardAnimator.js';
 import { ChessBoardRenderer } from '../renderers/ChessBoardRenderer.js';
+import { ChessCapturedView } from '../ui/ChessCapturedView.js';
 import { ChessBoardOrientation } from './ChessBoardOrientation.js';
 import { ChessBoardSelection } from './ChessBoardSelection.js';
 import { ChessEngineClient } from './ChessEngineClient.js';
@@ -71,6 +72,7 @@ export class ChessMatchController {
   private finished: boolean = false;
   private isPaused: boolean = false;
   private rafId: number | null = null;
+  private capturedView: ChessCapturedView;
 
   constructor(
     renderer: ChessBoardRenderer,
@@ -78,12 +80,14 @@ export class ChessMatchController {
     orientation: ChessBoardOrientation,
     engine: ChessEngineCoordinator,
     engineClient: ChessEngineClient,
+    capturedView: ChessCapturedView,
     callbacks: MatchCallbacks
   ) {
     this.renderer = renderer;
     this.animator = animator;
     this.orientation = orientation;
     this.engine = engine;
+    this.capturedView = capturedView;
     this.analyzer = new ChessPositionAnalyzer(engineClient);
     this.tracker = new ChessSessionTracker(engineClient);
     this.callbacks = callbacks;
@@ -103,6 +107,10 @@ export class ChessMatchController {
 
   public hasMoves(): boolean {
     return this.rules.getUciHistory().length > 0;
+  }
+
+  public renderCaptured(): void {
+    this.capturedView.render(this.rules, this.orientation.isFlipped(), this.palette);
   }
 
   public isEngineAnalysisEnabled(): boolean {
@@ -154,6 +162,7 @@ export class ChessMatchController {
     );
     this.callbacks.onScoreChanged(0, null);
     this.callbacks.onSyncUi();
+    this.renderCaptured();
     this.startLoop();
     if (this.isTwoPlayers()) {
       this.tracker.markTurnStart();
@@ -186,6 +195,7 @@ export class ChessMatchController {
     this.orientation.setOrientation(this.isTwoPlayers() ? this.rules.getTurn() : playerColor);
     this.callbacks.onScoreChanged(this.scorer.getScore(), this.scorer.getLastDelta());
     this.callbacks.onSyncUi();
+    this.renderCaptured();
     this.startLoop();
     const outcome = this.rules.getOutcome();
     if (outcome.status !== 'PLAYING') {
@@ -285,6 +295,7 @@ export class ChessMatchController {
       this.orientation.setOrientation(this.rules.getTurn());
     }
     this.callbacks.onSyncUi();
+    this.renderCaptured();
     if (this.navigator.isReplayMode()) {
       this.callbacks.onStatus('Повтор партии (выберите ход)');
     } else if (this.finished) {
@@ -428,6 +439,7 @@ export class ChessMatchController {
       this.orientation.setOrientation(this.rules.getTurn());
     }
     this.callbacks.onSyncUi();
+    this.renderCaptured();
     if (outcome.statusText !== null) {
       this.callbacks.onStatus(outcome.statusText);
     }
@@ -449,6 +461,7 @@ export class ChessMatchController {
     this.lastMove = this.navigator.loadReplay(item, this.rules, this.animator);
     this.callbacks.onScoreChanged(item.score, null);
     this.callbacks.onSyncUi();
+    this.renderCaptured();
     this.startLoop();
     const label = this.isTwoPlayers() ? 'Вдвоём' : `Ур. ${item.level}`;
     this.callbacks.onStatus(`Повтор партии (${label})`);
@@ -607,6 +620,7 @@ export class ChessMatchController {
     this.lastMove = move;
     this.animator.animateMove(movingPiece, move, 170);
     this.callbacks.onSyncUi();
+    this.renderCaptured();
     const outcome = this.rules.getOutcome();
     if (inAnalysis) {
       this.callbacks.onStatus(this.statusFormatter.formatAnalysisOutcome(this.rules, outcome));
@@ -663,6 +677,7 @@ export class ChessMatchController {
       this.animator.animateMove(botPiece, applied, 190);
     }
     this.callbacks.onSyncUi();
+    this.renderCaptured();
     if (this.engineAnalysisEnabled) {
       void this.refreshPositionAnalysis();
     }

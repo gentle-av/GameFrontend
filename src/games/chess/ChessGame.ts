@@ -11,6 +11,7 @@ import { ChessAnalysisPanel } from './ui/ChessAnalysisPanel.js';
 import { ChessHistoryModal } from './ui/ChessHistoryModal.js';
 import { ChessToolbarElements, ChessToolbarView } from './ui/ChessToolbarView.js';
 import { MoveNotationRenderer } from './ui/MoveNotationRenderer.js';
+import { ChessCapturedView } from './ui/ChessCapturedView.js';
 
 export interface ChessUiElements extends ChessToolbarElements {
   canvas: HTMLCanvasElement;
@@ -20,6 +21,8 @@ export interface ChessUiElements extends ChessToolbarElements {
   historyOverlay: HTMLElement;
   historyListElement: HTMLElement;
   historyCloseButton: HTMLButtonElement;
+  capturedTopElement: HTMLElement;
+  capturedBottomElement: HTMLElement;
 }
 
 export class ChessGame {
@@ -50,6 +53,7 @@ export class ChessGame {
     this.engine = new ChessEngineCoordinator(this.engineClient, () => this.updateControls());
     this.orientation = new ChessBoardOrientation(side => {
       this.toolbar.updateColor(side, this.selectedLevel === TWO_PLAYERS_LEVEL);
+      this.match.renderCaptured();
     });
     this.analysisPanel = new ChessAnalysisPanel(ui.analysisPanelElement, uciMove =>
       this.match.playAnalysisUciMove(uciMove, this.playerColor, this.selectedLevel, this.unlockedLevel)
@@ -73,6 +77,7 @@ export class ChessGame {
       this.orientation,
       this.engine,
       this.engineClient,
+      new ChessCapturedView(ui.capturedTopElement, ui.capturedBottomElement),
       {
         onStatus: text => this.toolbar.setStatus(text),
         onSyncUi: () => this.syncUi(),

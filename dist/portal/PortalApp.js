@@ -1,5 +1,5 @@
 export class PortalApp {
-    constructor(registry, lobbyElement, modalElement, modalTitleElement, stageElement, closeButton, authService, authModal, statsService) {
+    constructor(registry, lobbyElement, modalElement, modalTitleElement, stageElement, closeButton, authService, authModal, statsService, presenceTracker, onlineWidget) {
         this.activeGame = null;
         this.pendingGameId = null;
         this.registry = registry;
@@ -11,6 +11,8 @@ export class PortalApp {
         this.authService = authService;
         this.authModal = authModal;
         this.statsService = statsService;
+        this.presenceTracker = presenceTracker;
+        this.onlineWidget = onlineWidget;
         this.closeButton.addEventListener('click', () => this.closeModal());
         this.modalElement.addEventListener('click', (event) => {
             if (event.target === this.modalElement) {
@@ -57,6 +59,8 @@ export class PortalApp {
         document.body.classList.remove('in-game');
         this.stageElement.innerHTML = '';
         this.modalElement.classList.add('hidden');
+        this.presenceTracker.setActivity('portal');
+        void this.onlineWidget.refresh();
         history.replaceState(null, '', window.location.pathname);
     }
     async launchGame(id) {
@@ -94,6 +98,8 @@ export class PortalApp {
         this.modalTitleElement.textContent = module.title.toUpperCase();
         this.stageElement.innerHTML = '';
         this.modalElement.classList.remove('hidden');
+        this.presenceTracker.setActivity(module.id);
+        void this.onlineWidget.refresh();
         module.mount(this.stageElement, context);
         history.replaceState(null, '', `#${module.id}`);
     }
@@ -102,10 +108,14 @@ export class PortalApp {
             if (this.activeGame) {
                 this.closeModal();
             }
+            this.presenceTracker.stop();
+            this.onlineWidget.stop();
             this.authModal.open('login', false);
             return;
         }
         this.authModal.close();
+        this.presenceTracker.start('portal');
+        this.onlineWidget.start();
         if (this.pendingGameId) {
             const targetId = this.pendingGameId;
             this.pendingGameId = null;

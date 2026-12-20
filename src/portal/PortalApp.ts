@@ -1,5 +1,7 @@
 import { AuthModal } from '../auth/AuthModal.js';
 import { AuthService, AuthUser } from '../auth/AuthService.js';
+import { OnlineUsersWidget } from '../presence/OnlineUsersWidget.js';
+import { PresenceTracker } from '../presence/PresenceTracker.js';
 import { StatsService } from '../stats/StatsService.js';
 import { GameModule, GameRuntimeContext } from './GameModule.js';
 import { GameRegistry } from './GameRegistry.js';
@@ -14,6 +16,8 @@ export class PortalApp {
   private authService: AuthService;
   private authModal: AuthModal;
   private statsService: StatsService;
+  private presenceTracker: PresenceTracker;
+  private onlineWidget: OnlineUsersWidget;
   private activeGame: GameModule | null = null;
   private pendingGameId: string | null = null;
 
@@ -26,7 +30,9 @@ export class PortalApp {
     closeButton: HTMLButtonElement,
     authService: AuthService,
     authModal: AuthModal,
-    statsService: StatsService
+    statsService: StatsService,
+    presenceTracker: PresenceTracker,
+    onlineWidget: OnlineUsersWidget
   ) {
     this.registry = registry;
     this.lobbyElement = lobbyElement;
@@ -37,6 +43,8 @@ export class PortalApp {
     this.authService = authService;
     this.authModal = authModal;
     this.statsService = statsService;
+    this.presenceTracker = presenceTracker;
+    this.onlineWidget = onlineWidget;
     this.closeButton.addEventListener('click', () => this.closeModal());
     this.modalElement.addEventListener('click', (event: MouseEvent) => {
       if (event.target === this.modalElement) {
@@ -84,6 +92,8 @@ export class PortalApp {
     document.body.classList.remove('in-game');
     this.stageElement.innerHTML = '';
     this.modalElement.classList.add('hidden');
+    this.presenceTracker.setActivity('portal');
+    void this.onlineWidget.refresh();
     history.replaceState(null, '', window.location.pathname);
   }
 
@@ -123,6 +133,8 @@ export class PortalApp {
     this.modalTitleElement.textContent = module.title.toUpperCase();
     this.stageElement.innerHTML = '';
     this.modalElement.classList.remove('hidden');
+    this.presenceTracker.setActivity(module.id);
+    void this.onlineWidget.refresh();
     module.mount(this.stageElement, context);
     history.replaceState(null, '', `#${module.id}`);
   }
@@ -132,10 +144,14 @@ export class PortalApp {
       if (this.activeGame) {
         this.closeModal();
       }
+      this.presenceTracker.stop();
+      this.onlineWidget.stop();
       this.authModal.open('login', false);
       return;
     }
     this.authModal.close();
+    this.presenceTracker.start('portal');
+    this.onlineWidget.start();
     if (this.pendingGameId) {
       const targetId = this.pendingGameId;
       this.pendingGameId = null;

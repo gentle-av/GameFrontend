@@ -181,8 +181,50 @@
   width: min(100%, 880px);
 }
 
+.chess-board-column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+
+.chess-captured-bar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  width: min(100%, 510px, 64dvh);
+  min-height: 28px;
+  padding: 2px 8px;
+  background-color: #282828;
+  border: 1px solid #504945;
+  border-radius: 6px;
+}
+
+.chess-captured-icon {
+  display: block;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+}
+
+.chess-captured-adv {
+  margin-left: 6px;
+  padding: 1px 6px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #b8bb26;
+  background-color: rgba(184, 187, 38, 0.16);
+  border-radius: 4px;
+}
+
 .chess-board-wrap {
   position: relative;
+  z-index: 1;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -213,7 +255,7 @@
   gap: 8px;
   width: 100%;
   min-width: 0;
-  max-height: min(510px, 64dvh);
+  max-height: min(574px, calc(64dvh + 64px));
   padding: 8px 10px;
   background-color: #282828;
   border: 2px solid #3c3836;
@@ -370,30 +412,40 @@
     min-height: 0;
   }
 
+  .chess-board-column {
+    flex: 0 0 auto;
+    width: auto;
+    height: 100%;
+    gap: 2px;
+  }
+
   .chess-board-wrap {
-    flex: 0 0 calc(100dvh - 16px);
-    width: calc(100dvh - 16px);
-    height: calc(100dvh - 16px);
-    max-width: 48vw;
-    max-height: 48vw;
+    flex: 1 1 auto;
+    width: auto;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    max-height: calc(100dvh - 64px);
+    max-width: 46vw;
   }
 
   .chess-canvas {
-    display: block;
-    width: min(100%, 510px, 64dvh);
-    aspect-ratio: 1 / 1;
-    height: auto;
-    background-color: #1d2021;
-    border: 2px solid #504945;
-    border-radius: 8px;
-    box-shadow:
-      0 14px 34px rgba(0, 0, 0, 0.72),
-      0 4px 12px rgba(0, 0, 0, 0.55);
-    touch-action: none;
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-    -webkit-touch-callout: none;
-    user-select: none;
+    width: 100%;
+    height: 100%;
+  }
+
+  .chess-captured-bar {
+    width: 100%;
+    min-height: 20px;
+    padding: 1px 4px;
+  }
+
+  .chess-captured-icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  .chess-captured-adv {
+    font-size: 0.66rem;
   }
 
   .chess-notation-panel {

@@ -7,6 +7,8 @@ import { ArrowsModule } from './games/arrows/ArrowsModule.js';
 import { ChessModule } from './games/chess/ChessModule.js';
 import { AuthService, AuthUser } from './auth/AuthService.js';
 import { AuthModal } from './auth/AuthModal.js';
+import { PresenceTracker } from './presence/PresenceTracker.js';
+import { OnlineUsersWidget } from './presence/OnlineUsersWidget.js';
 import { StatsService } from './stats/StatsService.js';
 import { StatsModal } from './stats/StatsModal.js';
 
@@ -33,6 +35,19 @@ function bindAutoHideScrollbars(): void {
     },
     true
   );
+}
+
+function createHeaderPresenceHost(): HTMLElement | null {
+  const header = document.getElementById('portal-header');
+  const titleEl = document.getElementById('portal-title');
+  if (!header || !titleEl) {
+    return null;
+  }
+  const group = document.createElement('div');
+  group.className = 'portal-title-group';
+  header.insertBefore(group, titleEl);
+  group.appendChild(titleEl);
+  return group;
 }
 
 function renderAuthBar(
@@ -77,6 +92,9 @@ async function bootstrap(): Promise<void> {
   }
   const authService = new AuthService();
   const authModal = new AuthModal(authService);
+  const presenceTracker = new PresenceTracker(() => authService.getSessionId());
+  const presenceHost = createHeaderPresenceHost() ?? lobby;
+  const onlineWidget = new OnlineUsersWidget(presenceHost, presenceTracker);
   const statsService = new StatsService(authService);
   const statsModal = new StatsModal(statsService, authService);
   await authService.checkSession();
@@ -98,7 +116,9 @@ async function bootstrap(): Promise<void> {
     closeBtn,
     authService,
     authModal,
-    statsService
+    statsService,
+    presenceTracker,
+    onlineWidget
   );
   portal.init();
 }

@@ -10,6 +10,7 @@ import { ChessAnalysisPanel } from './ui/ChessAnalysisPanel.js';
 import { ChessHistoryModal } from './ui/ChessHistoryModal.js';
 import { ChessToolbarView } from './ui/ChessToolbarView.js';
 import { MoveNotationRenderer } from './ui/MoveNotationRenderer.js';
+import { ChessCapturedView } from './ui/ChessCapturedView.js';
 export class ChessGame {
     constructor(ui, initialUnlockedLevel = 1, onMatchFinished) {
         this.playerColor = 'w';
@@ -24,11 +25,12 @@ export class ChessGame {
         this.engine = new ChessEngineCoordinator(this.engineClient, () => this.updateControls());
         this.orientation = new ChessBoardOrientation(side => {
             this.toolbar.updateColor(side, this.selectedLevel === TWO_PLAYERS_LEVEL);
+            this.match.renderCaptured();
         });
         this.analysisPanel = new ChessAnalysisPanel(ui.analysisPanelElement, uciMove => this.match.playAnalysisUciMove(uciMove, this.playerColor, this.selectedLevel, this.unlockedLevel));
         this.notationRenderer = new MoveNotationRenderer(ui.movesListElement, nodeId => this.match.navigate((r, a, l, f, c, two) => this.match.navigator.goToNode(nodeId, r, a, l, f, c, two), this.playerColor));
         this.historyModal = new ChessHistoryModal(ui.historyOverlay, ui.historyListElement, ui.historyCloseButton, this.engineClient, item => this.loadReplayGame(item));
-        this.match = new ChessMatchController(new ChessBoardRenderer(ui.canvas), new ChessBoardAnimator(), this.orientation, this.engine, this.engineClient, {
+        this.match = new ChessMatchController(new ChessBoardRenderer(ui.canvas), new ChessBoardAnimator(), this.orientation, this.engine, this.engineClient, new ChessCapturedView(ui.capturedTopElement, ui.capturedBottomElement), {
             onStatus: text => this.toolbar.setStatus(text),
             onSyncUi: () => this.syncUi(),
             onScoreChanged: (score, delta) => this.toolbar.updateMoveScore(score, delta),

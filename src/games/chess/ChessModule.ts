@@ -110,6 +110,10 @@ export class ChessModule implements GameModule {
     const bestLevelEl = this.createStatBox(hud, 'Прогресс');
     const mainLayout = document.createElement('div');
     mainLayout.className = 'chess-main-layout';
+    const boardColumn = document.createElement('div');
+    boardColumn.className = 'chess-board-column';
+    const capturedTop = document.createElement('div');
+    capturedTop.className = 'chess-captured-bar';
     const boardWrap = document.createElement('div');
     boardWrap.className = 'chess-board-wrap';
     const canvas = document.createElement('canvas');
@@ -117,6 +121,9 @@ export class ChessModule implements GameModule {
     const promoOverlay = this.buildPromotionOverlay();
     const historyModal = this.buildHistoryOverlay();
     boardWrap.append(canvas, promoOverlay, historyModal.overlay);
+    const capturedBottom = document.createElement('div');
+    capturedBottom.className = 'chess-captured-bar';
+    boardColumn.append(capturedTop, boardWrap, capturedBottom);
     const notationPanel = document.createElement('div');
     notationPanel.className = 'chess-notation-panel';
     const navBar = document.createElement('div');
@@ -137,12 +144,14 @@ export class ChessModule implements GameModule {
     const analysisPanel = document.createElement('div');
     analysisPanel.className = 'chess-analysis-panel hidden';
     notationPanel.append(navBar, movesList, analysisPanel);
-    mainLayout.append(boardWrap, notationPanel);
+    mainLayout.append(boardColumn, notationPanel);
     app.append(controls, hud, mainLayout);
     container.appendChild(app);
     this.game = new ChessGame(
       {
         canvas,
+        capturedTopElement: capturedTop,
+        capturedBottomElement: capturedBottom,
         levelSelect,
         twoPlayersButton: twoPlayersBtn,
         colorButton: colorBtn,
