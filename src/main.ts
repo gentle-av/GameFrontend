@@ -1,16 +1,18 @@
-import { GameRegistry } from './portal/GameRegistry.js';
-import { PortalApp } from './portal/PortalApp.js';
-import { SnakeModule } from './games/snake/SnakeModule.js';
-import { TetrisModule } from './games/tetris/TetrisModule.js';
-import { DungeonModule } from './games/dungeon/DungeonModule.js';
+import { AuthModal } from './auth/AuthModal.js';
+import { AuthService, AuthUser } from './auth/AuthService.js';
 import { ArrowsModule } from './games/arrows/ArrowsModule.js';
 import { ChessModule } from './games/chess/ChessModule.js';
-import { AuthService, AuthUser } from './auth/AuthService.js';
-import { AuthModal } from './auth/AuthModal.js';
-import { PresenceTracker } from './presence/PresenceTracker.js';
+import { ChessPvpService } from './games/chess/core/ChessPvpService.js';
+import { ChessPvpBanner } from './games/chess/ui/ChessPvpBanner.js';
+import { DungeonModule } from './games/dungeon/DungeonModule.js';
+import { SnakeModule } from './games/snake/SnakeModule.js';
+import { TetrisModule } from './games/tetris/TetrisModule.js';
+import { GameRegistry } from './portal/GameRegistry.js';
+import { PortalApp } from './portal/PortalApp.js';
 import { OnlineUsersWidget } from './presence/OnlineUsersWidget.js';
-import { StatsService } from './stats/StatsService.js';
+import { PresenceTracker } from './presence/PresenceTracker.js';
 import { StatsModal } from './stats/StatsModal.js';
+import { StatsService } from './stats/StatsService.js';
 
 function bindAutoHideScrollbars(): void {
   const timers = new WeakMap<HTMLElement, number>();
@@ -93,8 +95,21 @@ async function bootstrap(): Promise<void> {
   const authService = new AuthService();
   const authModal = new AuthModal(authService);
   const presenceTracker = new PresenceTracker(() => authService.getSessionId());
+  const pvpService = new ChessPvpService(authService);
+  let portalRef: PortalApp | null = null;
+  new ChessPvpBanner(pvpService, matchId => {
+    void portalRef?.openPvpChessMatch(matchId);
+  });
   const presenceHost = createHeaderPresenceHost() ?? lobby;
-  const onlineWidget = new OnlineUsersWidget(presenceHost, presenceTracker);
+  const onlineWidget = new OnlineUsersWidget(
+    presenceHost,
+    presenceTracker,
+    pvpService,
+    () => Number(authService.getUser()?.userId ?? 0),
+    matchId => {
+      void portalRef?.openPvpChessMatch(matchId);
+    }
+  );
   const statsService = new StatsService(authService);
   const statsModal = new StatsModal(statsService, authService);
   await authService.checkSession();
@@ -118,8 +133,10 @@ async function bootstrap(): Promise<void> {
     authModal,
     statsService,
     presenceTracker,
-    onlineWidget
+    onlineWidget,
+    pvpService
   );
+  portalRef = portal;
   portal.init();
 }
 

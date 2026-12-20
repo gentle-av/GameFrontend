@@ -1,7 +1,11 @@
+import { ChessPvpService } from '../games/chess/core/ChessPvpService.js';
 import { GameStatsBundle, ScoreSubmission } from '../stats/StatsService.js';
 
 export interface GameRuntimeContext {
   stats: GameStatsBundle | null;
+  pvpService?: ChessPvpService;
+  currentUserId?: number;
+  pendingPvpMatchId?: number | null;
   onGameOver: (result: Omit<ScoreSubmission, 'game_id'>) => Promise<GameStatsBundle | null>;
 }
 

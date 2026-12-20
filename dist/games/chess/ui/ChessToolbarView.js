@@ -8,6 +8,7 @@ export class ChessToolbarView {
                 handlers.onLevelChange(val);
             }
         });
+        this.elements.pvpSwitchButton.addEventListener('click', () => handlers.onPvpSwitch());
         this.elements.twoPlayersButton.addEventListener('click', () => handlers.onTwoPlayersToggle());
         this.elements.colorButton.addEventListener('click', () => handlers.onColorToggle());
         this.elements.newGameButton.addEventListener('click', () => handlers.onNewGame());
@@ -20,6 +21,37 @@ export class ChessToolbarView {
         this.elements.navPrevButton.addEventListener('click', () => handlers.onNavPrev());
         this.elements.navNextButton.addEventListener('click', () => handlers.onNavNext());
         this.elements.navLastButton.addEventListener('click', () => handlers.onNavLast());
+    }
+    updatePvpSwitch(isPvpMode, activeMatchCount, isMyTurn, otherReadyOpponent) {
+        const btn = this.elements.pvpSwitchButton;
+        if (!isPvpMode && activeMatchCount === 0) {
+            btn.classList.add('hidden');
+            return;
+        }
+        btn.classList.remove('hidden');
+        btn.classList.toggle('active', isPvpMode && !otherReadyOpponent);
+        const iconEl = btn.querySelector('.chess-btn-icon');
+        const labelEl = btn.querySelector('.chess-btn-label');
+        const icon = isPvpMode && !otherReadyOpponent ? '🤖' : '♟';
+        const label = isPvpMode
+            ? otherReadyOpponent
+                ? `Ход: ${otherReadyOpponent}`
+                : 'К боту'
+            : isMyTurn
+                ? `Ваш ход (${activeMatchCount})`
+                : `К игроку (${activeMatchCount})`;
+        if (iconEl && labelEl) {
+            iconEl.textContent = icon;
+            labelEl.textContent = label;
+        }
+        else {
+            btn.textContent = `${icon} ${label}`;
+        }
+        btn.title = isPvpMode
+            ? otherReadyOpponent
+                ? `Переключиться на партию с ${otherReadyOpponent}`
+                : 'Вернуться к партии с компьютером (без отмены)'
+            : 'Перейти к онлайн-партии с игроком';
     }
     renderLevels(unlockedLevel, selectedLevel) {
         const select = this.elements.levelSelect;
@@ -88,13 +120,21 @@ export class ChessToolbarView {
         return this.elements.statusElement.textContent ?? '';
     }
     updateControlsState(state) {
-        this.elements.twoPlayersButton.classList.toggle('active', state.isTwoPlayers);
+        this.elements.twoPlayersButton.classList.toggle('active', state.isTwoPlayers && !state.isPvpMode);
+        this.elements.twoPlayersButton.disabled = state.isPvpMode;
+        this.elements.levelSelect.disabled = state.isPvpMode;
+        this.elements.newGameButton.disabled = state.isPvpMode;
         this.elements.analysisButton.classList.toggle('active', state.isAnalysisMode);
-        this.elements.analysisButton.disabled = false;
+        this.elements.analysisButton.disabled = state.isPvpMode;
         this.elements.engineAnalysisButton.classList.toggle('active', state.isEngineAnalysisEnabled);
-        this.elements.engineAnalysisButton.disabled = state.isThinking || (!state.hasMoves && !state.isReplayMode && !state.isAnalysisMode);
-        this.elements.hintButton.disabled = state.isThinking || state.isFinished || state.isReplayMode;
-        this.elements.resignButton.disabled = state.isFinished || state.isReplayMode || state.isAnalysisMode || !state.hasMoves;
+        this.elements.engineAnalysisButton.disabled =
+            state.isPvpMode ||
+                state.isThinking ||
+                (!state.hasMoves && !state.isReplayMode && !state.isAnalysisMode);
+        this.elements.hintButton.disabled =
+            state.isPvpMode || state.isThinking || state.isFinished || state.isReplayMode;
+        this.elements.resignButton.disabled =
+            state.isFinished || state.isReplayMode || state.isAnalysisMode || !state.hasMoves;
         this.elements.navFirstButton.disabled = state.atStart;
         this.elements.navPrevButton.disabled = state.atStart;
         this.elements.navNextButton.disabled = state.atEnd;

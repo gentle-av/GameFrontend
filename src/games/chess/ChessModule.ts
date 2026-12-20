@@ -53,6 +53,12 @@ export class ChessModule implements GameModule {
     container.appendChild(canvas);
   }
 
+  public openPvpMatch(matchId: number): void {
+    if (this.game) {
+      void this.game.openPvpMatch(matchId);
+    }
+  }
+
   public mount(container: HTMLElement, context?: GameRuntimeContext): void {
     const initialUnlocked = Math.min(
       MAX_CHESS_LEVEL,
@@ -65,6 +71,12 @@ export class ChessModule implements GameModule {
     const levelSelect = document.createElement('select');
     levelSelect.className = 'chess-select';
     levelSelect.setAttribute('aria-label', 'Уровень соперника');
+    const pvpSwitchBtn = this.createActionButton(
+      '♟',
+      'К игроку',
+      'Переключиться между партией с игроком и компьютером',
+      'chess-btn chess-btn-toggle hidden'
+    );
     const twoPlayersBtn = this.createActionButton(
       '👥',
       'Вдвоём',
@@ -94,6 +106,7 @@ export class ChessModule implements GameModule {
     );
     controls.append(
       levelSelect,
+      pvpSwitchBtn,
       twoPlayersBtn,
       colorBtn,
       analysisBtn,
@@ -153,6 +166,7 @@ export class ChessModule implements GameModule {
         capturedTopElement: capturedTop,
         capturedBottomElement: capturedBottom,
         levelSelect,
+        pvpSwitchButton: pvpSwitchBtn,
         twoPlayersButton: twoPlayersBtn,
         colorButton: colorBtn,
         analysisButton: analysisBtn,
@@ -210,7 +224,7 @@ export class ChessModule implements GameModule {
     if (extraActions) {
       extraActions.appendChild(infoBtn);
     }
-    void this.game.boot();
+    this.game.bindPvp(context?.pvpService, context?.currentUserId, context?.pendingPvpMatchId);
   }
 
   private createActionButton(

@@ -7,10 +7,10 @@ import { ChessInputController } from './input/ChessInputController.js';
 import { ChessBoardAnimator } from './renderers/ChessBoardAnimator.js';
 import { ChessBoardRenderer } from './renderers/ChessBoardRenderer.js';
 import { ChessAnalysisPanel } from './ui/ChessAnalysisPanel.js';
+import { ChessCapturedView } from './ui/ChessCapturedView.js';
 import { ChessHistoryModal } from './ui/ChessHistoryModal.js';
 import { ChessToolbarView } from './ui/ChessToolbarView.js';
 import { MoveNotationRenderer } from './ui/MoveNotationRenderer.js';
-import { ChessCapturedView } from './ui/ChessCapturedView.js';
 export class ChessGame {
     constructor(ui, initialUnlockedLevel = 1, onMatchFinished) {
         this.playerColor = 'w';
@@ -18,6 +18,9 @@ export class ChessGame {
         this.lastBotLevel = 1;
         this.unlockedLevel = 1;
         this.isPaused = false;
+        this.pvpService = null;
+        this.currentUserId = 0;
+        this.pvpUnsubscribe = null;
         this.unlockedLevel = Math.min(MAX_CHESS_LEVEL, Math.max(1, initialUnlockedLevel));
         this.selectedLevel = this.unlockedLevel;
         this.lastBotLevel = this.unlockedLevel;
@@ -43,6 +46,7 @@ export class ChessGame {
         });
         this.toolbar = new ChessToolbarView(ui, {
             onLevelChange: level => this.changeLevel(level),
+            onPvpSwitch: () => this.handlePvpSwitch(),
             onTwoPlayersToggle: () => this.toggleTwoPlayersMode(),
             onColorToggle: () => this.togglePlayerColor(),
             onNewGame: () => this.startNewMatch(true),
@@ -65,6 +69,52 @@ export class ChessGame {
         });
         this.syncLevelSelector();
     }
+    bindPvp(pvpService, currentUserId, initialMatchId) {
+        this.pvpService = pvpService ?? null;
+        this.currentUserId = currentUserId ?? 0;
+        this.match.setPvpService(this.pvpService);
+        if (this.pvpUnsubscribe) {
+            this.pvpUnsubscribe();
+            this.pvpUnsubscribe = null;
+        }
+        if (this.pvpService) {
+            this.pvpUnsubscribe = this.pvpService.subscribe(state => {
+                const activeId = this.match.getActivePvpMatchId();
+                if (activeId !== null) {
+                    const updated = state.active_matches.find(m => m.id === activeId) ??
+                        state.finished_matches.find(m => m.id === activeId);
+                    if (updated) {
+                        this.match.syncPvpMatch(updated);
+                    }
+                }
+                this.updateControls();
+            });
+        }
+        if (initialMatchId && this.pvpService) {
+            void this.openPvpMatch(initialMatchId);
+        }
+        else {
+            void this.boot();
+        }
+    }
+    async openPvpMatch(matchId) {
+        if (!this.pvpService) {
+            return;
+        }
+        await this.pvpService.poll();
+        const target = this.pvpService.getMatchById(matchId);
+        if (!target) {
+            return;
+        }
+        this.historyModal.close();
+        this.pvpService.setActiveBoardMatchId(target.id);
+        const myColor = target.white_user_id === this.currentUserId ? 'w' : 'b';
+        const opponentName = myColor === 'w' ? target.black_username : target.white_username;
+        this.toolbar.setStatus(`PvP vs ${opponentName}`);
+        this.toolbar.updateColor(myColor, false);
+        this.match.startPvpMatch(target, this.currentUserId);
+        this.updateControls();
+    }
     setUnlockedLevel(level) {
         this.unlockedLevel = Math.min(MAX_CHESS_LEVEL, Math.max(this.unlockedLevel, level));
         this.syncLevelSelector();
@@ -74,6 +124,11 @@ export class ChessGame {
         this.match.setPaused(paused);
     }
     destroy() {
+        this.pvpService?.setActiveBoardMatchId(null);
+        if (this.pvpUnsubscribe) {
+            this.pvpUnsubscribe();
+            this.pvpUnsubscribe = null;
+        }
         this.match.stop();
         this.inputController.destroy();
     }
@@ -105,6 +160,63 @@ export class ChessGame {
         this.toolbar.updateLevelInfo(this.selectedLevel);
         this.toolbar.updateColor(isTwo ? 'w' : this.playerColor, isTwo);
         this.match.startNew(this.playerColor, this.selectedLevel, abandonPrevious);
+    }
+    findOtherReadyPvpMatch(currentMatchId) {
+        const matches = this.pvpService?.getState().active_matches ?? [];
+        return matches.find(m => {
+            if (m.id === currentMatchId) {
+                return false;
+            }
+            const col = m.white_user_id === this.currentUserId ? 'w' : 'b';
+            return m.turn === col;
+        });
+    }
+    handlePvpSwitch() {
+        const currentId = this.match.getActivePvpMatchId();
+        if (this.match.isPvpMode()) {
+            const otherReady = this.findOtherReadyPvpMatch(currentId);
+            if (otherReady) {
+                void this.openPvpMatch(otherReady.id);
+                return;
+            }
+            this.pvpService?.setActiveBoardMatchId(null);
+            void this.boot();
+            return;
+        }
+        const matches = this.pvpService?.getState().active_matches ?? [];
+        if (matches.length > 0) {
+            const myTurn = this.findOtherReadyPvpMatch(null);
+            void this.openPvpMatch((myTurn ?? matches[0]).id);
+        }
+    }
+    updateControls() {
+        const navFlags = this.match.navigator.getNavFlags();
+        const isPvp = this.match.isPvpMode();
+        const currentId = this.match.getActivePvpMatchId();
+        const activeMatches = this.pvpService?.getState().active_matches ?? [];
+        const hasMyTurn = activeMatches.some(m => {
+            const col = m.white_user_id === this.currentUserId ? 'w' : 'b';
+            return m.turn === col;
+        });
+        const otherReady = isPvp ? this.findOtherReadyPvpMatch(currentId) : undefined;
+        const otherOpponentName = otherReady
+            ? otherReady.white_user_id === this.currentUserId
+                ? otherReady.black_username
+                : otherReady.white_username
+            : undefined;
+        this.toolbar.updatePvpSwitch(isPvp, activeMatches.length, hasMyTurn, otherOpponentName);
+        this.toolbar.updateControlsState({
+            isPvpMode: isPvp,
+            isTwoPlayers: this.selectedLevel === TWO_PLAYERS_LEVEL,
+            isAnalysisMode: this.match.navigator.isAnalysisMode(),
+            isEngineAnalysisEnabled: this.match.isEngineAnalysisEnabled(),
+            isReplayMode: this.match.navigator.isReplayMode(),
+            isThinking: this.engine.isThinking(),
+            isFinished: this.match.isFinished(),
+            hasMoves: this.match.hasMoves(),
+            atStart: navFlags.atStart,
+            atEnd: navFlags.atEnd
+        });
     }
     toggleTwoPlayersMode() {
         if (this.selectedLevel === TWO_PLAYERS_LEVEL) {
@@ -166,20 +278,6 @@ export class ChessGame {
     syncUi() {
         this.notationRenderer.render(this.match.navigator.getRootNode(), this.match.navigator.getCurrentNodeId(), ply => (this.match.isEngineAnalysisEnabled() ? this.match.scorer.getEvalForPly(ply) : undefined));
         this.updateControls();
-    }
-    updateControls() {
-        const navFlags = this.match.navigator.getNavFlags();
-        this.toolbar.updateControlsState({
-            isTwoPlayers: this.selectedLevel === TWO_PLAYERS_LEVEL,
-            isAnalysisMode: this.match.navigator.isAnalysisMode(),
-            isEngineAnalysisEnabled: this.match.isEngineAnalysisEnabled(),
-            isReplayMode: this.match.navigator.isReplayMode(),
-            isThinking: this.engine.isThinking(),
-            isFinished: this.match.isFinished(),
-            hasMoves: this.match.hasMoves(),
-            atStart: navFlags.atStart,
-            atEnd: navFlags.atEnd
-        });
     }
 }
 //# sourceMappingURL=ChessGame.js.map

@@ -134,3 +134,33 @@ export interface MoveNode {
   san: string;
   children: MoveNode[];
 }
+
+export interface PvpChallenge {
+  id: number;
+  from_user_id: number;
+  from_username: string;
+  to_user_id: number;
+  to_username: string;
+  challenger_color: PieceColor;
+  created_at: string;
+}
+
+export interface PvpMatch {
+  id: number;
+  white_user_id: number;
+  white_username: string;
+  black_user_id: number;
+  black_username: string;
+  uci_moves: string;
+  san_moves: string;
+  turn: PieceColor;
+  status: 'ACTIVE' | 'FINISHED';
+  winner_color?: PieceColor | 'DRAW' | '';
+  updated_at: string;
+}
+
+export interface PvpPollState {
+  incoming: PvpChallenge[];
+  active_matches: PvpMatch[];
+  finished_matches: PvpMatch[];
+}

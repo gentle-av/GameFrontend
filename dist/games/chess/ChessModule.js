@@ -36,6 +36,11 @@ export class ChessModule {
         }
         container.appendChild(canvas);
     }
+    openPvpMatch(matchId) {
+        if (this.game) {
+            void this.game.openPvpMatch(matchId);
+        }
+    }
     mount(container, context) {
         const initialUnlocked = Math.min(MAX_CHESS_LEVEL, Math.max(1, context?.stats?.user.best_level ?? 1));
         const app = document.createElement('div');
@@ -45,6 +50,7 @@ export class ChessModule {
         const levelSelect = document.createElement('select');
         levelSelect.className = 'chess-select';
         levelSelect.setAttribute('aria-label', 'Уровень соперника');
+        const pvpSwitchBtn = this.createActionButton('♟', 'К игроку', 'Переключиться между партией с игроком и компьютером', 'chess-btn chess-btn-toggle hidden');
         const twoPlayersBtn = this.createActionButton('👥', 'Вдвоём', 'Режим игры вдвоём на одном экране', 'chess-btn chess-btn-toggle');
         const colorBtn = this.createActionButton('♔', 'Цвет: Белые', 'Выбрать цвет фигур');
         const analysisBtn = this.createActionButton('🔍', 'Обдумывание', 'Режим обдумывания вариантов', 'chess-btn chess-btn-toggle');
@@ -52,7 +58,7 @@ export class ChessModule {
         const resignBtn = this.createActionButton('🏳', 'Сдаться', 'Сдаться в текущей партии', 'chess-btn chess-btn-danger');
         const historyBtn = this.createActionButton('📜', 'История', 'История партий и статистика');
         const newGameBtn = this.createActionButton('➕', 'Новая партия', 'Начать новую партию', 'chess-btn chess-btn-primary');
-        controls.append(levelSelect, twoPlayersBtn, colorBtn, analysisBtn, hintBtn, resignBtn, historyBtn, newGameBtn);
+        controls.append(levelSelect, pvpSwitchBtn, twoPlayersBtn, colorBtn, analysisBtn, hintBtn, resignBtn, historyBtn, newGameBtn);
         const hud = document.createElement('div');
         hud.className = 'chess-hud';
         const eloEl = this.createStatBox(hud, 'Рейтинг / Движок');
@@ -98,6 +104,7 @@ export class ChessModule {
             capturedTopElement: capturedTop,
             capturedBottomElement: capturedBottom,
             levelSelect,
+            pvpSwitchButton: pvpSwitchBtn,
             twoPlayersButton: twoPlayersBtn,
             colorButton: colorBtn,
             analysisButton: analysisBtn,
@@ -153,7 +160,7 @@ export class ChessModule {
         if (extraActions) {
             extraActions.appendChild(infoBtn);
         }
-        void this.game.boot();
+        this.game.bindPvp(context?.pvpService, context?.currentUserId, context?.pendingPvpMatchId);
     }
     createActionButton(icon, label, title, className = 'chess-btn') {
         const btn = document.createElement('button');

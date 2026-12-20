@@ -16,6 +16,9 @@ export class ChessSessionNavigator {
         this.analysisMode = false;
         this.replayMode = false;
     }
+    buildLinearFromRules(rules) {
+        this.moveTree.buildLinear(rules.getUciHistory(), rules.getSanHistory());
+    }
     isAnalysisMode() {
         return this.analysisMode;
     }

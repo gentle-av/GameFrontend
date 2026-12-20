@@ -32,6 +32,10 @@ export class ChessSessionNavigator {
     this.replayMode = false;
   }
 
+  public buildLinearFromRules(rules: ChessRules): void {
+    this.moveTree.buildLinear(rules.getUciHistory(), rules.getSanHistory());
+  }
+
   public isAnalysisMode(): boolean {
     return this.analysisMode;
   }

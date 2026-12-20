@@ -1,4 +1,5 @@
 export const TWO_PLAYERS_LEVEL = 0;
+export const PVP_ONLINE_LEVEL = -1;
 export const CHESS_LEVELS = [
     { level: 1, title: 'Уровень 1', elo: 200, engineLabel: 'Fairy-SF' },
     { level: 2, title: 'Уровень 2', elo: 250, engineLabel: 'Fairy-SF' },
@@ -27,6 +28,9 @@ export const CHESS_LEVELS = [
 ];
 export const MAX_CHESS_LEVEL = CHESS_LEVELS.length;
 export function getChessLevelInfo(level) {
+    if (level === PVP_ONLINE_LEVEL) {
+        return { level: PVP_ONLINE_LEVEL, title: 'Онлайн PvP', elo: 0, engineLabel: 'Игрок' };
+    }
     if (level === TWO_PLAYERS_LEVEL) {
         return { level: 0, title: 'Вдвоём', elo: 0, engineLabel: '2 игрока' };
     }

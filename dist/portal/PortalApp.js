@@ -1,7 +1,8 @@
 export class PortalApp {
-    constructor(registry, lobbyElement, modalElement, modalTitleElement, stageElement, closeButton, authService, authModal, statsService, presenceTracker, onlineWidget) {
+    constructor(registry, lobbyElement, modalElement, modalTitleElement, stageElement, closeButton, authService, authModal, statsService, presenceTracker, onlineWidget, pvpService) {
         this.activeGame = null;
         this.pendingGameId = null;
+        this.pendingPvpMatchId = null;
         this.registry = registry;
         this.lobbyElement = lobbyElement;
         this.modalElement = modalElement;
@@ -13,6 +14,7 @@ export class PortalApp {
         this.statsService = statsService;
         this.presenceTracker = presenceTracker;
         this.onlineWidget = onlineWidget;
+        this.pvpService = pvpService;
         this.closeButton.addEventListener('click', () => this.closeModal());
         this.modalElement.addEventListener('click', (event) => {
             if (event.target === this.modalElement) {
@@ -46,6 +48,18 @@ export class PortalApp {
         else {
             this.closeModal();
         }
+    }
+    async openPvpChessMatch(matchId) {
+        const chessModule = this.registry.get('chess');
+        if (!chessModule) {
+            return;
+        }
+        if (this.activeGame && this.activeGame.id === 'chess' && 'openPvpMatch' in chessModule) {
+            chessModule.openPvpMatch(matchId);
+            return;
+        }
+        this.pendingPvpMatchId = matchId;
+        await this.launchGame('chess');
     }
     closeModal() {
         if (this.activeGame) {
@@ -84,8 +98,15 @@ export class PortalApp {
         if (this.activeGame) {
             this.activeGame.unmount();
         }
+        const matchToOpen = module.id === 'chess' ? this.pendingPvpMatchId : null;
+        if (module.id === 'chess') {
+            this.pendingPvpMatchId = null;
+        }
         const context = {
             stats: initialStats,
+            pvpService: this.pvpService,
+            currentUserId: Number(this.authService.getUser()?.userId ?? 0),
+            pendingPvpMatchId: matchToOpen,
             onGameOver: result => this.statsService.submitScore({
                 game_id: module.id,
                 score: result.score,
@@ -110,12 +131,14 @@ export class PortalApp {
             }
             this.presenceTracker.stop();
             this.onlineWidget.stop();
+            this.pvpService.stop();
             this.authModal.open('login', false);
             return;
         }
         this.authModal.close();
         this.presenceTracker.start('portal');
         this.onlineWidget.start();
+        this.pvpService.start();
         if (this.pendingGameId) {
             const targetId = this.pendingGameId;
             this.pendingGameId = null;
