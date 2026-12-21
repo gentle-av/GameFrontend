@@ -1,11 +1,13 @@
+import { ApiClient } from '../../core/http/ApiClient.js';
+import { ChessEngineApiClient } from './api/ChessEngineApiClient.js';
+import { ChessSessionApiClient } from './api/ChessSessionApiClient.js';
 import { ChessBoardOrientation } from './core/ChessBoardOrientation.js';
-import { ChessEngineClient } from './core/ChessEngineClient.js';
-import { ChessEngineCoordinator } from './core/ChessEngineCoordinator.js';
+import { ChessEngineCoordinator } from './controllers/ChessEngineCoordinator.js';
+import { ChessMatchController } from './controllers/ChessMatchController.js';
 import { MAX_CHESS_LEVEL, TWO_PLAYERS_LEVEL } from './core/ChessLevels.js';
-import { ChessMatchController } from './core/ChessMatchController.js';
-import { ChessPvpService } from './core/ChessPvpService.js';
 import { PieceColor, PvpMatch, SavedChessGame } from './core/Types.js';
 import { ChessInputController } from './input/ChessInputController.js';
+import { ChessPvpService } from './pvp/ChessPvpService.js';
 import { ChessBoardAnimator } from './renderers/ChessBoardAnimator.js';
 import { ChessBoardRenderer } from './renderers/ChessBoardRenderer.js';
 import { ChessAnalysisPanel } from './ui/ChessAnalysisPanel.js';
@@ -30,7 +32,7 @@ export class ChessGame {
   private match: ChessMatchController;
   private orientation: ChessBoardOrientation;
   private engine: ChessEngineCoordinator;
-  private engineClient: ChessEngineClient;
+  private sessionApi: ChessSessionApiClient;
   private toolbar: ChessToolbarView;
   private notationRenderer: MoveNotationRenderer;
   private analysisPanel: ChessAnalysisPanel;
@@ -53,8 +55,10 @@ export class ChessGame {
     this.unlockedLevel = Math.min(MAX_CHESS_LEVEL, Math.max(1, initialUnlockedLevel));
     this.selectedLevel = this.unlockedLevel;
     this.lastBotLevel = this.unlockedLevel;
-    this.engineClient = new ChessEngineClient();
-    this.engine = new ChessEngineCoordinator(this.engineClient, () => this.updateControls());
+    const api = new ApiClient();
+    const engineApi = new ChessEngineApiClient(api);
+    this.sessionApi = new ChessSessionApiClient(api);
+    this.engine = new ChessEngineCoordinator(engineApi, () => this.updateControls());
     this.orientation = new ChessBoardOrientation(side => {
       this.toolbar.updateColor(side, this.selectedLevel === TWO_PLAYERS_LEVEL);
       this.match.renderCaptured();
@@ -72,7 +76,7 @@ export class ChessGame {
       ui.historyOverlay,
       ui.historyListElement,
       ui.historyCloseButton,
-      this.engineClient,
+      this.sessionApi,
       item => this.loadReplayGame(item)
     );
     this.match = new ChessMatchController(
@@ -80,7 +84,8 @@ export class ChessGame {
       new ChessBoardAnimator(),
       this.orientation,
       this.engine,
-      this.engineClient,
+      engineApi,
+      this.sessionApi,
       new ChessCapturedView(ui.capturedTopElement, ui.capturedBottomElement),
       {
         onStatus: text => this.toolbar.setStatus(text),
@@ -226,7 +231,7 @@ export class ChessGame {
 
   public async boot(): Promise<void> {
     this.toolbar.setStatus('Проверка незаконченной партии...');
-    const active = await this.engineClient.fetchActiveSession();
+    const active = await this.sessionApi.fetchActiveSession();
     if (active && active.uci_moves.trim().length > 0) {
       this.playerColor = active.player_color === 'b' ? 'b' : 'w';
       if (active.level === TWO_PLAYERS_LEVEL) {
