@@ -1,5 +1,5 @@
-import { ChessPvpService } from '../core/ChessPvpService.js';
 import { PvpChallenge, PvpMatch } from '../core/Types.js';
+import { ChessPvpService } from '../pvp/ChessPvpService.js';
 
 export class ChessPvpBanner {
   private container: HTMLElement;
