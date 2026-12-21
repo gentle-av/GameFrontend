@@ -1,23 +1,14 @@
-import { ArrowGenerator } from './ArrowsGenerator.js';
-import { ArrowDirection, ArrowEntity, FloatingHint, Point, PortalPair } from './Types.js';
-
-const DIR_VECTORS: Record<ArrowDirection, Point> = {
-  UP: { x: 0, y: -1 },
-  DOWN: { x: 0, y: 1 },
-  LEFT: { x: -1, y: 0 },
-  RIGHT: { x: 1, y: 0 }
-};
-
-interface TrackNode {
-  x: number;
-  y: number;
-  jumpAfter: boolean;
-}
+import { ArrowsGenerator } from '../generation/ArrowsGenerator.js';
+import { ArrowSegmentAnimator } from '../physics/ArrowSegmentAnimator.js';
+import { RayTracer } from '../physics/RayTracer.js';
+import { ArrowEntity, FloatingHint, Point, PortalPair } from './Types.js';
 
 export class ArrowsWorld {
   private readonly baseGridSize: number = 20;
   private gridSize: number = 20;
-  private generator: ArrowGenerator;
+  private generator: ArrowsGenerator;
+  private rayTracer: RayTracer;
+  private segmentAnimator: ArrowSegmentAnimator;
   private arrows: ArrowEntity[] = [];
   private portals: PortalPair[] = [];
   private level: number = 1;
@@ -32,7 +23,9 @@ export class ArrowsWorld {
   private hints: FloatingHint[] = [];
 
   constructor() {
-    this.generator = new ArrowGenerator();
+    this.rayTracer = new RayTracer();
+    this.segmentAnimator = new ArrowSegmentAnimator();
+    this.generator = new ArrowsGenerator(this.rayTracer);
     this.reset();
   }
 
@@ -129,8 +122,13 @@ export class ArrowsWorld {
       this.triggerBlockedBump(target, 0.35, [], head);
       return 'BLOCKED';
     }
-    const launchDir = target.headDir;
-    const rayResult = this.traceLaunchRay(target, launchDir);
+    const rayResult = this.rayTracer.traceLaunchRay(
+      target,
+      target.headDir,
+      this.arrows,
+      this.gridSize,
+      this.portals
+    );
     if (!rayResult.clear) {
       this.lives = Math.max(0, this.lives - 1);
       this.triggerBlockedBump(
@@ -157,6 +155,62 @@ export class ArrowsWorld {
       this.triggerBonusCascade(target, now);
     }
     return 'ESCAPED';
+  }
+
+  public getRenderSegments(arrow: ArrowEntity): Point[][] {
+    return this.segmentAnimator.getRenderSegments(arrow);
+  }
+
+  public getPortals(): PortalPair[] {
+    return this.portals;
+  }
+
+  public isTimedLevel(): boolean {
+    return this.levelTimeLimitMs !== null;
+  }
+
+  public getTimeLeftSeconds(): number {
+    return Math.ceil(this.levelTimeLeftMs / 1000);
+  }
+
+  public getDeathReason(): 'LIVES' | 'TIME' | null {
+    return this.deathReason;
+  }
+
+  public getGridSize(): number {
+    return this.gridSize;
+  }
+
+  public getArrows(): ArrowEntity[] {
+    return this.arrows;
+  }
+
+  public getLevel(): number {
+    return this.level;
+  }
+
+  public getScore(): number {
+    return this.score;
+  }
+
+  public getLives(): number {
+    return this.lives;
+  }
+
+  public getMaxLives(): number {
+    return this.maxLives;
+  }
+
+  public getClearedCount(): number {
+    return this.clearedCount;
+  }
+
+  public isGameOver(): boolean {
+    return this.isDead;
+  }
+
+  public getHints(): FloatingHint[] {
+    return this.hints;
   }
 
   private launchArrow(
@@ -195,7 +249,13 @@ export class ArrowsWorld {
         if (candidate.state !== 'IDLE' || candidate.mechanic === 'LOCKED') {
           continue;
         }
-        const ray = this.traceLaunchRay(candidate, candidate.headDir);
+        const ray = this.rayTracer.traceLaunchRay(
+          candidate,
+          candidate.headDir,
+          this.arrows,
+          this.gridSize,
+          this.portals
+        );
         if (ray.clear) {
           this.launchArrow(candidate, ray.waypoints, ray.totalSteps, now);
           releasedAny = true;
@@ -204,18 +264,6 @@ export class ArrowsWorld {
       }
     }
     this.addHint(head.x, head.y, releasedAny ? 'БОНУС!' : 'ПУТЬ ОТКРЫТ!', '#fabd2f', now);
-  }
-
-  public isTimedLevel(): boolean {
-    return this.levelTimeLimitMs !== null;
-  }
-
-  public getTimeLeftSeconds(): number {
-    return Math.ceil(this.levelTimeLeftMs / 1000);
-  }
-
-  public getDeathReason(): 'LIVES' | 'TIME' | null {
-    return this.deathReason;
   }
 
   private findArrowAt(gx: number, gy: number): ArrowEntity | null {
@@ -240,96 +288,6 @@ export class ArrowsWorld {
     return bestArrow;
   }
 
-  private traceLaunchRay(
-    arrow: ArrowEntity,
-    dir: ArrowDirection
-  ): {
-    clear: boolean;
-    freeSteps: number;
-    totalSteps: number;
-    waypoints: Point[];
-    hitPoint: Point | null;
-  } {
-    const occupied = new Set<string>();
-    this.arrows.forEach(other => {
-      if (other.id !== arrow.id && other.state !== 'ESCAPING') {
-        other.cells.forEach(c => occupied.add(`${c.x},${c.y}`));
-      }
-    });
-    const origin = arrow.cells[0];
-    const vec = DIR_VECTORS[dir];
-    let cx = origin.x + vec.x;
-    let cy = origin.y + vec.y;
-    let steps = 0;
-    let totalSteps = 0;
-    let jumps = 0;
-    const waypoints: Point[] = [];
-    while (cx >= 0 && cx < this.gridSize && cy >= 0 && cy < this.gridSize) {
-      if (occupied.has(`${cx},${cy}`)) {
-        const stopPoint: Point = { x: cx - vec.x * 0.45, y: cy - vec.y * 0.45 };
-        waypoints.push(stopPoint);
-        return {
-          clear: false,
-          freeSteps: steps,
-          totalSteps: totalSteps + 0.55,
-          waypoints,
-          hitPoint: stopPoint
-        };
-      }
-      steps += 1;
-      totalSteps += 1;
-      const warped = this.findPortalDestination(cx, cy);
-      if (warped) {
-        jumps += 1;
-        if (jumps > 4) {
-          const stopPoint: Point = { x: cx, y: cy };
-          waypoints.push(stopPoint);
-          return {
-            clear: false,
-            freeSteps: steps,
-            totalSteps,
-            waypoints,
-            hitPoint: stopPoint
-          };
-        }
-        waypoints.push({ x: cx, y: cy }, { x: warped.x, y: warped.y });
-        cx = warped.x + vec.x;
-        cy = warped.y + vec.y;
-        continue;
-      }
-      cx += vec.x;
-      cy += vec.y;
-    }
-    const exitEdge: Point = {
-      x: cx + vec.x * (arrow.cells.length + 2),
-      y: cy + vec.y * (arrow.cells.length + 2)
-    };
-    waypoints.push(exitEdge);
-    return {
-      clear: true,
-      freeSteps: steps,
-      totalSteps: totalSteps + arrow.cells.length + 2,
-      waypoints,
-      hitPoint: null
-    };
-  }
-
-  private findPortalDestination(x: number, y: number): Point | null {
-    for (const portal of this.portals) {
-      if (portal.entry.x === x && portal.entry.y === y) {
-        return portal.exit;
-      }
-      if (portal.exit.x === x && portal.exit.y === y) {
-        return portal.entry;
-      }
-    }
-    return null;
-  }
-
-  public getPortals(): PortalPair[] {
-    return this.portals;
-  }
-
   private triggerBlockedBump(
     arrow: ArrowEntity,
     maxSteps: number,
@@ -341,132 +299,6 @@ export class ArrowsWorld {
     arrow.blockedMaxSteps = waypoints.length > 1 ? maxSteps : Math.min(maxSteps, 2.2);
     arrow.blockedWaypoints = waypoints;
     arrow.blockedHitPoint = hitPoint;
-  }
-
-  public getRenderSegments(arrow: ArrowEntity): Point[][] {
-    if (arrow.state === 'IDLE') {
-      return [arrow.cells.map(c => ({ ...c }))];
-    }
-    if (arrow.state === 'BLOCKED') {
-      const shift = Math.sin(arrow.blockedProgress * Math.PI) * arrow.blockedMaxSteps;
-      if (shift <= 0.0001) {
-        return [arrow.cells.map(c => ({ ...c }))];
-      }
-      return this.buildAnimatedSegments(arrow, shift, arrow.blockedWaypoints);
-    }
-    return this.buildAnimatedSegments(arrow, arrow.escapeProgress, arrow.escapeWaypoints);
-  }
-
-  private buildAnimatedSegments(
-    arrow: ArrowEntity,
-    advanceDist: number,
-    waypoints: Point[]
-  ): Point[][] {
-    if (waypoints.length <= 1) {
-      const vec = DIR_VECTORS[arrow.headDir];
-      const head: Point = {
-        x: arrow.cells[0].x + vec.x * advanceDist,
-        y: arrow.cells[0].y + vec.y * advanceDist
-      };
-      const sliced = this.extractTailSlice(
-        [
-          { x: head.x, y: head.y, jumpAfter: false },
-          ...arrow.cells.map(c => ({ x: c.x, y: c.y, jumpAfter: false }))
-        ],
-        arrow.cells.length - 1
-      );
-      return [sliced.map(p => ({ x: p.x, y: p.y }))];
-    }
-    let remainingMove = advanceDist;
-    let prev = arrow.cells[0];
-    const headTrail: TrackNode[] = [];
-    let currentHead: Point = { ...prev };
-    for (let i = 0; i < waypoints.length; i++) {
-      const wp = waypoints[i];
-      const isJump = i % 2 === 1;
-      if (isJump) {
-        headTrail.unshift({ x: wp.x, y: wp.y, jumpAfter: true });
-        prev = wp;
-        currentHead = { ...wp };
-        continue;
-      }
-      const segLen = Math.hypot(wp.x - prev.x, wp.y - prev.y);
-      if (remainingMove <= segLen) {
-        const t = segLen > 0 ? remainingMove / segLen : 0;
-        currentHead = {
-          x: prev.x + (wp.x - prev.x) * t,
-          y: prev.y + (wp.y - prev.y) * t
-        };
-        remainingMove = 0;
-        break;
-      }
-      remainingMove -= segLen;
-      headTrail.unshift({ x: wp.x, y: wp.y, jumpAfter: false });
-      prev = wp;
-      currentHead = { ...wp };
-    }
-    const fullTrack: TrackNode[] = [
-      { x: currentHead.x, y: currentHead.y, jumpAfter: false },
-      ...headTrail,
-      ...arrow.cells.map(c => ({ x: c.x, y: c.y, jumpAfter: false }))
-    ];
-    const sliced = this.extractTailSlice(fullTrack, arrow.cells.length - 1);
-    return this.splitByPortalJumps(sliced);
-  }
-
-  private splitByPortalJumps(pts: TrackNode[]): Point[][] {
-    if (pts.length === 0) {
-      return [];
-    }
-    const segments: Point[][] = [];
-    let current: Point[] = [{ x: pts[0].x, y: pts[0].y }];
-    for (let i = 0; i < pts.length - 1; i++) {
-      const curr = pts[i];
-      const next = pts[i + 1];
-      if (curr.jumpAfter) {
-        if (current.length >= 2) {
-          segments.push(current);
-        }
-        current = [{ x: next.x, y: next.y }];
-      } else {
-        current.push({ x: next.x, y: next.y });
-      }
-    }
-    if (current.length >= 2) {
-      segments.push(current);
-    }
-    return segments;
-  }
-
-  private extractTailSlice(track: TrackNode[], targetLen: number): TrackNode[] {
-    const result: TrackNode[] = [{ ...track[0] }];
-    let remaining = targetLen;
-    for (let i = 0; i < track.length - 1 && remaining > 0.0001; i++) {
-      const a = track[i];
-      const b = track[i + 1];
-      if (a.jumpAfter) {
-        result[result.length - 1].jumpAfter = true;
-        result.push({ x: b.x, y: b.y, jumpAfter: false });
-        continue;
-      }
-      const segLen = Math.hypot(b.x - a.x, b.y - a.y);
-      if (segLen <= 0.0001) {
-        continue;
-      }
-      if (segLen <= remaining) {
-        result.push({ x: b.x, y: b.y, jumpAfter: false });
-        remaining -= segLen;
-      } else {
-        const t = remaining / segLen;
-        result.push({
-          x: a.x + (b.x - a.x) * t,
-          y: a.y + (b.y - a.y) * t,
-          jumpAfter: false
-        });
-        remaining = 0;
-      }
-    }
-    return result;
   }
 
   private unlockMatchingArrows(keyColorId: string | undefined, now: number): void {
@@ -491,41 +323,5 @@ export class ArrowsWorld {
       startTime: now,
       durationMs: 850
     });
-  }
-
-  public getGridSize(): number {
-    return this.gridSize;
-  }
-
-  public getArrows(): ArrowEntity[] {
-    return this.arrows;
-  }
-
-  public getLevel(): number {
-    return this.level;
-  }
-
-  public getScore(): number {
-    return this.score;
-  }
-
-  public getLives(): number {
-    return this.lives;
-  }
-
-  public getMaxLives(): number {
-    return this.maxLives;
-  }
-
-  public getClearedCount(): number {
-    return this.clearedCount;
-  }
-
-  public isGameOver(): boolean {
-    return this.isDead;
-  }
-
-  public getHints(): FloatingHint[] {
-    return this.hints;
   }
 }
