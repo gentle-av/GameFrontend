@@ -1,0 +1,172 @@
+import { MAX_CHESS_LEVEL, PVP_ONLINE_LEVEL, TWO_PLAYERS_LEVEL } from '../core/ChessLevels.js';
+import { ChessStatusFormatter } from '../core/ChessStatusFormatter.js';
+import { pickRandomChessPalette } from '../core/ChessTheme.js';
+export class ChessMatchLifecycle {
+    constructor(ctx) {
+        this.statusFormatter = new ChessStatusFormatter();
+        this.ctx = ctx;
+    }
+    startPvpMatch(match, myUserId) {
+        this.ctx.clearTransient(false);
+        this.ctx.tracker.detach();
+        const attached = this.ctx.pvpRunner.attach(match, myUserId);
+        this.ctx.setCurrentLevel(PVP_ONLINE_LEVEL);
+        this.ctx.setPalette(pickRandomChessPalette(this.ctx.getPalette().id));
+        this.ctx.rules.reset();
+        this.ctx.navigator.reset();
+        this.ctx.animator.reset();
+        this.ctx.scorer.reset();
+        this.ctx.setFinished(attached.isFinished);
+        this.ctx.orientation.setOrientation(attached.playerColor);
+        const uciTokens = match.uci_moves.trim().split(/\s+/).filter(Boolean);
+        this.ctx.setLastMove(this.ctx.rules.loadFromUciList(uciTokens));
+        this.ctx.navigator.buildLinearFromRules(this.ctx.rules);
+        this.ctx.onScoreChanged(0, null);
+        this.ctx.onSyncUi();
+        this.ctx.renderCaptured();
+        this.ctx.startRenderLoop();
+        this.ctx.onStatus(this.ctx.pvpRunner.formatStatus(this.ctx.rules, this.ctx.isFinished()));
+    }
+    syncPvpMatch(match) {
+        const syncRes = this.ctx.pvpRunner.sync(match, this.ctx.rules, this.ctx.navigator, this.ctx.animator);
+        if (!syncRes.isCurrentMatch) {
+            return;
+        }
+        if (syncRes.boardUpdated) {
+            if (syncRes.lastMove) {
+                this.ctx.setLastMove(syncRes.lastMove);
+            }
+            this.ctx.renderCaptured();
+            this.ctx.onSyncUi();
+        }
+        if (syncRes.becameFinished && !this.ctx.isFinished()) {
+            this.ctx.setFinished(true);
+            this.ctx.onSyncUi();
+        }
+        this.ctx.onStatus(this.ctx.pvpRunner.formatStatus(this.ctx.rules, this.ctx.isFinished()));
+    }
+    startNew(playerColor, selectedLevel, abandonCurrent) {
+        this.ctx.pvpRunner.clear();
+        this.ctx.clearTransient(false);
+        this.ctx.setCurrentLevel(selectedLevel);
+        this.ctx.setPalette(pickRandomChessPalette(this.ctx.getPalette().id));
+        this.ctx.rules.reset();
+        this.ctx.navigator.reset();
+        this.ctx.animator.reset();
+        this.ctx.scorer.reset();
+        this.ctx.setLastMove(null);
+        this.ctx.setFinished(false);
+        this.ctx.orientation.setOrientation(this.ctx.isTwoPlayers() ? 'w' : playerColor);
+        void this.ctx.tracker.beginNewSession(selectedLevel, playerColor, abandonCurrent && !this.ctx.navigator.isReplayMode());
+        this.ctx.onScoreChanged(0, null);
+        this.ctx.onSyncUi();
+        this.ctx.renderCaptured();
+        this.ctx.startRenderLoop();
+        if (this.ctx.isTwoPlayers()) {
+            this.ctx.tracker.markTurnStart();
+            this.ctx.onStatus('Вдвоём • Ход Белых');
+            return;
+        }
+        if (playerColor === 'b') {
+            this.ctx.onStatus('Ход бота...');
+            void this.ctx.botRunner.triggerBotMove(this.ctx.rules, this.ctx.navigator, this.ctx.animator, this.ctx.analysis, playerColor, selectedLevel);
+        }
+        else {
+            this.ctx.tracker.markTurnStart();
+            this.ctx.onStatus('Ваш ход (Белые)');
+        }
+    }
+    resumeSession(session, unlockedLevel) {
+        this.ctx.pvpRunner.clear();
+        this.ctx.clearTransient(false);
+        this.ctx.setPalette(pickRandomChessPalette(this.ctx.getPalette().id));
+        this.ctx.animator.reset();
+        const playerColor = session.player_color === 'b' ? 'b' : 'w';
+        const level = session.level === TWO_PLAYERS_LEVEL
+            ? TWO_PLAYERS_LEVEL
+            : Math.min(MAX_CHESS_LEVEL, Math.max(1, session.level));
+        this.ctx.setCurrentLevel(level);
+        this.ctx.setLastMove(this.ctx.navigator.restoreActiveSession(session, this.ctx.rules, this.ctx.animator));
+        this.ctx.tracker.attachExistingSession(session.id, level, playerColor);
+        this.ctx.scorer.restore(session.move_score ?? 0, session.move_evals ?? []);
+        this.ctx.setFinished(false);
+        this.ctx.orientation.setOrientation(this.ctx.isTwoPlayers() ? this.ctx.rules.getTurn() : playerColor);
+        this.ctx.onScoreChanged(this.ctx.scorer.getScore(), this.ctx.scorer.getLastDelta());
+        this.ctx.onSyncUi();
+        this.ctx.renderCaptured();
+        this.ctx.startRenderLoop();
+        const outcome = this.ctx.rules.getOutcome();
+        if (outcome.status !== 'PLAYING') {
+            this.ctx.botRunner.finishMatch(this.ctx.rules, outcome, playerColor, level, unlockedLevel);
+            return;
+        }
+        if (this.ctx.isTwoPlayers()) {
+            this.ctx.tracker.markTurnStart();
+            this.ctx.onStatus(`Партия восстановлена • ${this.statusFormatter.formatPlayerTurn(this.ctx.rules, playerColor, true)}`);
+            return;
+        }
+        if (this.ctx.rules.getTurn() !== playerColor) {
+            this.ctx.onStatus('Продолжение партии • Ход бота...');
+            void this.ctx.botRunner.triggerBotMove(this.ctx.rules, this.ctx.navigator, this.ctx.animator, this.ctx.analysis, playerColor, level, unlockedLevel);
+        }
+        else {
+            this.ctx.tracker.markTurnStart();
+            this.ctx.onStatus(`Партия восстановлена • ${this.statusFormatter.formatPlayerTurn(this.ctx.rules, playerColor, false)}`);
+        }
+    }
+    resign(playerColor, unlockedLevel) {
+        if (this.ctx.isFinished() ||
+            this.ctx.navigator.isAnalysisOrReplay() ||
+            !this.ctx.hasMoves()) {
+            return;
+        }
+        if (this.ctx.pvpRunner.isActive()) {
+            this.ctx.clearTransient(false);
+            this.ctx.setFinished(true);
+            this.ctx.onStatus('Вы сдались в PvP-партии');
+            this.ctx.onSyncUi();
+            this.ctx.pvpRunner.resign();
+            return;
+        }
+        this.ctx.clearTransient(false);
+        this.ctx.setFinished(true);
+        const uciMoves = this.ctx.rules.getUciHistory();
+        const movesCount = Math.ceil(uciMoves.length / 2);
+        if (this.ctx.isTwoPlayers()) {
+            const loserSide = this.ctx.rules.getTurn();
+            const winnerLabel = loserSide === 'w' ? 'Чёрные' : 'Белые';
+            const resultCode = loserSide === playerColor ? 'LOSS' : 'WIN';
+            const score = Math.max(0, this.ctx.scorer.getScore());
+            this.ctx.onScoreChanged(score, null);
+            this.ctx.onStatus(`Сдача! Победили ${winnerLabel}`);
+            this.ctx.onSyncUi();
+            void this.ctx.tracker.completeSession(resultCode, score, movesCount, uciMoves.join(' '), this.ctx.rules.getSanHistory().join(' '));
+            return;
+        }
+        const score = Math.round(Math.max(0, this.ctx.scorer.getScore()) * 0.5);
+        this.ctx.onScoreChanged(score, null);
+        this.ctx.onStatus(`Вы сдались (за ходы: ${score})`);
+        this.ctx.onSyncUi();
+        this.ctx.onMatchFinished?.(score, unlockedLevel, movesCount);
+        void this.ctx.tracker.completeSession('LOSS', score, movesCount, uciMoves.join(' '), this.ctx.rules.getSanHistory().join(' '));
+    }
+    loadReplay(item) {
+        this.ctx.pvpRunner.clear();
+        this.ctx.clearTransient(false);
+        this.ctx.tracker.detach();
+        this.ctx.scorer.reset();
+        this.ctx.setCurrentLevel(item.level === TWO_PLAYERS_LEVEL
+            ? TWO_PLAYERS_LEVEL
+            : Math.min(MAX_CHESS_LEVEL, Math.max(1, item.level)));
+        this.ctx.orientation.setOrientation(item.player_color === 'b' ? 'b' : 'w');
+        this.ctx.setFinished(true);
+        this.ctx.setLastMove(this.ctx.navigator.loadReplay(item, this.ctx.rules, this.ctx.animator));
+        this.ctx.onScoreChanged(item.score, null);
+        this.ctx.onSyncUi();
+        this.ctx.renderCaptured();
+        this.ctx.startRenderLoop();
+        const label = this.ctx.isTwoPlayers() ? 'Вдвоём' : `Ур. ${item.level}`;
+        this.ctx.onStatus(`Повтор партии (${label})`);
+    }
+}
+//# sourceMappingURL=ChessMatchLifecycle.js.map
