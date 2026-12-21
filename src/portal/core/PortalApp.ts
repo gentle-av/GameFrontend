@@ -1,7 +1,7 @@
 import { AuthSessionStore, AuthUser } from '../../auth/state/AuthSessionStore.js';
 import { AuthModal } from '../../auth/ui/AuthModal.js';
 import { ChessModule } from '../../games/chess/ChessModule.js';
-import { ChessPvpService } from '../../games/chess/core/ChessPvpService.js';
+import { ChessPvpService } from '../../games/chess/pvp/ChessPvpService.js';
 import { PresenceTracker } from '../../presence/core/PresenceTracker.js';
 import { OnlineUsersWidget } from '../../presence/ui/OnlineUsersWidget.js';
 import { StatsApiClient } from '../../stats/api/StatsApiClient.js';

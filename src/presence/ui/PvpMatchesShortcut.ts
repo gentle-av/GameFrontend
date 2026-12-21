@@ -1,5 +1,5 @@
-import { ChessPvpService } from '../../games/chess/core/ChessPvpService.js';
 import { PvpMatch } from '../../games/chess/core/Types.js';
+import { ChessPvpService } from '../../games/chess/pvp/ChessPvpService.js';
 
 export class PvpMatchesShortcut {
   private shortcutBtn: HTMLButtonElement;

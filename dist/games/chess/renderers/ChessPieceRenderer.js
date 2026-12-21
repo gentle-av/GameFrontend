@@ -1,0 +1,69 @@
+import { ColorUtils } from '../../../core/utils/ColorUtils.js';
+import { ChessPieceGeometry } from './ChessPieceGeometry.js';
+export class ChessPieceRenderer {
+    constructor() {
+        this.geometry = new ChessPieceGeometry();
+    }
+    render(ctx, piece, cx, cy, cellSize, theme, scale = 1) {
+        const s = cellSize * 0.45 * scale;
+        const isWhite = piece.color === 'w';
+        const style = this.buildStyle(isWhite, theme);
+        const fill = this.createFill(ctx, s, style);
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+        ctx.beginPath();
+        ctx.ellipse(0, s * 0.87, s * 0.78, s * 0.17, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.lineWidth = Math.max(1.5, cellSize * 0.036);
+        if (piece.type === 'p') {
+            this.geometry.drawPawn(ctx, s, style, fill);
+        }
+        else if (piece.type === 'r') {
+            this.geometry.drawRook(ctx, s, style, fill);
+        }
+        else if (piece.type === 'n') {
+            this.geometry.drawKnight(ctx, s, style, fill);
+        }
+        else if (piece.type === 'b') {
+            this.geometry.drawBishop(ctx, s, style, fill);
+        }
+        else if (piece.type === 'q') {
+            this.geometry.drawQueen(ctx, s, style, fill);
+        }
+        else {
+            this.geometry.drawKing(ctx, s, style, fill);
+        }
+        ctx.restore();
+    }
+    buildStyle(isWhite, theme) {
+        if (isWhite) {
+            return {
+                bodyLight: '#fffdf5',
+                bodyMain: ColorUtils.mixHex('#fbf1c7', theme.whiteGlow, 0.1),
+                bodyDark: ColorUtils.mixHex('#d5c4a1', theme.whiteTrim, 0.18),
+                outline: '#181818',
+                innerDetail: '#181818',
+                accentTrim: theme.whiteTrim
+            };
+        }
+        return {
+            bodyLight: ColorUtils.mixHex('#3c3836', theme.blackTint, 0.42),
+            bodyMain: ColorUtils.mixHex('#1d2021', theme.blackTint, 0.48),
+            bodyDark: '#0f1011',
+            outline: '#121314',
+            innerDetail: ColorUtils.mixHex('#ebdbb2', theme.blackRim, 0.22),
+            accentTrim: theme.blackTrim
+        };
+    }
+    createFill(ctx, s, style) {
+        const grad = ctx.createLinearGradient(-s * 0.65, -s * 0.65, s * 0.7, s * 0.85);
+        grad.addColorStop(0, style.bodyLight);
+        grad.addColorStop(0.55, style.bodyMain);
+        grad.addColorStop(1, style.bodyDark);
+        return grad;
+    }
+}
+//# sourceMappingURL=ChessPieceRenderer.js.map

@@ -1,0 +1,175 @@
+import { GameHelpModal } from '../../portal/ui/GameHelpModal.js';
+import { BoardRenderer } from './renderers/BoardRenderer.js';
+import { PieceRenderer } from './renderers/PieceRenderer.js';
+import { TetrisGame } from './TetrisGame.js';
+export class TetrisModule {
+    constructor() {
+        this.id = 'tetris';
+        this.title = 'Тетрис';
+        this.description = '';
+        this.icon = '';
+        this.available = true;
+        this.game = null;
+        this.helpModal = null;
+    }
+    renderIcon(container) {
+        const canvas = document.createElement('canvas');
+        canvas.className = 'game-card-icon-canvas';
+        const dpr = window.devicePixelRatio || 1;
+        const cols = 6;
+        const rows = 6;
+        const cellSize = Math.round((128 * dpr) / cols);
+        const size = cellSize * cols;
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+            const boardRenderer = new BoardRenderer();
+            boardRenderer.render(ctx, size, size, cols, rows, cellSize, 1, null);
+            const pieceRenderer = new PieceRenderer();
+            pieceRenderer.renderPieceBlocks(ctx, [
+                { x: 0, y: 5 },
+                { x: 1, y: 5 },
+                { x: 2, y: 5 },
+                { x: 1, y: 4 }
+            ], 'L', cellSize, 0.9, 0.7, 0, true);
+            pieceRenderer.renderPieceBlocks(ctx, [
+                { x: 3, y: 5 },
+                { x: 4, y: 5 },
+                { x: 4, y: 4 },
+                { x: 5, y: 4 }
+            ], 'S', cellSize, 0.9, 0.7, 0, true);
+            pieceRenderer.renderPieceBlocks(ctx, [
+                { x: 2, y: 1 },
+                { x: 1, y: 2 },
+                { x: 2, y: 2 },
+                { x: 3, y: 2 }
+            ], 'T', cellSize, 1.4, 1.15, 0, true);
+        }
+        container.appendChild(canvas);
+    }
+    mount(container, context) {
+        const initialBest = context?.stats?.user.best_score ?? 0;
+        const app = document.createElement('div');
+        app.className = 'tetris-app';
+        const layout = document.createElement('div');
+        layout.className = 'tetris-layout';
+        const canvas = document.createElement('canvas');
+        canvas.className = 'tetris-canvas';
+        const side = document.createElement('aside');
+        side.className = 'tetris-side';
+        const nextBox = document.createElement('div');
+        nextBox.className = 'tetris-panel';
+        const nextTitle = document.createElement('span');
+        nextTitle.className = 'tetris-panel-label';
+        nextTitle.textContent = 'Далее';
+        const nextCanvas = document.createElement('canvas');
+        nextCanvas.className = 'tetris-next-canvas';
+        nextBox.append(nextTitle, nextCanvas);
+        const statsBox = document.createElement('div');
+        statsBox.className = 'tetris-panel tetris-stats';
+        const scoreEl = this.createStatRow(statsBox, 'Счёт');
+        const bestEl = this.createStatRow(statsBox, 'Рекорд');
+        bestEl.textContent = initialBest.toString();
+        const levelEl = this.createStatRow(statsBox, 'Уровень');
+        const linesEl = this.createStatRow(statsBox, 'Линии');
+        side.append(nextBox, statsBox);
+        layout.append(canvas, side);
+        const restartBtn = document.createElement('button');
+        restartBtn.type = 'button';
+        restartBtn.className = 'tetris-restart-btn hidden';
+        restartBtn.textContent = 'Играть снова';
+        app.append(layout, restartBtn);
+        container.appendChild(app);
+        this.game = new TetrisGame(canvas, nextCanvas, scoreEl, bestEl, levelEl, linesEl, restartBtn, initialBest, (score, level, lines) => {
+            if (context) {
+                void context.onGameOver({ score, level, lines }).then(updated => {
+                    if (updated && this.game) {
+                        this.game.setBestScore(updated.user.best_score);
+                    }
+                });
+            }
+        });
+        const infoBtn = document.createElement('button');
+        infoBtn.type = 'button';
+        infoBtn.className = 'game-modal-action-btn';
+        infoBtn.title = 'Правила игры';
+        infoBtn.setAttribute('aria-label', 'Правила игры');
+        infoBtn.textContent = '?';
+        this.helpModal = new GameHelpModal(app, 'Правила: Тетрис', this.createHelpEntries(), isOpen => {
+            this.game?.setPaused(isOpen);
+            infoBtn.classList.toggle('active', isOpen);
+        });
+        infoBtn.addEventListener('click', () => {
+            if (this.helpModal?.isOpen()) {
+                this.helpModal.close();
+            }
+            else {
+                this.helpModal?.open();
+            }
+        });
+        const extraActions = document.getElementById('game-modal-extra-actions');
+        if (extraActions) {
+            extraActions.appendChild(infoBtn);
+        }
+        this.game.start();
+    }
+    unmount() {
+        if (this.game) {
+            this.game.destroy();
+            this.game = null;
+        }
+        this.helpModal = null;
+    }
+    createStatRow(parent, label) {
+        const row = document.createElement('div');
+        row.className = 'tetris-stat-row';
+        const title = document.createElement('span');
+        title.className = 'tetris-panel-label';
+        title.textContent = label;
+        const value = document.createElement('strong');
+        value.className = 'tetris-stat-value';
+        value.textContent = '0';
+        row.append(title, value);
+        parent.appendChild(row);
+        return value;
+    }
+    createHelpEntries() {
+        return [
+            {
+                section: 'Управление на клавиатуре',
+                name: 'Сдвиг и поворот',
+                stats: '← → / A D • ↑ / W / X / Z',
+                description: 'Перемещение фигуры по горизонтали и вращение по или против часовой стрелки.',
+                render: (ctx, size) => {
+                    const pieceRenderer = new PieceRenderer();
+                    const cell = size / 4;
+                    pieceRenderer.renderPieceBlocks(ctx, [
+                        { x: 1.5, y: 1 },
+                        { x: 0.5, y: 2 },
+                        { x: 1.5, y: 2 },
+                        { x: 2.5, y: 2 }
+                    ], 'T', cell, 1.2, 1, 0, true);
+                }
+            },
+            {
+                name: 'Ускорение и сброс',
+                stats: '↓ / S — ускорить • Пробел — сброс',
+                description: 'Мягкое падение даёт +1 очко за клетку, мгновенный сброс — +2 очка за клетку.'
+            },
+            {
+                section: 'Жесты на сенсорном экране',
+                name: 'Свайпы и нажатия',
+                stats: 'Тап / свайп вверх — поворот',
+                description: 'Свайп влево/вправо двигает фигуру, вниз — ускоряет, быстрый резкий свайп вниз — мгновенно сбрасывает.'
+            },
+            {
+                section: 'Очки и уровни',
+                name: 'Сбор линий',
+                stats: '100 / 300 / 500 / 800 × уровень',
+                description: 'Каждые 10 убранных линий повышают уровень и ускоряют падение фигур.'
+            }
+        ];
+    }
+}
+//# sourceMappingURL=TetrisModule.js.map

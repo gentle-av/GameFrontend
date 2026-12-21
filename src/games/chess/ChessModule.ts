@@ -1,5 +1,5 @@
-import { GameHelpModal, HelpEntry } from '../../portal/GameHelpModal.js';
-import { GameModule, GameRuntimeContext } from '../../portal/GameModule.js';
+import { GameModule, GameRuntimeContext } from '../../portal/core/GameModule.js';
+import { GameHelpModal, HelpEntry } from '../../portal/ui/GameHelpModal.js';
 import { ChessGame } from './ChessGame.js';
 import { MAX_CHESS_LEVEL } from './core/ChessLevels.js';
 import { CHESS_PALETTES } from './core/ChessTheme.js';

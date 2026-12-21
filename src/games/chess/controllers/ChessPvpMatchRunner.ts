@@ -1,8 +1,8 @@
 import { ChessRules } from '../core/ChessRules.js';
+import { ChessSessionNavigator } from '../core/ChessSessionNavigator.js';
 import { ChessMove, GameOutcome, PieceColor, PvpMatch } from '../core/Types.js';
 import { ChessPvpService } from '../pvp/ChessPvpService.js';
 import { ChessBoardAnimator } from '../renderers/ChessBoardAnimator.js';
-import { ChessSessionNavigator } from './ChessSessionNavigator.js';
 
 export class ChessPvpMatchRunner {
   private pvpMatch: PvpMatch | null = null;

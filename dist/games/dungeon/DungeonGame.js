@@ -1,0 +1,126 @@
+import { DungeonWorld } from './core/DungeonWorld.js';
+import { InputController } from './input/InputController.js';
+import { GameRenderer } from './renderers/GameRenderer.js';
+export class DungeonGame {
+    constructor(canvas, hpElement, statsElement, floorElement, scoreElement, bestScoreElement, restartButton, initialBestScore = 0, onGameOver) {
+        this.bestScore = 0;
+        this.inputController = null;
+        this.rafId = null;
+        this.stepAnimStart = 0;
+        this.stepAnimDurationMs = 135;
+        this.deathStartTime = 0;
+        this.deathDurationMs = 4500;
+        this.descentStartTime = 0;
+        this.descentDurationMs = 360;
+        this.isPaused = false;
+        this.hpElement = hpElement;
+        this.statsElement = statsElement;
+        this.floorElement = floorElement;
+        this.scoreElement = scoreElement;
+        this.bestScoreElement = bestScoreElement;
+        this.restartButton = restartButton;
+        this.bestScore = initialBestScore;
+        this.onGameOverCallback = onGameOver;
+        this.world = new DungeonWorld();
+        this.renderer = new GameRenderer(canvas, this.world.cols, this.world.rows);
+        this.inputController = new InputController(action => this.handleAction(action), canvas, (factor, reset) => this.renderer.adjustZoom(factor, reset));
+        this.restartButton.addEventListener('click', () => this.start());
+    }
+    setBestScore(best) {
+        this.bestScore = Math.max(this.bestScore, best);
+        this.bestScoreElement.textContent = this.bestScore.toString();
+    }
+    setPaused(paused) {
+        this.isPaused = paused;
+    }
+    destroy() {
+        if (this.rafId !== null) {
+            cancelAnimationFrame(this.rafId);
+            this.rafId = null;
+        }
+        this.inputController?.destroy();
+    }
+    start() {
+        this.world.reset();
+        this.stepAnimStart = 0;
+        this.deathStartTime = 0;
+        this.descentStartTime = 0;
+        this.restartButton.classList.add('hidden');
+        this.updateHud();
+        this.startLoop();
+    }
+    startLoop() {
+        if (this.rafId !== null) {
+            cancelAnimationFrame(this.rafId);
+        }
+        this.rafId = requestAnimationFrame(now => this.frame(now));
+    }
+    frame(now) {
+        const moveProgress = this.stepAnimStart > 0
+            ? Math.min(1, (now - this.stepAnimStart) / this.stepAnimDurationMs)
+            : 1;
+        let descentProgress = 0;
+        if (this.descentStartTime > 0) {
+            const descentDelay = this.stepAnimDurationMs * 0.55;
+            const elapsedAfterStep = Math.max(0, now - this.descentStartTime - descentDelay);
+            descentProgress = Math.min(1, elapsedAfterStep / this.descentDurationMs);
+            if (descentProgress >= 1) {
+                this.descentStartTime = 0;
+                this.stepAnimStart = 0;
+                this.world.completeFloorDescent(now);
+                this.updateHud();
+                descentProgress = 0;
+            }
+        }
+        const deathProgress = this.world.isGameOver() && this.deathStartTime > 0
+            ? Math.min(1, (now - this.deathStartTime) / this.deathDurationMs)
+            : 0;
+        this.renderer.render(this.world, moveProgress, now, deathProgress, descentProgress);
+        if (!this.world.isGameOver() || deathProgress < 1) {
+            this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
+        }
+        else {
+            this.rafId = null;
+        }
+    }
+    handleAction(action) {
+        if (this.isPaused || this.world.isGameOver() || this.descentStartTime > 0) {
+            return;
+        }
+        const now = performance.now();
+        const acted = this.world.performAction(action, now);
+        if (!acted) {
+            return;
+        }
+        this.stepAnimStart = now;
+        if (this.world.isReadyToDescend()) {
+            this.descentStartTime = now;
+            if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+                navigator.vibrate([15, 25, 20]);
+            }
+        }
+        this.updateHud();
+        if (this.world.isGameOver()) {
+            this.deathStartTime = now;
+            this.restartButton.classList.remove('hidden');
+            this.onGameOverCallback?.(this.world.getScore(), this.world.getFloor());
+            if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+                navigator.vibrate([45, 30, 85]);
+            }
+        }
+    }
+    updateHud() {
+        const player = this.world.getPlayer();
+        const currentScore = this.world.getScore();
+        if (currentScore > this.bestScore) {
+            this.bestScore = currentScore;
+        }
+        const keyTag = player.hasKey ? ' • 🔑' : '';
+        this.hpElement.textContent = `${player.hp}/${player.maxHp}`;
+        this.statsElement.textContent = `⚔${player.atk} 🛡${player.def}${keyTag}`;
+        this.floorElement.textContent = this.world.getFloor().toString();
+        this.scoreElement.textContent = currentScore.toString();
+        this.bestScoreElement.textContent = this.bestScore.toString();
+    }
+}
+//# sourceMappingURL=DungeonGame.js.map

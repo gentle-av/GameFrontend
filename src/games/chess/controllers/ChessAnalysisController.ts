@@ -1,5 +1,6 @@
 import { ChessEngineApiClient } from '../api/ChessEngineApiClient.js';
 import { ChessRules } from '../core/ChessRules.js';
+import { ChessSessionNavigator } from '../core/ChessSessionNavigator.js';
 import {
   EngineAnalysisLine,
   HintArrow,
@@ -7,7 +8,6 @@ import {
   MoveQuality
 } from '../core/Types.js';
 import { ChessMoveScorer } from './ChessMoveScorer.js';
-import { ChessSessionNavigator } from '../core/ChessSessionNavigator.js';
 
 export interface AnalysisUiCallbacks {
   onSyncUi: () => void;
@@ -134,7 +134,7 @@ export class ChessAnalysisController {
     this.cancel();
     const gen = this.generation;
     const res = await this.client.analyzePosition(currentUci, 3, this.abortController?.signal);
-    if (gen !== this.generation || res.cancelled || !this.enabled) {
+    if (gen !== this.generation || res.error === 'ABORTED' || !this.enabled) {
       return;
     }
     const lines = res.lines.map((raw, idx) =>

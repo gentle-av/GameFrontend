@@ -5,7 +5,7 @@ import { ApiClient } from './core/http/ApiClient.js';
 import { ScrollbarAutoHide } from './core/utils/ScrollbarAutoHide.js';
 import { ArrowsModule } from './games/arrows/ArrowsModule.js';
 import { ChessModule } from './games/chess/ChessModule.js';
-import { ChessPvpService } from './games/chess/core/ChessPvpService.js';
+import { ChessPvpService } from './games/chess/pvp/ChessPvpService.js';
 import { ChessPvpBanner } from './games/chess/ui/ChessPvpBanner.js';
 import { DungeonModule } from './games/dungeon/DungeonModule.js';
 import { SnakeModule } from './games/snake/SnakeModule.js';
@@ -48,7 +48,7 @@ async function bootstrap(): Promise<void> {
   const authStore = new AuthSessionStore(api);
   const authModal = new AuthModal(authStore);
   const presenceTracker = new PresenceTracker(new PresenceApiClient(api));
-  const pvpService = new ChessPvpService(authStore);
+  const pvpService = new ChessPvpService(authStore, api);
   let portalRef: PortalApp | null = null;
   new ChessPvpBanner(pvpService, matchId => {
     void portalRef?.openPvpChessMatch(matchId);

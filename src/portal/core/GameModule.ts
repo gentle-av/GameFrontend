@@ -1,4 +1,4 @@
-import { ChessPvpService } from '../../games/chess/core/ChessPvpService.js';
+import { ChessPvpService } from '../../games/chess/pvp/ChessPvpService.js';
 import { GameStatsBundle, ScoreSubmission } from '../../stats/api/StatsApiClient.js';
 
 export interface GameRuntimeContext {

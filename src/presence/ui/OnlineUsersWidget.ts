@@ -1,4 +1,4 @@
-import { ChessPvpService } from '../../games/chess/core/ChessPvpService.js';
+import { ChessPvpService } from '../../games/chess/pvp/ChessPvpService.js';
 import { PresenceTracker } from '../core/PresenceTracker.js';
 import { OnlineUser } from '../core/PresenceTypes.js';
 import { PvpMatchesShortcut } from './PvpMatchesShortcut.js';
