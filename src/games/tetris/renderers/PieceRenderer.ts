@@ -1,3 +1,4 @@
+import { ColorUtils } from '../../../core/utils/ColorUtils.js';
 import { PIECE_PALETTES } from '../core/Tetromino.js';
 import { PiecePalette, Point, TetrominoType } from '../core/Types.js';
 
@@ -61,10 +62,10 @@ export class PieceRenderer {
       const x = block.x * cellSize + pad;
       const y = block.y * cellSize + pad;
       const radius = cellSize * 0.24;
-      ctx.fillStyle = this.hexToRgba(palette.main, 0.11);
+      ctx.fillStyle = ColorUtils.hexToRgba(palette.main, 0.11);
       this.roundRect(ctx, x, y, size, size, radius);
       ctx.fill();
-      ctx.strokeStyle = this.hexToRgba(palette.light, 0.34);
+      ctx.strokeStyle = ColorUtils.hexToRgba(palette.light, 0.34);
       ctx.lineWidth = Math.max(1.2, cellSize * 0.06);
       this.roundRect(ctx, x, y, size, size, radius);
       ctx.stroke();
@@ -72,52 +73,74 @@ export class PieceRenderer {
     ctx.restore();
   }
 
-  public renderLineClearWave(
+  public drawSingleBlock(
     ctx: CanvasRenderingContext2D,
-    lineY: number,
-    cells: (TetrominoType | null)[],
+    px: number,
+    py: number,
     cellSize: number,
-    progress: number
+    palette: PiecePalette,
+    pulse: number,
+    wave: number,
+    deathProgress: number,
+    flashMix: number = 0
   ): void {
-    const t = Math.min(1, Math.max(0, progress));
-    const cols = cells.length;
-    const center = (cols - 1) / 2;
+    const baseSize = cellSize * 0.88 * pulse;
+    const offset = (cellSize - baseSize) / 2;
+    const x = px + offset;
+    const y = py + offset;
+    const radius = Math.max(2, baseSize * 0.28);
     ctx.save();
-    for (let x = 0; x < cols; x++) {
-      const type = cells[x];
-      if (!type) {
-        continue;
-      }
-      const dist = Math.abs(x - center) / Math.max(1, center);
-      const localT = Math.min(1, Math.max(0, (t - dist * 0.22) / 0.78));
-      if (localT >= 1) {
-        continue;
-      }
-      const palette = PIECE_PALETTES[type];
-      const scale = 1 + Math.sin(localT * Math.PI) * 0.28 - localT * 0.85;
-      const lift = -Math.sin(localT * Math.PI) * cellSize * 0.35;
-      ctx.save();
-      ctx.globalAlpha = 1 - Math.pow(localT, 2);
-      this.drawSingleBlock(
-        ctx,
-        x * cellSize,
-        lineY * cellSize + lift,
-        cellSize,
-        palette,
-        Math.max(0.1, scale),
-        1,
-        0,
-        localT
-      );
-      ctx.restore();
-    }
-    const flashAlpha = Math.sin(t * Math.PI) * 0.65;
-    const flashGrad = ctx.createLinearGradient(0, lineY * cellSize, cols * cellSize, (lineY + 1) * cellSize);
-    flashGrad.addColorStop(0, 'rgba(251, 241, 199, 0)');
-    flashGrad.addColorStop(0.5, `rgba(251, 241, 199, ${flashAlpha})`);
-    flashGrad.addColorStop(1, 'rgba(251, 241, 199, 0)');
-    ctx.fillStyle = flashGrad;
-    ctx.fillRect(0, lineY * cellSize, cols * cellSize, cellSize);
+    ctx.fillStyle = '#1d2021';
+    this.roundRect(
+      ctx,
+      x - cellSize * 0.03,
+      y - cellSize * 0.03,
+      baseSize + cellSize * 0.06,
+      baseSize + cellSize * 0.06,
+      radius * 1.08
+    );
+    ctx.fill();
+    const cx = x + baseSize / 2;
+    const cy = y + baseSize / 2;
+    const grad = ctx.createRadialGradient(
+      cx - baseSize * 0.24,
+      cy - baseSize * 0.24,
+      baseSize * 0.06,
+      cx,
+      cy,
+      baseSize * 0.78
+    );
+    const lightCol = this.blendBlockColor(palette.light, deathProgress, flashMix);
+    const mainCol = this.blendBlockColor(palette.main, deathProgress, flashMix);
+    const darkCol = this.blendBlockColor(palette.dark, deathProgress, flashMix);
+    grad.addColorStop(0, lightCol);
+    grad.addColorStop(0.45, mainCol);
+    grad.addColorStop(1, darkCol);
+    ctx.fillStyle = grad;
+    this.roundRect(ctx, x, y, baseSize, baseSize, radius);
+    ctx.fill();
+    const coreScale = 0.46 + wave * 0.06;
+    const coreSize = baseSize * coreScale;
+    const coreOffset = (baseSize - coreSize) / 2;
+    ctx.fillStyle = this.blendBlockColor(palette.accent, deathProgress, flashMix);
+    ctx.globalAlpha *= 0.26 + Math.max(0, wave) * 0.14;
+    this.roundRect(ctx, x + coreOffset, y + coreOffset, coreSize, coreSize, radius * 0.65);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(251, 241, 199, 0.34)';
+    this.roundRect(
+      ctx,
+      x + baseSize * 0.14,
+      y + baseSize * 0.1,
+      baseSize * 0.56,
+      baseSize * 0.18,
+      radius * 0.5
+    );
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(251, 241, 199, 0.22)';
+    ctx.lineWidth = Math.max(1, cellSize * 0.045);
+    this.roundRect(ctx, x, y, baseSize, baseSize, radius);
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -151,102 +174,20 @@ export class PieceRenderer {
     ctx.restore();
   }
 
-  private drawSingleBlock(
-    ctx: CanvasRenderingContext2D,
-    px: number,
-    py: number,
-    cellSize: number,
-    palette: PiecePalette,
-    pulse: number,
-    wave: number,
-    deathProgress: number,
-    flashMix: number = 0
-  ): void {
-    const baseSize = cellSize * 0.88 * pulse;
-    const offset = (cellSize - baseSize) / 2;
-    const x = px + offset;
-    const y = py + offset;
-    const radius = Math.max(2, baseSize * 0.28);
-    ctx.save();
-    ctx.fillStyle = '#1d2021';
-    this.roundRect(ctx, x - cellSize * 0.03, y - cellSize * 0.03, baseSize + cellSize * 0.06, baseSize + cellSize * 0.06, radius * 1.08);
-    ctx.fill();
-    const cx = x + baseSize / 2;
-    const cy = y + baseSize / 2;
-    const grad = ctx.createRadialGradient(
-      cx - baseSize * 0.24,
-      cy - baseSize * 0.24,
-      baseSize * 0.06,
-      cx,
-      cy,
-      baseSize * 0.78
-    );
-    const lightCol = this.blendColor(palette.light, deathProgress, flashMix);
-    const mainCol = this.blendColor(palette.main, deathProgress, flashMix);
-    const darkCol = this.blendColor(palette.dark, deathProgress, flashMix);
-    grad.addColorStop(0, lightCol);
-    grad.addColorStop(0.45, mainCol);
-    grad.addColorStop(1, darkCol);
-    ctx.fillStyle = grad;
-    this.roundRect(ctx, x, y, baseSize, baseSize, radius);
-    ctx.fill();
-    const coreScale = 0.46 + wave * 0.06;
-    const coreSize = baseSize * coreScale;
-    const coreOffset = (baseSize - coreSize) / 2;
-    ctx.fillStyle = this.blendColor(palette.accent, deathProgress, flashMix);
-    ctx.globalAlpha *= 0.26 + Math.max(0, wave) * 0.14;
-    this.roundRect(ctx, x + coreOffset, y + coreOffset, coreSize, coreSize, radius * 0.65);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = 'rgba(251, 241, 199, 0.34)';
-    this.roundRect(
-      ctx,
-      x + baseSize * 0.14,
-      y + baseSize * 0.1,
-      baseSize * 0.56,
-      baseSize * 0.18,
-      radius * 0.5
-    );
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(251, 241, 199, 0.22)';
-    ctx.lineWidth = Math.max(1, cellSize * 0.045);
-    this.roundRect(ctx, x, y, baseSize, baseSize, radius);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  private blendColor(hex: string, deathProgress: number, flashMix: number): string {
-    const clean = hex.replace('#', '');
-    const num = parseInt(clean, 16);
-    let r = (num >> 16) & 255;
-    let g = (num >> 8) & 255;
-    let b = num & 255;
-    if (deathProgress > 0) {
-      const t = Math.min(1, Math.max(0, deathProgress));
-      const luma = r * 0.299 + g * 0.587 + b * 0.114;
-      const ashR = luma * 0.42 + 65;
-      const ashG = luma * 0.4 + 60;
-      const ashB = luma * 0.38 + 54;
-      r = Math.round(r + (ashR - r) * t);
-      g = Math.round(g + (ashG - g) * t);
-      b = Math.round(b + (ashB - b) * t);
+  private blendBlockColor(hex: string, deathProgress: number, flashMix: number): string {
+    const ashed = ColorUtils.blendToAsh(hex, deathProgress, 0.44);
+    if (flashMix <= 0) {
+      return ashed;
     }
-    if (flashMix > 0) {
-      const f = Math.min(1, Math.max(0, flashMix));
-      r = Math.round(r + (251 - r) * f);
-      g = Math.round(g + (241 - g) * f);
-      b = Math.round(b + (199 - b) * f);
+    const nums = ashed.match(/\d+/g);
+    if (!nums || nums.length < 3) {
+      return ashed;
     }
+    const f = Math.min(1, Math.max(0, flashMix));
+    const r = Math.round(Number(nums[0]) + (251 - Number(nums[0])) * f);
+    const g = Math.round(Number(nums[1]) + (241 - Number(nums[1])) * f);
+    const b = Math.round(Number(nums[2]) + (199 - Number(nums[2])) * f);
     return `rgb(${r}, ${g}, ${b})`;
-  }
-
-  private hexToRgba(hex: string, alpha: number): string {
-    const clean = hex.replace('#', '');
-    const num = parseInt(clean, 16);
-    const r = (num >> 16) & 255;
-    const g = (num >> 8) & 255;
-    const b = num & 255;
-    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
   }
 
   private roundRect(
