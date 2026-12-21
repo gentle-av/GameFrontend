@@ -1,3 +1,4 @@
+import { ColorUtils } from '../../../core/utils/ColorUtils.js';
 import { LevelPalette, Point } from '../core/Types.js';
 
 export class SnakeBodyRenderer {
@@ -31,7 +32,7 @@ export class SnakeBodyRenderer {
       const y = points[0].y * gridSize + half;
       const r = this.getSegmentRadius(0, visualLength, gridSize, phase, deathProgress);
       this.drawSingleShadow(ctx, x, y, r, gridSize, deathProgress);
-      ctx.fillStyle = this.blendToAsh(palette.body, deathProgress, 0.35);
+      ctx.fillStyle = ColorUtils.blendToAsh(palette.body, deathProgress, 0.35);
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
@@ -62,7 +63,7 @@ export class SnakeBodyRenderer {
       const r2 = this.getSegmentRadius(i - 1, visualLength, gridSize, phase, deathProgress);
       const rawColor = this.getSegmentColor(i, visualLength, palette, phase);
       const waveFade = this.getSegmentDeathFactor(i, total, deathProgress);
-      ctx.fillStyle = this.blendToAsh(rawColor, waveFade, 0.36);
+      ctx.fillStyle = ColorUtils.blendToAsh(rawColor, waveFade, 0.36);
       this.drawTaperedCapsule(
         ctx,
         current.x * gridSize + half,
@@ -98,7 +99,7 @@ export class SnakeBodyRenderer {
       const r2 = this.getSegmentRadius(i - 1, visualLength, gridSize, phase, deathProgress) * 0.4;
       const ridgeBase = visualLength >= 16 ? '#fbf1c7' : palette.head;
       const waveFade = this.getSegmentDeathFactor(i, total, deathProgress);
-      ctx.fillStyle = this.blendToAsh(ridgeBase, waveFade, 0.52);
+      ctx.fillStyle = ColorUtils.blendToAsh(ridgeBase, waveFade, 0.52);
       this.drawTaperedCapsule(
         ctx,
         current.x * gridSize + half + ridgeShift,
@@ -122,26 +123,6 @@ export class SnakeBodyRenderer {
     const normalizedPos = total > 1 ? index / (total - 1) : 0;
     const delayed = deathProgress * 1.35 - normalizedPos * 0.35;
     return Math.min(1, Math.max(0, delayed));
-  }
-
-  private blendToAsh(hex: string, factor: number, shade: number): string {
-    const t = Math.min(1, Math.max(0, factor));
-    const clean = hex.replace('#', '');
-    const num = parseInt(clean, 16);
-    const r = (num >> 16) & 255;
-    const g = (num >> 8) & 255;
-    const b = num & 255;
-    if (t <= 0) {
-      return `rgb(${r}, ${g}, ${b})`;
-    }
-    const luma = r * 0.299 + g * 0.587 + b * 0.114;
-    const ashR = luma * 0.42 + 146 * shade;
-    const ashG = luma * 0.4 + 131 * shade;
-    const ashB = luma * 0.38 + 116 * shade;
-    const outR = Math.round(r + (ashR - r) * t);
-    const outG = Math.round(g + (ashG - g) * t);
-    const outB = Math.round(b + (ashB - b) * t);
-    return `rgb(${outR}, ${outG}, ${outB})`;
   }
 
   private drawSingleShadow(
@@ -291,7 +272,7 @@ export class SnakeBodyRenderer {
       ctx.translate(cx, cy);
       ctx.rotate(angle);
       if (i % 2 === 1) {
-        ctx.fillStyle = this.blendToAsh('#282828', waveFade, 0.25);
+        ctx.fillStyle = ColorUtils.blendToAsh('#282828', waveFade, 0.25);
         ctx.beginPath();
         ctx.moveTo(radius * 0.55, 0);
         ctx.lineTo(0, radius * 0.48);
@@ -301,7 +282,7 @@ export class SnakeBodyRenderer {
         ctx.fill();
       }
       if (visualLength >= 16 && i % 2 === 0) {
-        ctx.fillStyle = this.blendToAsh(palette.accent, waveFade, 0.45);
+        ctx.fillStyle = ColorUtils.blendToAsh(palette.accent, waveFade, 0.45);
         [-1, 1].forEach(side => {
           ctx.beginPath();
           ctx.moveTo(radius * 0.15, side * radius * 0.85);
