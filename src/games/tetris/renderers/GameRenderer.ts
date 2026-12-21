@@ -3,6 +3,8 @@ import { PIECE_PALETTES, Tetromino } from '../core/Tetromino.js';
 import { ClearingLine, Point, TetrominoType } from '../core/Types.js';
 import { BoardRenderer } from './BoardRenderer.js';
 import { GameOverRenderer } from './GameOverRenderer.js';
+import { LineClearRenderer } from './LineClearRenderer.js';
+import { NextPieceRenderer } from './NextPieceRenderer.js';
 import { PieceRenderer } from './PieceRenderer.js';
 
 export class GameRenderer {
@@ -15,6 +17,8 @@ export class GameRenderer {
   private cellSize: number = 28;
   private boardRenderer: BoardRenderer;
   private pieceRenderer: PieceRenderer;
+  private lineClearRenderer: LineClearRenderer;
+  private nextPieceRenderer: NextPieceRenderer;
   private gameOverRenderer: GameOverRenderer;
   private dropImpactTimer: number = 0;
   private dropImpactBlocks: Point[] = [];
@@ -31,6 +35,8 @@ export class GameRenderer {
     this.nextCtx = nextCtx;
     this.boardRenderer = new BoardRenderer();
     this.pieceRenderer = new PieceRenderer();
+    this.lineClearRenderer = new LineClearRenderer(this.pieceRenderer);
+    this.nextPieceRenderer = new NextPieceRenderer(this.pieceRenderer);
     this.gameOverRenderer = new GameOverRenderer();
     this.setupResolution();
     window.addEventListener('resize', () => this.setupResolution());
@@ -91,7 +97,7 @@ export class GameRenderer {
     this.renderLockedGrid(board, phase, deathProgress);
     if (clearingLines.length > 0) {
       clearingLines.forEach(line => {
-        this.pieceRenderer.renderLineClearWave(this.ctx, line.y, line.cells, this.cellSize, clearProgress);
+        this.lineClearRenderer.render(this.ctx, line.y, line.cells, this.cellSize, clearProgress);
       });
     }
     if (activePiece && !isDead && clearingLines.length === 0) {
@@ -134,7 +140,7 @@ export class GameRenderer {
       );
     }
     this.ctx.restore();
-    this.renderNextPreview(nextType, phase);
+    this.nextPieceRenderer.render(this.nextCtx, this.nextCanvas.width, nextType, phase);
   }
 
   private renderLockedGrid(board: Board, phase: number, deathProgress: number): void {
@@ -162,33 +168,6 @@ export class GameRenderer {
         true
       );
     });
-  }
-
-  private renderNextPreview(type: TetrominoType, phase: number): void {
-    const size = this.nextCanvas.width;
-    this.nextCtx.clearRect(0, 0, size, size);
-    const previewCell = size / 4.6;
-    const temp = new Tetromino(type, 0, 0);
-    const blocks = temp.getLocalBlocks();
-    const minX = Math.min(...blocks.map(b => b.x));
-    const maxX = Math.max(...blocks.map(b => b.x));
-    const minY = Math.min(...blocks.map(b => b.y));
-    const maxY = Math.max(...blocks.map(b => b.y));
-    const spanX = maxX - minX + 1;
-    const spanY = maxY - minY + 1;
-    const offsetX = (4.6 - spanX) / 2 - minX;
-    const offsetY = (4.6 - spanY) / 2 - minY;
-    const centered = blocks.map(b => ({ x: b.x + offsetX, y: b.y + offsetY }));
-    this.pieceRenderer.renderPieceBlocks(
-      this.nextCtx,
-      centered,
-      type,
-      previewCell,
-      phase,
-      1.1,
-      0,
-      true
-    );
   }
 
   private applyImpactShake(deathProgress: number, isDead: boolean): void {
