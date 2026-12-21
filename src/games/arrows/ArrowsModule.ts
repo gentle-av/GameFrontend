@@ -1,251 +1,150 @@
-import { GameHelpModal, HelpEntry } from '../../portal/GameHelpModal.js';
-import { GameModule, GameRuntimeContext } from '../../portal/GameModule.js';
-import { ArrowsGame } from './ArrowsGame.js';
-import { ARROW_PALETTES } from './core/ArrowsGenerator.js';
-import { ArrowEntity } from './core/Types.js';
-import { ArrowEntityRenderer } from './renderers/ArrowsEntityRenderer.js';
+import { ArrowsWorld } from './core/ArrowsWorld.js';
+import { FloatingHint } from './core/Types.js';
+import { ArrowBodyRenderer } from './renderers/ArrowBodyRenderer.js';
 import { ArrowsBoardRenderer } from './renderers/ArrowsBoardRenderer.js';
+import { PortalRenderer } from './renderers/PortalRenderer.js';
 
-export class ArrowsModule implements GameModule {
-  public readonly id = 'arrows';
-  public readonly title = 'Стрелки';
-  public readonly description = '';
-  public readonly icon = '';
-  public readonly available = true;
-  private game: ArrowsGame | null = null;
-  private helpModal: GameHelpModal | null = null;
+export class ArrowsGameRenderer {
+  private canvas: HTMLCanvasElement;
+  private ctx: CanvasRenderingContext2D;
+  private cellSize: number = 32;
+  private boardRenderer: ArrowsBoardRenderer;
+  private arrowRenderer: ArrowBodyRenderer;
+  private portalRenderer: PortalRenderer;
 
-  public renderIcon(container: HTMLElement): void {
-    const canvas = document.createElement('canvas');
-    canvas.className = 'game-card-icon-canvas';
-    const dpr = window.devicePixelRatio || 1;
-    const gridCount = 6;
-    const cellSize = Math.round((128 * dpr) / gridCount);
-    const size = cellSize * gridCount;
-    canvas.width = size;
-    canvas.height = size;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      const boardRenderer = new ArrowsBoardRenderer();
-      boardRenderer.render(ctx, size, gridCount, cellSize, 1);
-      const arrowRenderer = new ArrowEntityRenderer();
-      const samples: ArrowEntity[] = [
-        {
-          id: 1,
-          cells: [
-            { x: 4, y: 1 },
-            { x: 3, y: 1 },
-            { x: 2, y: 1 },
-            { x: 2, y: 2 }
-          ],
-          headDir: 'RIGHT',
-          mechanic: 'NORMAL',
-          palette: ARROW_PALETTES[0],
-          state: 'IDLE',
-          escapeDir: 'RIGHT',
-          escapeWaypoints: [],
-          escapeDistance: 8,
-          escapeProgress: 0,
-          blockedProgress: 0,
-          blockedMaxSteps: 0,
-          blockedWaypoints: [],
-          blockedHitPoint: null
-        },
-        {
-          id: 2,
-          cells: [
-            { x: 1, y: 4 },
-            { x: 1, y: 3 },
-            { x: 2, y: 3 },
-            { x: 3, y: 3 },
-            { x: 3, y: 4 }
-          ],
-          headDir: 'DOWN',
-          mechanic: 'NORMAL',
-          palette: ARROW_PALETTES[1],
-          state: 'IDLE',
-          escapeDir: 'DOWN',
-          escapeWaypoints: [],
-          escapeDistance: 8,
-          escapeProgress: 0,
-          blockedProgress: 0,
-          blockedMaxSteps: 0,
-          blockedWaypoints: [],
-          blockedHitPoint: null
-        }
-      ];
-      samples.forEach(item => {
-        arrowRenderer.render(ctx, item, [item.cells], cellSize, 1.1, 0);
-      });
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+    const context = canvas.getContext('2d', { alpha: false });
+    if (!context) {
+      throw new Error('2D context unavailable');
     }
-    container.appendChild(canvas);
+    this.ctx = context;
+    this.boardRenderer = new ArrowsBoardRenderer();
+    this.arrowRenderer = new ArrowBodyRenderer();
+    this.portalRenderer = new PortalRenderer();
+    this.setupResolution();
+    window.addEventListener('resize', () => this.setupResolution());
   }
 
-  public mount(container: HTMLElement, context?: GameRuntimeContext): void {
-    const initialBest = context?.stats?.user.best_score ?? 0;
-    const app = document.createElement('div');
-    app.className = 'arrows-app';
-    const hud = document.createElement('div');
-    hud.className = 'arrows-hud';
-    const livesEl = this.createStatBox(hud, 'Жизни').value;
-    const levelEl = this.createStatBox(hud, 'Уровень').value;
-    const timerStat = this.createStatBox(hud, 'Время');
-    timerStat.box.classList.add('hidden');
-    const scoreEl = this.createStatBox(hud, 'Счёт').value;
-    const bestEl = this.createStatBox(hud, 'Рекорд').value;
-    bestEl.textContent = initialBest.toString();
-    const gameArea = document.createElement('div');
-    gameArea.className = 'arrows-game-area';
-    const canvas = document.createElement('canvas');
-    canvas.className = 'arrows-canvas';
-    gameArea.appendChild(canvas);
-    const restartBtn = document.createElement('button');
-    restartBtn.type = 'button';
-    restartBtn.className = 'arrows-restart-btn hidden';
-    restartBtn.textContent = 'Играть снова';
-    app.append(hud, gameArea, restartBtn);
-    container.appendChild(app);
-    this.game = new ArrowsGame(
-      canvas,
-      hud,
-      timerStat.box,
-      timerStat.value,
-      livesEl,
-      levelEl,
-      scoreEl,
-      bestEl,
-      restartBtn,
-      initialBest,
-      (score, level, lines) => {
-        if (context) {
-          void context.onGameOver({ score, level, lines }).then(updated => {
-            if (updated && this.game) {
-              this.game.setBestScore(updated.user.best_score);
-            }
-          });
-        }
-      }
+  private setupResolution(): void {
+    const rect = this.canvas.getBoundingClientRect();
+    const displaySize = rect.width > 0 ? rect.width : 420;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const pixelSize = Math.round(displaySize * dpr);
+    if (this.canvas.width !== pixelSize || this.canvas.height !== pixelSize) {
+      this.canvas.width = pixelSize;
+      this.canvas.height = pixelSize;
+    }
+  }
+
+  public render(world: ArrowsWorld, now: number, deathProgress: number): void {
+    const gridSize = world.getGridSize();
+    this.cellSize = this.canvas.width / gridSize;
+    const phase = now / 1000;
+    this.ctx.save();
+    if (deathProgress > 0 && deathProgress < 0.14) {
+      const intensity = (1 - deathProgress / 0.14) * this.cellSize * 0.35;
+      this.ctx.translate(
+        Math.cos(deathProgress * 180) * intensity,
+        Math.sin(deathProgress * 220) * intensity
+      );
+    }
+    this.boardRenderer.render(
+      this.ctx,
+      this.canvas.width,
+      gridSize,
+      this.cellSize,
+      world.getLevel()
     );
-    const infoBtn = document.createElement('button');
-    infoBtn.type = 'button';
-    infoBtn.className = 'game-modal-action-btn';
-    infoBtn.title = 'Правила игры';
-    infoBtn.setAttribute('aria-label', 'Правила игры');
-    infoBtn.textContent = '?';
-    this.helpModal = new GameHelpModal(app, 'Правила: Стрелки', this.createHelpEntries(), isOpen => {
-      this.game?.setPaused(isOpen);
-      infoBtn.classList.toggle('active', isOpen);
-    });
-    infoBtn.addEventListener('click', () => {
-      if (this.helpModal?.isOpen()) {
-        this.helpModal.close();
-      } else {
-        this.helpModal?.open();
-      }
-    });
-    const extraActions = document.getElementById('game-modal-extra-actions');
-    if (extraActions) {
-      extraActions.appendChild(infoBtn);
+    this.portalRenderer.render(this.ctx, world.getPortals(), this.cellSize, phase);
+    const arrows = world.getArrows();
+    for (let i = 0; i < arrows.length; i++) {
+      const arrow = arrows[i];
+      const segments = world.getRenderSegments(arrow);
+      this.arrowRenderer.render(this.ctx, arrow, segments, this.cellSize, phase, deathProgress);
     }
-    this.game.start();
-  }
-
-  public unmount(): void {
-    if (this.game) {
-      this.game.destroy();
-      this.game = null;
+    this.renderHints(world.getHints(), now);
+    if (deathProgress > 0) {
+      this.renderGameOver(
+        world.getLevel(),
+        world.getScore(),
+        world.getDeathReason(),
+        deathProgress
+      );
     }
-    this.helpModal = null;
+    this.ctx.restore();
   }
 
-  private createStatBox(parent: HTMLElement, label: string): { box: HTMLElement; value: HTMLElement } {
-    const box = document.createElement('div');
-    box.className = 'arrows-stat';
-    const title = document.createElement('span');
-    title.className = 'arrows-stat-label';
-    title.textContent = label;
-    const value = document.createElement('strong');
-    value.className = 'arrows-stat-value';
-    value.textContent = '0';
-    box.append(title, value);
-    parent.appendChild(box);
-    return { box, value };
+  private renderHints(hints: FloatingHint[], now: number): void {
+    if (hints.length === 0) {
+      return;
+    }
+    this.ctx.save();
+    this.ctx.textAlign = 'center';
+    this.ctx.textBaseline = 'middle';
+    const fontSize = Math.max(12, Math.round(this.cellSize * 0.48));
+    this.ctx.font = `800 ${fontSize}px system-ui, sans-serif`;
+    this.ctx.lineWidth = Math.max(2.5, this.cellSize * 0.1);
+    this.ctx.strokeStyle = '#1d2021';
+    for (let i = 0; i < hints.length; i++) {
+      const hint = hints[i];
+      const t = Math.min(1, Math.max(0, (now - hint.startTime) / hint.durationMs));
+      const cx = (hint.x + 0.5) * this.cellSize;
+      const cy = (hint.y + 0.3 - t * 0.9) * this.cellSize;
+      this.ctx.globalAlpha = 1 - t * t;
+      this.ctx.strokeText(hint.text, cx, cy);
+      this.ctx.fillStyle = hint.color;
+      this.ctx.fillText(hint.text, cx, cy);
+    }
+    this.ctx.restore();
   }
 
-  private createHelpEntries(): HelpEntry[] {
-    const renderer = new ArrowEntityRenderer();
-    const renderPreview = (
-      ctx: CanvasRenderingContext2D,
-      size: number,
-      mechanic: ArrowEntity['mechanic'],
-      paletteIdx: number
-    ): void => {
-      const cell = size / 3;
-      const palette =
-        mechanic === 'BONUS'
-          ? { id: 'bonus_gold', main: '#fabd2f', light: '#fbf1c7', dark: '#fe8019' }
-          : ARROW_PALETTES[paletteIdx];
-      const sample: ArrowEntity = {
-        id: 1,
-        cells: [
-          { x: 2, y: 1 },
-          { x: 1, y: 1 },
-          { x: 0, y: 1 }
-        ],
-        headDir: 'RIGHT',
-        mechanic,
-        palette,
-        state: 'IDLE',
-        escapeDir: 'RIGHT',
-        escapeWaypoints: [],
-        escapeDistance: 5,
-        escapeProgress: 0,
-        blockedProgress: 0,
-        blockedMaxSteps: 0,
-        blockedWaypoints: [],
-        blockedHitPoint: null
-      };
-      renderer.render(ctx, sample, [sample.cells], cell, 1, 0);
-    };
-    return [
-      {
-        section: 'Базовые правила',
-        name: 'Вывод стрелок',
-        stats: 'Клик / тап • 3 жизни на уровень',
-        description: 'Нажимай на стрелки со свободным путём перед головой. Столкновение отнимает жизнь.',
-        render: (ctx, size) => renderPreview(ctx, size, 'NORMAL', 0)
-      },
-      {
-        section: 'Усложнённые механики',
-        name: 'Бонус-стрелка',
-        stats: 'Спрятана в глубине клубка',
-        description: 'Сияющая золотая стрелка. При её освобождении автоматически разрешаются все соседние стрелки.',
-        render: (ctx, size) => renderPreview(ctx, size, 'BONUS', 5)
-      },
-      {
-        name: 'Замки и ключи',
-        stats: 'Со 2 уровня • -15 × ур. за клик по замку',
-        description: 'Стрелка с замком заблокирована, пока не выведешь ключ того же цвета. Клик по закрытой стрелке штрафует очки.',
-        render: (ctx, size) => renderPreview(ctx, size, 'LOCKED', 5)
-      },
-      {
-        name: 'Порталы',
-        stats: 'Со 2 уровня • больше с ростом уровня',
-        description: 'Если путь стрелки проходит через портал, она продолжает движение из парного портала в том же направлении.',
-        render: (ctx, size) => {
-          renderer.renderPortals(
-            ctx,
-            [{ id: 1, entry: { x: 0, y: 0 }, exit: { x: 1, y: 1 }, color: '#d3869b' }],
-            size / 2,
-            1
-          );
-        }
-      },
-      {
-        name: 'Уровни на время',
-        stats: 'Каждый 4-й уровень • 3:30 -> 2:00',
-        description: 'На каждом 4-м уровне включается таймер, который сокращается с каждым циклом.'
-      }
-    ];
+  private renderGameOver(
+    level: number,
+    score: number,
+    reason: 'LIVES' | 'TIME' | null,
+    deathProgress: number
+  ): void {
+    const appear = Math.min(1, deathProgress / 0.16);
+    if (appear <= 0) {
+      return;
+    }
+    const ease = 1 - Math.pow(1 - appear, 3);
+    const slam =
+      appear < 0.7 ? 1.18 - (appear / 0.7) * 0.22 : 0.96 + ((appear - 0.7) / 0.3) * 0.04;
+    const size = this.canvas.width;
+    this.ctx.save();
+    this.ctx.fillStyle = `rgba(12, 13, 14, ${ease * 0.54})`;
+    this.ctx.fillRect(0, 0, size, size);
+    this.ctx.translate(size / 2, size * 0.44);
+    this.ctx.scale(slam, slam);
+    this.ctx.globalAlpha = ease;
+    const titleSize = Math.round(size * 0.082);
+    this.ctx.font = `900 ${titleSize}px Georgia, "Times New Roman", serif`;
+    this.ctx.textAlign = 'center';
+    this.ctx.textBaseline = 'middle';
+    const title = 'ИГРА ОКОНЧЕНА';
+    this.ctx.lineJoin = 'round';
+    this.ctx.lineWidth = Math.max(2, titleSize * 0.1);
+    this.ctx.strokeStyle = '#1d2021';
+    this.ctx.strokeText(title, 0, 0);
+    const grad = this.ctx.createLinearGradient(0, -titleSize * 0.55, 0, titleSize * 0.55);
+    grad.addColorStop(0, '#fbf1c7');
+    grad.addColorStop(0.45, '#fb4934');
+    grad.addColorStop(1, '#9d0006');
+    this.ctx.fillStyle = grad;
+    this.ctx.fillText(title, 0, 0);
+    const subAppear = Math.min(1, Math.max(0, (deathProgress - 0.08) / 0.18));
+    if (subAppear > 0) {
+      const subSize = Math.round(titleSize * 0.44);
+      this.ctx.globalAlpha = ease * subAppear;
+      this.ctx.font = `700 ${subSize}px Georgia, "Times New Roman", serif`;
+      const reasonText = reason === 'TIME' ? 'ВРЕМЯ ВЫШЛО' : 'КЛУБОК НЕ РАСПУТАН';
+      const subtitle = `${reasonText} • УР. ${level} • СЧЁТ: ${score}`;
+      this.ctx.strokeText(subtitle, 0, titleSize * 0.92);
+      this.ctx.fillStyle = '#d5c4a1';
+      this.ctx.fillText(subtitle, 0, titleSize * 0.92);
+    }
+    this.ctx.restore();
   }
 }
