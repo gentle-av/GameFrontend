@@ -1,10 +1,5 @@
+import { ColorUtils, RgbColor } from '../../../core/utils/ColorUtils.js';
 import { FloorPalette, Point, TileType, VisibilityState } from '../core/Types.js';
-
-interface RgbColor {
-  r: number;
-  g: number;
-  b: number;
-}
 
 export class DungeonBoardRenderer {
   private baseDark: RgbColor = { r: 29, g: 32, b: 33 };
@@ -27,9 +22,9 @@ export class DungeonBoardRenderer {
   ): void {
     ctx.fillStyle = '#141617';
     ctx.fillRect(0, 0, width, height);
-    const tint = this.hexToRgb(palette.tint);
-    const darkFloor = this.mixColors(this.baseDark, tint, 0.06);
-    const lightFloor = this.mixColors(this.baseLight, tint, 0.1);
+    const tint = ColorUtils.hexToRgb(palette.tint);
+    const darkFloor = ColorUtils.mixRgb(this.baseDark, tint, 0.06);
+    const lightFloor = ColorUtils.mixRgb(this.baseLight, tint, 0.1);
     for (let y = 0; y < rows; y++) {
       for (let x = 0; x < cols; x++) {
         const vis = visibility[y][x];
@@ -64,7 +59,7 @@ export class DungeonBoardRenderer {
     ctx.fillRect(0, 0, width, height);
     const inset = gridSize * 0.1;
     ctx.save();
-    ctx.strokeStyle = this.rgba(tint, 0.28);
+    ctx.strokeStyle = ColorUtils.rgba(tint, 0.28);
     ctx.lineWidth = Math.max(1.5, gridSize * 0.07);
     ctx.strokeRect(inset, inset, width - inset * 2, height - inset * 2);
     ctx.restore();
@@ -79,7 +74,7 @@ export class DungeonBoardRenderer {
     gridSize: number,
     tint: RgbColor
   ): void {
-    ctx.strokeStyle = this.rgba(tint, 0.08);
+    ctx.strokeStyle = ColorUtils.rgba(tint, 0.08);
     ctx.lineWidth = Math.max(1, gridSize * 0.04);
     for (let x = 1; x < cols; x++) {
       const pos = x * gridSize;
@@ -225,7 +220,7 @@ export class DungeonBoardRenderer {
           radius * 0.5
         );
         ctx.fill();
-        ctx.strokeStyle = this.rgba(tint, 0.28);
+        ctx.strokeStyle = ColorUtils.rgba(tint, 0.28);
         ctx.lineWidth = Math.max(1, gridSize * 0.045);
         this.roundRect(ctx, px, py, inner, inner, radius);
         ctx.stroke();
@@ -245,10 +240,10 @@ export class DungeonBoardRenderer {
     const half = gridSize / 2;
     const cx = playerVisualPos.x * gridSize + half;
     const cy = playerVisualPos.y * gridSize + half;
-    const torch = this.hexToRgb(palette.torch);
+    const torch = ColorUtils.hexToRgb(palette.torch);
     const glow = ctx.createRadialGradient(cx, cy, gridSize * 0.3, cx, cy, gridSize * 4.7);
-    glow.addColorStop(0, this.rgba(torch, 0.16));
-    glow.addColorStop(0.55, this.rgba(torch, 0.06));
+    glow.addColorStop(0, ColorUtils.rgba(torch, 0.16));
+    glow.addColorStop(0.55, ColorUtils.rgba(torch, 0.06));
     glow.addColorStop(1, 'rgba(29, 32, 33, 0)');
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, width, height);
@@ -294,26 +289,5 @@ export class DungeonBoardRenderer {
     ctx.lineTo(x, y + radius);
     ctx.quadraticCurveTo(x, y, x + radius, y);
     ctx.closePath();
-  }
-
-  private hexToRgb(hex: string): RgbColor {
-    const clean = hex.replace('#', '');
-    const num = parseInt(clean, 16);
-    return {
-      r: (num >> 16) & 255,
-      g: (num >> 8) & 255,
-      b: num & 255
-    };
-  }
-
-  private mixColors(base: RgbColor, tint: RgbColor, ratio: number): string {
-    const r = Math.round(base.r + (tint.r - base.r) * ratio);
-    const g = Math.round(base.g + (tint.g - base.g) * ratio);
-    const b = Math.round(base.b + (tint.b - base.b) * ratio);
-    return `rgb(${r}, ${g}, ${b})`;
-  }
-
-  private rgba(color: RgbColor, alpha: number): string {
-    return `rgba(${color.r}, ${color.g}, ${color.b}, ${alpha})`;
   }
 }
