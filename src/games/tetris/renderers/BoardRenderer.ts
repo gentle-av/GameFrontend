@@ -1,10 +1,5 @@
+import { ColorUtils, RgbColor } from '../../../core/utils/ColorUtils.js';
 import { PiecePalette } from '../core/Types.js';
-
-interface RgbColor {
-  r: number;
-  g: number;
-  b: number;
-}
 
 export class BoardRenderer {
   private baseDark: RgbColor = { r: 29, g: 32, b: 33 };
@@ -22,10 +17,10 @@ export class BoardRenderer {
     activePalette: PiecePalette | null
   ): void {
     const tintHex = activePalette ? activePalette.main : this.levelTints[(level - 1) % this.levelTints.length];
-    const tint = this.hexToRgb(tintHex);
+    const tint = ColorUtils.hexToRgb(tintHex);
     const tintStrength = 0.05 + ((level - 1) % 3) * 0.02;
-    const darkCell = this.mixColors(this.baseDark, tint, tintStrength * 0.65);
-    const lightCell = this.mixColors(this.baseLight, tint, tintStrength * 1.15);
+    const darkCell = ColorUtils.mixRgb(this.baseDark, tint, tintStrength * 0.65);
+    const lightCell = ColorUtils.mixRgb(this.baseLight, tint, tintStrength * 1.15);
     for (let row = 0; row < rows; row++) {
       for (let col = 0; col < cols; col++) {
         ctx.fillStyle = (row + col) % 2 === 0 ? darkCell : lightCell;
@@ -33,7 +28,7 @@ export class BoardRenderer {
       }
     }
     this.drawCornerMarks(ctx, width, height, cellSize, tint);
-    ctx.strokeStyle = this.rgba(tint, 0.11);
+    ctx.strokeStyle = ColorUtils.rgba(tint, 0.11);
     ctx.lineWidth = Math.max(1, cellSize * 0.04);
     for (let c = 1; c < cols; c++) {
       const x = c * cellSize;
@@ -63,7 +58,7 @@ export class BoardRenderer {
     ctx.fillRect(0, 0, width, height);
     const inset = cellSize * 0.1;
     ctx.save();
-    ctx.strokeStyle = this.rgba(tint, 0.28);
+    ctx.strokeStyle = ColorUtils.rgba(tint, 0.28);
     ctx.lineWidth = Math.max(1.5, cellSize * 0.07);
     ctx.strokeRect(inset, inset, width - inset * 2, height - inset * 2);
     ctx.restore();
@@ -79,7 +74,7 @@ export class BoardRenderer {
     const arm = cellSize * 1.1;
     const inset = cellSize * 0.32;
     ctx.save();
-    ctx.strokeStyle = this.rgba(tint, 0.24);
+    ctx.strokeStyle = ColorUtils.rgba(tint, 0.24);
     ctx.lineWidth = Math.max(1.5, cellSize * 0.06);
     const corners: [number, number, number, number][] = [
       [inset, inset, 1, 1],
@@ -95,26 +90,5 @@ export class BoardRenderer {
       ctx.stroke();
     });
     ctx.restore();
-  }
-
-  private hexToRgb(hex: string): RgbColor {
-    const clean = hex.replace('#', '');
-    const num = parseInt(clean, 16);
-    return {
-      r: (num >> 16) & 255,
-      g: (num >> 8) & 255,
-      b: num & 255
-    };
-  }
-
-  private mixColors(base: RgbColor, tint: RgbColor, ratio: number): string {
-    const r = Math.round(base.r + (tint.r - base.r) * ratio);
-    const g = Math.round(base.g + (tint.g - base.g) * ratio);
-    const b = Math.round(base.b + (tint.b - base.b) * ratio);
-    return `rgb(${r}, ${g}, ${b})`;
-  }
-
-  private rgba(color: RgbColor, alpha: number): string {
-    return `rgba(${color.r}, ${color.g}, ${color.b}, ${alpha})`;
   }
 }
