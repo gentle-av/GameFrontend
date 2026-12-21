@@ -23,6 +23,7 @@
   border: 2px solid #504945;
   border-radius: 8px;
   cursor: pointer;
+  white-space: nowrap;
   transition:
     border-color 0.14s ease,
     color 0.14s ease;
@@ -38,12 +39,14 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
+  flex-shrink: 0;
   background-color: #b8bb26;
   box-shadow: 0 0 8px rgba(184, 187, 38, 0.85);
 }
 
 .presence-widget__header {
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .presence-dropdown {
@@ -113,12 +116,23 @@
   font-size: 12px;
 }
 
-@media (max-width: 540px) {
+@media (max-width: 640px) {
   .portal-title-group {
     gap: 8px;
   }
 
   .presence-badge {
+    padding: 5px 8px;
+    font-size: 0.78rem;
+    gap: 6px;
+  }
+
+  .presence-dropdown {
+    left: auto;
+    right: 0;
+  }
+
+  .presence-pvp-badge {
     padding: 5px 8px;
     font-size: 0.78rem;
   }
@@ -137,6 +151,7 @@
   border: 2px solid #458588;
   border-radius: 8px;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .presence-pvp-badge.is-my-turn {

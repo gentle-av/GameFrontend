@@ -12,6 +12,7 @@ export class ChessPvpService {
         this.state = { incoming: [], active_matches: [], finished_matches: [] };
         this.notifiedFinishedIds = new Set();
         this.matchFinishedListeners = new Set();
+        this.startedAtMs = 0;
         this.authService = authService;
     }
     onMatchFinished(listener) {
@@ -63,15 +64,31 @@ export class ChessPvpService {
             if (this.notifiedFinishedIds.has(match.id)) {
                 continue;
             }
+            const wasActiveInSession = this.knownMatchIds.has(match.id) || this.activeBoardMatchId === match.id;
+            const finishedTimeMs = this.parseServerTimestamp(match.updated_at);
+            const isRecent = finishedTimeMs >= this.startedAtMs;
             this.notifiedFinishedIds.add(match.id);
             this.knownMoveCounts.delete(match.id);
             this.knownMatchIds.delete(match.id);
-            if (this.hasInitialPoll) {
+            if (this.hasInitialPoll || wasActiveInSession || isRecent) {
                 this.matchFinishedListeners.forEach(fn => fn(match, myUserId));
             }
         }
     }
-    start(intervalMs = 3000) {
+    parseServerTimestamp(raw) {
+        if (!raw) {
+            return 0;
+        }
+        const normalized = raw.includes('T') ? raw : raw.replace(' ', 'T');
+        const parsed = Date.parse(normalized);
+        if (!Number.isNaN(parsed)) {
+            return parsed;
+        }
+        const utcParsed = Date.parse(`${normalized}Z`);
+        return Number.isNaN(utcParsed) ? Date.now() : utcParsed;
+    }
+    start(intervalMs = 2500) {
+        this.startedAtMs = Date.now() - 10000;
         void this.poll();
         if (this.pollTimer !== null) {
             window.clearInterval(this.pollTimer);

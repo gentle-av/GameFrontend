@@ -985,3 +985,33 @@
   justify-content: flex-end;
   gap: 8px;
 }
+
+@media (max-width: 780px) {
+  .chess-controls {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 5px;
+    padding-right: 0;
+  }
+
+  .chess-select {
+    flex: 1 1 100%;
+    width: 100%;
+    padding: 7px 10px;
+    font-size: 0.84rem;
+  }
+
+  .chess-btn {
+    flex: 1 1 auto;
+    min-width: 34px;
+    padding: 6px 8px;
+  }
+
+  .chess-btn-label {
+    display: none;
+  }
+
+  .chess-btn-icon {
+    font-size: 1rem;
+  }
+}

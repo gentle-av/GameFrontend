@@ -30,6 +30,7 @@
   border: 2px solid #504945;
   border-radius: 8px;
   cursor: pointer;
+  white-space: nowrap;
   transition:
     background-color 0.12s ease,
     border-color 0.12s ease,
@@ -57,6 +58,39 @@
   background-color: #fb4934;
   border-color: #cc241d;
   color: #1d2021;
+}
+
+@media (max-width: 640px) {
+  #portal-header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .portal-title-group {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .portal-auth-bar {
+    width: 100%;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .auth-user-badge {
+    margin-right: auto;
+    padding: 5px 10px;
+    font-size: 0.82rem;
+    max-width: 130px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .auth-btn {
+    padding: 5px 10px;
+    font-size: 0.82rem;
+  }
 }
 
 .auth-modal-backdrop {
