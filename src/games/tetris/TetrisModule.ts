@@ -1,8 +1,8 @@
-import { GameModule, GameRuntimeContext } from '../../portal/GameModule.js';
-import { GameHelpModal, HelpEntry } from '../../portal/GameHelpModal.js';
-import { TetrisGame } from './TetrisGame.js';
+import { GameHelpModal, HelpEntry } from '../../portal/ui/GameHelpModal.js';
+import { GameModule, GameRuntimeContext } from '../../portal/core/GameModule.js';
 import { BoardRenderer } from './renderers/BoardRenderer.js';
 import { PieceRenderer } from './renderers/PieceRenderer.js';
+import { TetrisGame } from './TetrisGame.js';
 
 export class TetrisModule implements GameModule {
   public readonly id = 'tetris';
@@ -127,7 +127,8 @@ export class TetrisModule implements GameModule {
             }
           });
         }
-      });
+      }
+    );
     const infoBtn = document.createElement('button');
     infoBtn.type = 'button';
     infoBtn.className = 'game-modal-action-btn';
