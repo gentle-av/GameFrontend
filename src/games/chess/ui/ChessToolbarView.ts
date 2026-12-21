@@ -293,12 +293,12 @@ export class ChessToolbarView {
     this.elements.colorButton.disabled = state.isPvpMode || state.isPuzzleMode;
     this.elements.analysisButton.classList.toggle('active', state.isAnalysisMode);
     this.elements.analysisButton.disabled = state.isPvpMode || state.isPuzzleMode;
-    this.elements.engineAnalysisButton.classList.toggle('active', state.isEngineAnalysisEnabled);
-    this.elements.engineAnalysisButton.disabled =
-      state.isPvpMode ||
-      state.isThinking ||
-      (state.isPuzzleMode && !state.isPuzzleCompleted) ||
-      (!state.hasMoves && !state.isReplayMode && !state.isAnalysisMode);
+    this.elements.engineAnalysisButton.classList.toggle('hidden', !state.isReplayMode);
+    this.elements.engineAnalysisButton.classList.toggle(
+      'active',
+      state.isReplayMode && state.isEngineAnalysisEnabled
+    );
+    this.elements.engineAnalysisButton.disabled = !state.isReplayMode || state.isThinking;
     this.elements.hintButton.disabled =
       state.isPvpMode ||
       state.isThinking ||

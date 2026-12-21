@@ -130,7 +130,11 @@ export class ChessMoveExecutor {
     selectedLevel: number,
     unlockedLevel: number
   ): void {
-    if (this.ctx.selection.isPromoting() || this.ctx.puzzleRunner.isActive()) {
+    if (
+      this.ctx.selection.isPromoting() ||
+      this.ctx.puzzleRunner.isActive() ||
+      !this.ctx.navigator.isReplayMode()
+    ) {
       return;
     }
     if (!this.ctx.navigator.isAnalysisMode()) {

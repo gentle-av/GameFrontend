@@ -54,7 +54,7 @@ export class ChessBoardNavigationHandler {
   }
 
   public toggleEngineAnalysis(): void {
-    if (this.ctx.engine.isThinking()) {
+    if (this.ctx.engine.isThinking() || !this.ctx.navigator.isReplayMode()) {
       return;
     }
     this.ctx.analysis.toggle(
@@ -73,13 +73,8 @@ export class ChessBoardNavigationHandler {
     }
     this.ctx.tracker.markTurnStart();
     if (res.entered) {
+      this.ctx.onSyncUi();
       this.ctx.onStatus('Обдумывание: ходите за обе стороны');
-      this.ctx.analysis.enableAndStart(
-        this.ctx.rules,
-        this.ctx.navigator,
-        this.ctx.scorer,
-        this.ctx.getCurrentLevel()
-      );
       return;
     }
     this.ctx.setLastMove(res.lastMove);
