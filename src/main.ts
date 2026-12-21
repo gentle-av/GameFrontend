@@ -1,5 +1,8 @@
-import { AuthModal } from './auth/AuthModal.js';
-import { AuthService, AuthUser } from './auth/AuthService.js';
+import { AuthSessionStore } from './auth/state/AuthSessionStore.js';
+import { AuthBarView } from './auth/ui/AuthBarView.js';
+import { AuthModal } from './auth/ui/AuthModal.js';
+import { ApiClient } from './core/http/ApiClient.js';
+import { ScrollbarAutoHide } from './core/utils/ScrollbarAutoHide.js';
 import { ArrowsModule } from './games/arrows/ArrowsModule.js';
 import { ChessModule } from './games/chess/ChessModule.js';
 import { ChessPvpService } from './games/chess/core/ChessPvpService.js';
@@ -7,37 +10,15 @@ import { ChessPvpBanner } from './games/chess/ui/ChessPvpBanner.js';
 import { DungeonModule } from './games/dungeon/DungeonModule.js';
 import { SnakeModule } from './games/snake/SnakeModule.js';
 import { TetrisModule } from './games/tetris/TetrisModule.js';
-import { GameRegistry } from './portal/GameRegistry.js';
-import { PortalApp } from './portal/PortalApp.js';
-import { OnlineUsersWidget } from './presence/OnlineUsersWidget.js';
-import { PresenceTracker } from './presence/PresenceTracker.js';
-import { StatsModal } from './stats/StatsModal.js';
-import { StatsService } from './stats/StatsService.js';
-
-function bindAutoHideScrollbars(): void {
-  const timers = new WeakMap<HTMLElement, number>();
-  window.addEventListener(
-    'scroll',
-    (event: Event) => {
-      const target =
-        event.target === document ? document.documentElement : (event.target as HTMLElement | null);
-      if (!target || !target.classList) {
-        return;
-      }
-      target.classList.add('is-scrolling');
-      const existing = timers.get(target);
-      if (existing !== undefined) {
-        window.clearTimeout(existing);
-      }
-      const timerId = window.setTimeout(() => {
-        target.classList.remove('is-scrolling');
-        timers.delete(target);
-      }, 700);
-      timers.set(target, timerId);
-    },
-    true
-  );
-}
+import { GameRegistry } from './portal/core/GameRegistry.js';
+import { PortalApp } from './portal/core/PortalApp.js';
+import { GameModalHost } from './portal/ui/GameModalHost.js';
+import { LobbyView } from './portal/ui/LobbyView.js';
+import { PresenceApiClient } from './presence/api/PresenceApiClient.js';
+import { PresenceTracker } from './presence/core/PresenceTracker.js';
+import { OnlineUsersWidget } from './presence/ui/OnlineUsersWidget.js';
+import { StatsApiClient } from './stats/api/StatsApiClient.js';
+import { StatsModal } from './stats/ui/StatsModal.js';
 
 function createHeaderPresenceHost(): HTMLElement | null {
   const header = document.getElementById('portal-header');
@@ -52,37 +33,8 @@ function createHeaderPresenceHost(): HTMLElement | null {
   return group;
 }
 
-function renderAuthBar(
-  container: HTMLElement,
-  user: AuthUser | null,
-  authService: AuthService,
-  statsModal: StatsModal
-): void {
-  container.innerHTML = '';
-  if (user) {
-    const statsBtn = document.createElement('button');
-    statsBtn.type = 'button';
-    statsBtn.className = 'auth-btn';
-    statsBtn.textContent = 'Статистика';
-    statsBtn.addEventListener('click', () => {
-      void statsModal.open();
-    });
-    const badge = document.createElement('span');
-    badge.className = 'auth-user-badge';
-    badge.textContent = user.username;
-    const logoutBtn = document.createElement('button');
-    logoutBtn.type = 'button';
-    logoutBtn.className = 'auth-btn auth-btn-danger';
-    logoutBtn.textContent = 'Выйти';
-    logoutBtn.addEventListener('click', () => {
-      void authService.logout();
-    });
-    container.append(statsBtn, badge, logoutBtn);
-  }
-}
-
 async function bootstrap(): Promise<void> {
-  bindAutoHideScrollbars();
+  new ScrollbarAutoHide().bind();
   const lobby = document.getElementById('portal-lobby');
   const modal = document.getElementById('game-modal');
   const modalTitle = document.getElementById('game-modal-title');
@@ -92,10 +44,11 @@ async function bootstrap(): Promise<void> {
   if (!lobby || !modal || !modalTitle || !stage || !closeBtn) {
     return;
   }
-  const authService = new AuthService();
-  const authModal = new AuthModal(authService);
-  const presenceTracker = new PresenceTracker(() => authService.getSessionId());
-  const pvpService = new ChessPvpService(authService);
+  const api = new ApiClient();
+  const authStore = new AuthSessionStore(api);
+  const authModal = new AuthModal(authStore);
+  const presenceTracker = new PresenceTracker(new PresenceApiClient(api));
+  const pvpService = new ChessPvpService(authStore);
   let portalRef: PortalApp | null = null;
   new ChessPvpBanner(pvpService, matchId => {
     void portalRef?.openPvpChessMatch(matchId);
@@ -105,16 +58,18 @@ async function bootstrap(): Promise<void> {
     presenceHost,
     presenceTracker,
     pvpService,
-    () => Number(authService.getUser()?.userId ?? 0),
+    () => Number(authStore.getUser()?.userId ?? 0),
     matchId => {
       void portalRef?.openPvpChessMatch(matchId);
     }
   );
-  const statsService = new StatsService(authService);
-  const statsModal = new StatsModal(statsService, authService);
-  await authService.checkSession();
+  const statsApi = new StatsApiClient(api);
+  const statsModal = new StatsModal(statsApi, authStore);
+  await authStore.checkSession();
   if (authBar) {
-    authService.subscribe(user => renderAuthBar(authBar, user, authService, statsModal));
+    new AuthBarView(authBar, authStore, () => {
+      void statsModal.open();
+    });
   }
   const registry = new GameRegistry();
   registry.register(new SnakeModule());
@@ -122,16 +77,19 @@ async function bootstrap(): Promise<void> {
   registry.register(new DungeonModule());
   registry.register(new ArrowsModule());
   registry.register(new ChessModule());
+  const lobbyView = new LobbyView(lobby, gameId => {
+    void portalRef?.launchGame(gameId);
+  });
+  const modalHost = new GameModalHost(modal, modalTitle, stage, closeBtn, () => {
+    portalRef?.handleModalClosed();
+  });
   const portal = new PortalApp(
     registry,
-    lobby,
-    modal,
-    modalTitle,
-    stage,
-    closeBtn,
-    authService,
+    lobbyView,
+    modalHost,
+    authStore,
     authModal,
-    statsService,
+    statsApi,
     presenceTracker,
     onlineWidget,
     pvpService
