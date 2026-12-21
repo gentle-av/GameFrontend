@@ -1,6 +1,7 @@
 import { ChessLevelInfo } from './Types.js';
 export const TWO_PLAYERS_LEVEL = 0;
 export const PVP_ONLINE_LEVEL = -1;
+export const PUZZLE_TRAINING_LEVEL = -2;
 
 export const CHESS_LEVELS: ChessLevelInfo[] = [
   { level: 1, title: 'Уровень 1', elo: 200, engineLabel: 'Fairy-SF' },
@@ -31,6 +32,9 @@ export const CHESS_LEVELS: ChessLevelInfo[] = [
 export const MAX_CHESS_LEVEL = CHESS_LEVELS.length;
 
 export function getChessLevelInfo(level: number): ChessLevelInfo {
+  if (level === PUZZLE_TRAINING_LEVEL) {
+    return { level: PUZZLE_TRAINING_LEVEL, title: 'Задачи из партий', elo: 0, engineLabel: 'Stockfish' };
+  }
   if (level === PVP_ONLINE_LEVEL) {
     return { level: PVP_ONLINE_LEVEL, title: 'Онлайн PvP', elo: 0, engineLabel: 'Игрок' };
   }

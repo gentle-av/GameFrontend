@@ -1,6 +1,6 @@
 import { ChessSessionApiClient } from '../api/ChessSessionApiClient.js';
 import { ChessRules } from '../core/ChessRules.js';
-import { PieceColor } from '../core/Types.js';
+import { PieceColor, UserChessRatings } from '../core/Types.js';
 
 export class ChessSessionTracker {
   private client: ChessSessionApiClient;
@@ -9,10 +9,15 @@ export class ChessSessionTracker {
   private hintUsedForTurn: boolean = false;
   private level: number = 1;
   private playerColor: PieceColor = 'w';
-  private startPromise: Promise<number> | null = null;
+  private startPromise: Promise<{ sessionId: number; ratings?: UserChessRatings }> | null = null;
+  private onRatingsUpdated?: (ratings: UserChessRatings, delta?: number) => void;
 
-  constructor(client: ChessSessionApiClient) {
+  constructor(
+    client: ChessSessionApiClient,
+    onRatingsUpdated?: (ratings: UserChessRatings, delta?: number) => void
+  ) {
     this.client = client;
+    this.onRatingsUpdated = onRatingsUpdated;
   }
 
   public getSessionId(): number {
@@ -49,9 +54,12 @@ export class ChessSessionTracker {
       await this.client.abandonSession(prevId);
     }
     this.startPromise = this.client.startSession(level, playerColor);
-    const createdId = await this.startPromise;
+    const started = await this.startPromise;
+    if (started.ratings) {
+      this.onRatingsUpdated?.(started.ratings);
+    }
     if (this.level === level && this.playerColor === playerColor) {
-      this.sessionId = createdId;
+      this.sessionId = started.sessionId;
     }
   }
 
@@ -71,7 +79,8 @@ export class ChessSessionTracker {
       return;
     }
     if (this.sessionId <= 0 && this.startPromise) {
-      this.sessionId = await this.startPromise;
+      const started = await this.startPromise;
+      this.sessionId = started.sessionId;
     }
     if (this.sessionId <= 0) {
       return;
@@ -104,13 +113,14 @@ export class ChessSessionTracker {
     movesCount: number,
     uciMoves: string,
     sanMoves: string
-  ): Promise<void> {
+  ): Promise<{ ratingDelta?: number; ratings?: UserChessRatings }> {
     if (this.sessionId <= 0 && this.startPromise) {
-      this.sessionId = await this.startPromise;
+      const started = await this.startPromise;
+      this.sessionId = started.sessionId;
     }
     const sid = this.sessionId;
     this.sessionId = 0;
-    await this.client.saveGameRecord({
+    const saved = await this.client.saveGameRecord({
       session_id: sid,
       level: this.level,
       player_color: this.playerColor,
@@ -120,5 +130,9 @@ export class ChessSessionTracker {
       uci_moves: uciMoves,
       san_moves: sanMoves
     });
+    if (saved.ratings) {
+      this.onRatingsUpdated?.(saved.ratings, saved.ratingDelta);
+    }
+    return { ratingDelta: saved.ratingDelta, ratings: saved.ratings };
   }
 }

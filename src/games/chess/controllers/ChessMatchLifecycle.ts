@@ -1,5 +1,10 @@
 import { ChessBoardOrientation } from '../core/ChessBoardOrientation.js';
-import { MAX_CHESS_LEVEL, PVP_ONLINE_LEVEL, TWO_PLAYERS_LEVEL } from '../core/ChessLevels.js';
+import {
+  MAX_CHESS_LEVEL,
+  PUZZLE_TRAINING_LEVEL,
+  PVP_ONLINE_LEVEL,
+  TWO_PLAYERS_LEVEL
+} from '../core/ChessLevels.js';
 import { ChessRules } from '../core/ChessRules.js';
 import { ChessSessionNavigator } from '../core/ChessSessionNavigator.js';
 import { ChessStatusFormatter } from '../core/ChessStatusFormatter.js';
@@ -8,6 +13,7 @@ import {
   ActiveChessSession,
   ChessMove,
   PieceColor,
+  PuzzlePhase,
   PvpMatch,
   SavedChessGame
 } from '../core/Types.js';
@@ -15,6 +21,7 @@ import { ChessBoardAnimator } from '../renderers/ChessBoardAnimator.js';
 import { ChessAnalysisController } from './ChessAnalysisController.js';
 import { ChessBotMatchRunner } from './ChessBotMatchRunner.js';
 import { ChessMoveScorer } from './ChessMoveScorer.js';
+import { ChessPuzzleRunner } from './ChessPuzzleRunner.js';
 import { ChessPvpMatchRunner } from './ChessPvpMatchRunner.js';
 import { ChessSessionTracker } from './ChessSessionTracker.js';
 
@@ -28,6 +35,7 @@ export interface LifecycleStateAccess {
   analysis: ChessAnalysisController;
   botRunner: ChessBotMatchRunner;
   pvpRunner: ChessPvpMatchRunner;
+  puzzleRunner: ChessPuzzleRunner;
   getPalette: () => ChessPalette;
   setPalette: (palette: ChessPalette) => void;
   getCurrentLevel: () => number;
@@ -54,7 +62,27 @@ export class ChessMatchLifecycle {
     this.ctx = ctx;
   }
 
+  public startPuzzleTraining(phase: PuzzlePhase): void {
+    this.ctx.pvpRunner.clear();
+    this.ctx.clearTransient(false);
+    this.ctx.tracker.detach();
+    this.ctx.scorer.reset();
+    this.ctx.setCurrentLevel(PUZZLE_TRAINING_LEVEL);
+    this.ctx.setPalette(pickRandomChessPalette(this.ctx.getPalette().id));
+    this.ctx.setFinished(false);
+    this.ctx.onScoreChanged(0, null);
+    this.ctx.startRenderLoop();
+    void this.ctx.puzzleRunner.startTraining(
+      phase,
+      this.ctx.rules,
+      this.ctx.navigator,
+      this.ctx.animator,
+      this.ctx.analysis
+    );
+  }
+
   public startPvpMatch(match: PvpMatch, myUserId: number): void {
+    this.ctx.puzzleRunner.stop();
     this.ctx.clearTransient(false);
     this.ctx.tracker.detach();
     const attached = this.ctx.pvpRunner.attach(match, myUserId);
@@ -101,6 +129,7 @@ export class ChessMatchLifecycle {
   }
 
   public startNew(playerColor: PieceColor, selectedLevel: number, abandonCurrent: boolean): void {
+    this.ctx.puzzleRunner.stop();
     this.ctx.pvpRunner.clear();
     this.ctx.clearTransient(false);
     this.ctx.setCurrentLevel(selectedLevel);
@@ -143,6 +172,7 @@ export class ChessMatchLifecycle {
   }
 
   public resumeSession(session: ActiveChessSession, unlockedLevel: number): void {
+    this.ctx.puzzleRunner.stop();
     this.ctx.pvpRunner.clear();
     this.ctx.clearTransient(false);
     this.ctx.setPalette(pickRandomChessPalette(this.ctx.getPalette().id));
@@ -199,6 +229,7 @@ export class ChessMatchLifecycle {
 
   public resign(playerColor: PieceColor, unlockedLevel: number): void {
     if (
+      this.ctx.puzzleRunner.isActive() ||
       this.ctx.isFinished() ||
       this.ctx.navigator.isAnalysisOrReplay() ||
       !this.ctx.hasMoves()
@@ -249,6 +280,7 @@ export class ChessMatchLifecycle {
   }
 
   public loadReplay(item: SavedChessGame): void {
+    this.ctx.puzzleRunner.stop();
     this.ctx.pvpRunner.clear();
     this.ctx.clearTransient(false);
     this.ctx.tracker.detach();

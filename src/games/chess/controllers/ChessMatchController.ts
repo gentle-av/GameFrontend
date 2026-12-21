@@ -1,4 +1,5 @@
 import { ChessEngineApiClient } from '../api/ChessEngineApiClient.js';
+import { ChessPuzzleApiClient } from '../api/ChessPuzzleApiClient.js';
 import { ChessSessionApiClient } from '../api/ChessSessionApiClient.js';
 import { ChessBoardOrientation } from '../core/ChessBoardOrientation.js';
 import { ChessBoardSelection } from '../core/ChessBoardSelection.js';
@@ -9,12 +10,15 @@ import { ChessPalette, pickRandomChessPalette } from '../core/ChessTheme.js';
 import {
   ActiveChessSession,
   ChessMove,
+  ChessPuzzleSummary,
   EngineAnalysisLine,
   MoveEvalEntry,
   PieceColor,
   PromotionPiece,
+  PuzzlePhase,
   PvpMatch,
-  SavedChessGame
+  SavedChessGame,
+  UserChessRatings
 } from '../core/Types.js';
 import { ChessPvpService } from '../pvp/ChessPvpService.js';
 import { ChessBoardAnimator } from '../renderers/ChessBoardAnimator.js';
@@ -28,6 +32,7 @@ import { ChessEngineCoordinator } from './ChessEngineCoordinator.js';
 import { ChessMatchLifecycle } from './ChessMatchLifecycle.js';
 import { ChessMoveExecutor } from './ChessMoveExecutor.js';
 import { ChessMoveScorer } from './ChessMoveScorer.js';
+import { ChessPuzzleRunner } from './ChessPuzzleRunner.js';
 import { ChessPvpMatchRunner } from './ChessPvpMatchRunner.js';
 import { ChessSessionTracker } from './ChessSessionTracker.js';
 
@@ -38,6 +43,8 @@ export interface MatchCallbacks {
   onLevelUnlocked: (unlockedLevel: number) => void;
   onMatchFinished?: (score: number, unlockedLevel: number, movesCount: number) => void;
   onShowPromotion: (show: boolean) => void;
+  onPuzzleSummaryUpdated: (summary: ChessPuzzleSummary) => void;
+  onRatingsUpdated: (ratings: UserChessRatings, delta?: number) => void;
   onAnalysisLoading: (
     historySan: string | null,
     playedSan: string | null,
@@ -66,6 +73,7 @@ export class ChessMatchController {
   private engine: ChessEngineCoordinator;
   private analysis: ChessAnalysisController;
   private pvpRunner: ChessPvpMatchRunner = new ChessPvpMatchRunner();
+  private puzzleRunner: ChessPuzzleRunner;
   private lifecycle: ChessMatchLifecycle;
   private moveExecutor: ChessMoveExecutor;
   private navHandler: ChessBoardNavigationHandler;
@@ -84,6 +92,7 @@ export class ChessMatchController {
     engine: ChessEngineCoordinator,
     engineApi: ChessEngineApiClient,
     sessionApi: ChessSessionApiClient,
+    puzzleApi: ChessPuzzleApiClient,
     capturedView: ChessCapturedView,
     callbacks: MatchCallbacks
   ) {
@@ -92,8 +101,10 @@ export class ChessMatchController {
     this.orientation = orientation;
     this.engine = engine;
     this.capturedView = capturedView;
-    this.tracker = new ChessSessionTracker(sessionApi);
     this.callbacks = callbacks;
+    this.tracker = new ChessSessionTracker(sessionApi, (ratings, delta) =>
+      this.callbacks.onRatingsUpdated(ratings, delta)
+    );
     this.analysis = new ChessAnalysisController(engineApi, {
       onSyncUi: () => this.callbacks.onSyncUi(),
       onAnalysisLoading: (h, p, e) => this.callbacks.onAnalysisLoading(h, p, e),
@@ -104,6 +115,17 @@ export class ChessMatchController {
     this.scorer = new ChessMoveScorer(engineApi, () => {
       this.callbacks.onScoreChanged(this.scorer.getScore(), this.scorer.getLastDelta());
       this.callbacks.onSyncUi();
+    });
+    this.puzzleRunner = new ChessPuzzleRunner(puzzleApi, {
+      onStatus: text => this.callbacks.onStatus(text),
+      onSyncUi: () => this.callbacks.onSyncUi(),
+      onRenderCaptured: () => this.renderCaptured(),
+      onLastMove: move => {
+        this.lastMove = move;
+      },
+      onOrientation: color => this.orientation.setOrientation(color),
+      onSummaryUpdated: summary => this.callbacks.onPuzzleSummaryUpdated(summary),
+      onRatingsUpdated: (ratings, delta) => this.callbacks.onRatingsUpdated(ratings, delta)
     });
     const botRunner = new ChessBotMatchRunner(this.engine, this.tracker, this.scorer, {
       onStatus: text => this.callbacks.onStatus(text),
@@ -129,6 +151,7 @@ export class ChessMatchController {
       analysis: this.analysis,
       botRunner,
       pvpRunner: this.pvpRunner,
+      puzzleRunner: this.puzzleRunner,
       getPalette: () => this.palette,
       setPalette: p => {
         this.palette = p;
@@ -167,6 +190,7 @@ export class ChessMatchController {
       analysis: this.analysis,
       botRunner,
       pvpRunner: this.pvpRunner,
+      puzzleRunner: this.puzzleRunner,
       getCurrentLevel: () => this.currentLevel,
       isPaused: () => this.isPaused,
       isFinished: () => this.finished,
@@ -217,6 +241,43 @@ export class ChessMatchController {
     return this.pvpRunner.isActive();
   }
 
+  public isPuzzleMode(): boolean {
+    return this.puzzleRunner.isActive();
+  }
+
+  public isPuzzleLoading(): boolean {
+    return this.puzzleRunner.isLoading();
+  }
+
+  public isPuzzleCompleted(): boolean {
+    return this.puzzleRunner.isCompleted();
+  }
+
+  public hasActivePuzzle(): boolean {
+    return this.puzzleRunner.getCurrentPuzzle() !== null;
+  }
+
+  public getPuzzlePhase(): PuzzlePhase {
+    return this.puzzleRunner.getPhase();
+  }
+
+  public startPuzzleTraining(phase: PuzzlePhase): void {
+    this.lifecycle.startPuzzleTraining(phase);
+  }
+
+  public scanGamesForPuzzles(): Promise<void> {
+    return this.puzzleRunner.scanGamesForPuzzles(
+      this.rules,
+      this.navigator,
+      this.animator,
+      this.analysis
+    );
+  }
+
+  public loadNextPuzzle(): Promise<void> {
+    return this.puzzleRunner.loadNext(this.rules, this.navigator, this.animator, this.analysis);
+  }
+
   public getActivePvpMatchId(): number | null {
     return this.pvpRunner.getMatchId();
   }
@@ -246,6 +307,7 @@ export class ChessMatchController {
   }
 
   public stop(): void {
+    this.puzzleRunner.stop();
     this.orientation.cancelScheduledFlip();
     this.engine.cancelPending();
     this.analysis.cancel();

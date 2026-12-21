@@ -1,5 +1,5 @@
 import { ApiClient, RequestResult } from '../../../core/http/ApiClient.js';
-import { PieceColor, PvpMatch, PvpPollState } from '../core/Types.js';
+import { PieceColor, PvpMatch, PvpPollState, UserChessRatings } from '../core/Types.js';
 
 export class ChessPvpApiClient {
   private api: ApiClient;
@@ -35,11 +35,21 @@ export class ChessPvpApiClient {
     san_moves: string;
     next_turn: PieceColor;
     result: string;
-  }): Promise<RequestResult<{ match?: PvpMatch }>> {
-    return this.api.post<{ match?: PvpMatch }>('/api/chess/pvp/move', payload, true);
+  }): Promise<RequestResult<{ match?: PvpMatch; ratings?: UserChessRatings }>> {
+    return this.api.post<{ match?: PvpMatch; ratings?: UserChessRatings }>(
+      '/api/chess/pvp/move',
+      payload,
+      true
+    );
   }
 
-  public resignMatch(matchId: number): Promise<RequestResult<unknown>> {
-    return this.api.post('/api/chess/pvp/resign', { match_id: matchId }, true);
+  public resignMatch(
+    matchId: number
+  ): Promise<RequestResult<{ match?: PvpMatch; ratings?: UserChessRatings }>> {
+    return this.api.post<{ match?: PvpMatch; ratings?: UserChessRatings }>(
+      '/api/chess/pvp/resign',
+      { match_id: matchId },
+      true
+    );
   }
 }

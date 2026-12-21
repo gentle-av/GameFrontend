@@ -4,7 +4,10 @@ export class ChessSessionApiClient {
     }
     async startSession(level, playerColor) {
         const res = await this.api.post('/api/chess/session/start', { level, player_color: playerColor }, true);
-        return res.ok && res.data?.session_id ? res.data.session_id : 0;
+        return {
+            sessionId: res.ok && res.data?.session_id ? res.data.session_id : 0,
+            ratings: res.data?.ratings
+        };
     }
     async appendSessionMove(record) {
         const res = await this.api.post('/api/chess/session/move', record, true);
@@ -12,7 +15,10 @@ export class ChessSessionApiClient {
     }
     async fetchActiveSession() {
         const res = await this.api.get('/api/chess/active', true);
-        return res.ok && res.data?.session ? res.data.session : null;
+        return {
+            session: res.ok && res.data?.session ? res.data.session : null,
+            ratings: res.data?.ratings
+        };
     }
     async abandonSession(sessionId) {
         const res = await this.api.post('/api/chess/session/abandon', { session_id: sessionId }, true);
@@ -20,14 +26,23 @@ export class ChessSessionApiClient {
     }
     async saveGameRecord(record) {
         const res = await this.api.post('/api/chess/games', record, true);
-        return res.ok;
+        if (res.ok && res.data) {
+            return {
+                ok: true,
+                botElo: res.data.bot_elo,
+                ratingDelta: res.data.rating_delta,
+                ratings: res.data.ratings
+            };
+        }
+        return { ok: false };
     }
     async fetchHistoryAndStats() {
         const res = await this.api.get('/api/chess/games', true);
         if (res.ok && res.data) {
             return {
                 games: res.data.games ?? [],
-                stats: res.data.stats ?? null
+                stats: res.data.stats ?? null,
+                ratings: res.data.ratings
             };
         }
         return { games: [], stats: null };

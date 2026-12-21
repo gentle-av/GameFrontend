@@ -11,6 +11,27 @@ export class ChessLayoutBuilder {
     const levelSelect = document.createElement('select');
     levelSelect.className = 'chess-select';
     levelSelect.setAttribute('aria-label', 'Уровень соперника');
+    const puzzleToggleBtn = this.createActionButton(
+      '🧩',
+      'Задачи',
+      'Тренировка задач из сыгранных партий',
+      'chess-btn chess-btn-toggle'
+    );
+    const puzzlePhaseSelect = document.createElement('select');
+    puzzlePhaseSelect.className = 'chess-select hidden';
+    puzzlePhaseSelect.setAttribute('aria-label', 'Стадия задачи');
+    const puzzleGenerateBtn = this.createActionButton(
+      '⚡',
+      'Собрать',
+      'Найти новые задачи из сыгранных партий через Stockfish'
+    );
+    puzzleGenerateBtn.classList.add('hidden');
+    const puzzleNextBtn = this.createActionButton(
+      '➡',
+      'Следующая',
+      'Следующая задача',
+      'chess-btn chess-btn-primary hidden'
+    );
     const pvpSwitchBtn = this.createActionButton(
       '♟',
       'К игроку',
@@ -46,6 +67,10 @@ export class ChessLayoutBuilder {
     );
     controls.append(
       levelSelect,
+      puzzleToggleBtn,
+      puzzlePhaseSelect,
+      puzzleGenerateBtn,
+      puzzleNextBtn,
       pvpSwitchBtn,
       twoPlayersBtn,
       colorBtn,
@@ -107,6 +132,10 @@ export class ChessLayoutBuilder {
         capturedTopElement: capturedTop,
         capturedBottomElement: capturedBottom,
         levelSelect,
+        puzzleToggleButton: puzzleToggleBtn,
+        puzzlePhaseSelect,
+        puzzleGenerateButton: puzzleGenerateBtn,
+        puzzleNextButton: puzzleNextBtn,
         pvpSwitchButton: pvpSwitchBtn,
         twoPlayersButton: twoPlayersBtn,
         colorButton: colorBtn,

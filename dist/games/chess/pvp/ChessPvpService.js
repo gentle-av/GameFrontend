@@ -35,7 +35,8 @@ export class ChessPvpService {
             const nextState = {
                 incoming: res.data.incoming ?? [],
                 active_matches: res.data.active_matches ?? [],
-                finished_matches: res.data.finished_matches ?? []
+                finished_matches: res.data.finished_matches ?? [],
+                ratings: res.data.ratings ?? this.state.ratings
             };
             const myUserId = Number(currentUser.userId);
             const events = this.differ.computeDiff(nextState.active_matches, nextState.finished_matches, myUserId);

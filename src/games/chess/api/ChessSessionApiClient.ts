@@ -3,7 +3,8 @@ import {
   ActiveChessSession,
   ChessDetailedStats,
   PieceColor,
-  SavedChessGame
+  SavedChessGame,
+  UserChessRatings
 } from '../core/Types.js';
 
 export interface SaveChessGameRequest {
@@ -38,13 +39,19 @@ export class ChessSessionApiClient {
     this.api = api;
   }
 
-  public async startSession(level: number, playerColor: PieceColor): Promise<number> {
-    const res = await this.api.post<{ session_id?: number }>(
+  public async startSession(
+    level: number,
+    playerColor: PieceColor
+  ): Promise<{ sessionId: number; ratings?: UserChessRatings }> {
+    const res = await this.api.post<{ session_id?: number; ratings?: UserChessRatings }>(
       '/api/chess/session/start',
       { level, player_color: playerColor },
       true
     );
-    return res.ok && res.data?.session_id ? res.data.session_id : 0;
+    return {
+      sessionId: res.ok && res.data?.session_id ? res.data.session_id : 0,
+      ratings: res.data?.ratings
+    };
   }
 
   public async appendSessionMove(record: AppendChessMoveRequest): Promise<boolean> {
@@ -52,12 +59,18 @@ export class ChessSessionApiClient {
     return res.ok;
   }
 
-  public async fetchActiveSession(): Promise<ActiveChessSession | null> {
-    const res = await this.api.get<{ session?: ActiveChessSession | null }>(
-      '/api/chess/active',
-      true
-    );
-    return res.ok && res.data?.session ? res.data.session : null;
+  public async fetchActiveSession(): Promise<{
+    session: ActiveChessSession | null;
+    ratings?: UserChessRatings;
+  }> {
+    const res = await this.api.get<{
+      session?: ActiveChessSession | null;
+      ratings?: UserChessRatings;
+    }>('/api/chess/active', true);
+    return {
+      session: res.ok && res.data?.session ? res.data.session : null,
+      ratings: res.data?.ratings
+    };
   }
 
   public async abandonSession(sessionId: number): Promise<boolean> {
@@ -69,23 +82,43 @@ export class ChessSessionApiClient {
     return res.ok;
   }
 
-  public async saveGameRecord(record: SaveChessGameRequest): Promise<boolean> {
-    const res = await this.api.post('/api/chess/games', record, true);
-    return res.ok;
+  public async saveGameRecord(record: SaveChessGameRequest): Promise<{
+    ok: boolean;
+    botElo?: number;
+    ratingDelta?: number;
+    ratings?: UserChessRatings;
+  }> {
+    const res = await this.api.post<{
+      bot_elo?: number;
+      rating_delta?: number;
+      ratings?: UserChessRatings;
+    }>('/api/chess/games', record, true);
+    if (res.ok && res.data) {
+      return {
+        ok: true,
+        botElo: res.data.bot_elo,
+        ratingDelta: res.data.rating_delta,
+        ratings: res.data.ratings
+      };
+    }
+    return { ok: false };
   }
 
   public async fetchHistoryAndStats(): Promise<{
     games: SavedChessGame[];
     stats: ChessDetailedStats | null;
+    ratings?: UserChessRatings;
   }> {
     const res = await this.api.get<{
       games?: SavedChessGame[];
       stats?: ChessDetailedStats;
+      ratings?: UserChessRatings;
     }>('/api/chess/games', true);
     if (res.ok && res.data) {
       return {
         games: res.data.games ?? [],
-        stats: res.data.stats ?? null
+        stats: res.data.stats ?? null,
+        ratings: res.data.ratings
       };
     }
     return { games: [], stats: null };

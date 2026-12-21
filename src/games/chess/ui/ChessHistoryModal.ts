@@ -1,7 +1,7 @@
 import { ChessSessionApiClient } from '../api/ChessSessionApiClient.js';
-import { TWO_PLAYERS_LEVEL } from '../core/ChessLevels.js';
+import { PVP_ONLINE_LEVEL, TWO_PLAYERS_LEVEL } from '../core/ChessLevels.js';
 import { ChessSanFormatter } from '../core/ChessSanFormatter.js';
-import { ChessDetailedStats, SavedChessGame } from '../core/Types.js';
+import { ChessDetailedStats, SavedChessGame, UserChessRatings } from '../core/Types.js';
 
 export class ChessHistoryModal {
   private overlay: HTMLElement;
@@ -9,19 +9,22 @@ export class ChessHistoryModal {
   private sessionApi: ChessSessionApiClient;
   private sanFormatter: ChessSanFormatter;
   private onSelectGame: (item: SavedChessGame) => void;
+  private onRatingsLoaded?: (ratings: UserChessRatings) => void;
 
   constructor(
     overlay: HTMLElement,
     listElement: HTMLElement,
     closeButton: HTMLButtonElement,
     sessionApi: ChessSessionApiClient,
-    onSelectGame: (item: SavedChessGame) => void
+    onSelectGame: (item: SavedChessGame) => void,
+    onRatingsLoaded?: (ratings: UserChessRatings) => void
   ) {
     this.overlay = overlay;
     this.listElement = listElement;
     this.sessionApi = sessionApi;
     this.sanFormatter = new ChessSanFormatter();
     this.onSelectGame = onSelectGame;
+    this.onRatingsLoaded = onRatingsLoaded;
     closeButton.addEventListener('click', () => this.close());
     this.overlay.addEventListener('click', (event: MouseEvent) => {
       if (event.target === this.overlay) {
@@ -45,10 +48,13 @@ export class ChessHistoryModal {
     loading.textContent = 'Загрузка статистики и партий...';
     this.listElement.appendChild(loading);
     this.overlay.classList.remove('hidden');
-    const { games, stats } = await this.sessionApi.fetchHistoryAndStats();
+    const { games, stats, ratings } = await this.sessionApi.fetchHistoryAndStats();
+    if (ratings) {
+      this.onRatingsLoaded?.(ratings);
+    }
     this.listElement.innerHTML = '';
     if (stats) {
-      this.listElement.appendChild(this.createStatsSummary(stats));
+      this.listElement.appendChild(this.createStatsSummary(stats, ratings));
     }
     if (games.length === 0) {
       const empty = document.createElement('div');
@@ -66,7 +72,10 @@ export class ChessHistoryModal {
     });
   }
 
-  private createStatsSummary(stats: ChessDetailedStats): HTMLElement {
+  private createStatsSummary(
+    stats: ChessDetailedStats,
+    ratings?: UserChessRatings
+  ): HTMLElement {
     const grid = document.createElement('div');
     grid.className = 'chess-stats-summary';
     const avgSec = (stats.avg_player_think_ms / 1000).toFixed(1);
@@ -78,7 +87,14 @@ export class ChessHistoryModal {
     const blunders = stats.blunders ?? 0;
     const avgCpl = stats.avg_cp_loss ?? 0;
     const movePts = stats.total_move_points ?? 0;
-    const cards: { label: string; value: string }[] = [
+    const cards: { label: string; value: string }[] = [];
+    if (ratings) {
+      cards.push(
+        { label: 'Рейтинг: Бот / PvP', value: `${ratings.bot_elo} / ${ratings.pvp_elo}` },
+        { label: 'Рейтинг задач', value: `${ratings.puzzle_elo}` }
+      );
+    }
+    cards.push(
       {
         label: 'Партий (В/П/Н)',
         value: `${stats.total_games} (${stats.wins}/${stats.losses}/${stats.draws})`
@@ -91,7 +107,7 @@ export class ChessHistoryModal {
         label: 'Обдумывания / Подсказки',
         value: `${stats.analysis_moves} (~${totalMin} м) • ${stats.hints_used}`
       }
-    ];
+    );
     cards.forEach(c => {
       const box = document.createElement('div');
       box.className = 'chess-summary-cell';
@@ -119,7 +135,12 @@ export class ChessHistoryModal {
     badge.textContent = resultLabel;
     const meta = document.createElement('span');
     meta.className = 'chess-history-meta';
-    const levelLabel = item.level === TWO_PLAYERS_LEVEL ? 'Вдвоём' : `Уровень ${item.level}`;
+    const levelLabel =
+      item.level === PVP_ONLINE_LEVEL
+        ? 'Онлайн PvP'
+        : item.level === TWO_PLAYERS_LEVEL
+          ? 'Вдвоём'
+          : `Уровень ${item.level}`;
     meta.textContent = `${levelLabel} • ${item.moves_count} ход. • ${item.score} очк.`;
     const date = document.createElement('span');
     date.className = 'chess-history-date';

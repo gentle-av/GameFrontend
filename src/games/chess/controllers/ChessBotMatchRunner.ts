@@ -138,13 +138,23 @@ export class ChessBotMatchRunner {
       );
     }
     if (uciMoves.length > 0) {
-      void this.tracker.completeSession(
-        evaluated.resultCode,
-        evaluated.score,
-        evaluated.movesCount,
-        uciMoves.join(' '),
-        rules.getSanHistory().join(' ')
-      );
+      void this.tracker
+        .completeSession(
+          evaluated.resultCode,
+          evaluated.score,
+          evaluated.movesCount,
+          uciMoves.join(' '),
+          rules.getSanHistory().join(' ')
+        )
+        .then(res => {
+          const d = res.ratingDelta;
+          if (d !== undefined && d !== 0 && res.ratings) {
+            const sign = d > 0 ? `+${d}` : `${d}`;
+            this.callbacks.onStatus(
+              `${evaluated.statusText} • Рейтинг: ${res.ratings.bot_elo} (${sign})`
+            );
+          }
+        });
     }
   }
 }

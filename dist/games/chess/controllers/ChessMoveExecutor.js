@@ -7,12 +7,20 @@ export class ChessMoveExecutor {
     handleBoardClick(clientX, clientY, playerColor, selectedLevel, unlockedLevel) {
         if (this.ctx.isPaused() ||
             this.ctx.engine.isThinking() ||
-            this.ctx.selection.isPromoting()) {
+            this.ctx.selection.isPromoting() ||
+            this.ctx.puzzleRunner.isLoading()) {
             return;
         }
-        const effectiveColor = this.ctx.pvpRunner.isActive()
-            ? this.ctx.pvpRunner.getPlayerColor()
-            : playerColor;
+        const isPuzzle = this.ctx.puzzleRunner.isActive();
+        if (isPuzzle &&
+            (this.ctx.puzzleRunner.isCompleted() || !this.ctx.puzzleRunner.getCurrentPuzzle())) {
+            return;
+        }
+        const effectiveColor = isPuzzle
+            ? this.ctx.puzzleRunner.getPlayerColor()
+            : this.ctx.pvpRunner.isActive()
+                ? this.ctx.pvpRunner.getPlayerColor()
+                : playerColor;
         const twoPlayers = this.ctx.isTwoPlayers();
         if (!this.ctx.navigator.canPlayerMove(this.ctx.isFinished(), this.ctx.rules.getTurn(), effectiveColor, twoPlayers)) {
             return;
@@ -36,14 +44,16 @@ export class ChessMoveExecutor {
         const move = this.ctx.selection.resolvePromotion(promo);
         this.ctx.onShowPromotion(false);
         if (move) {
-            const effectiveColor = this.ctx.pvpRunner.isActive()
-                ? this.ctx.pvpRunner.getPlayerColor()
-                : playerColor;
+            const effectiveColor = this.ctx.puzzleRunner.isActive()
+                ? this.ctx.puzzleRunner.getPlayerColor()
+                : this.ctx.pvpRunner.isActive()
+                    ? this.ctx.pvpRunner.getPlayerColor()
+                    : playerColor;
             this.executeMove(move, effectiveColor, selectedLevel, unlockedLevel);
         }
     }
     playAnalysisUciMove(uciMove, playerColor, selectedLevel, unlockedLevel) {
-        if (this.ctx.selection.isPromoting()) {
+        if (this.ctx.selection.isPromoting() || this.ctx.puzzleRunner.isActive()) {
             return;
         }
         if (!this.ctx.navigator.isAnalysisMode()) {
@@ -61,6 +71,10 @@ export class ChessMoveExecutor {
         this.executeMove({ from: parsed.from, to: parsed.to, promotion: promo }, playerColor, selectedLevel, unlockedLevel);
     }
     async requestHint(selectedLevel, prevStatus) {
+        if (this.ctx.puzzleRunner.isActive()) {
+            this.ctx.puzzleRunner.showSolutionHint(this.ctx.rules, this.ctx.analysis);
+            return;
+        }
         if (this.ctx.engine.isThinking() ||
             this.ctx.selection.isPromoting() ||
             this.ctx.rules.getOutcome().status !== 'PLAYING') {
@@ -101,6 +115,10 @@ export class ChessMoveExecutor {
         this.ctx.animator.animateMove(movingPiece, move, 170);
         this.ctx.onSyncUi();
         this.ctx.renderCaptured();
+        if (this.ctx.puzzleRunner.isActive()) {
+            this.ctx.puzzleRunner.handlePlayerMove(move, this.ctx.rules, this.ctx.navigator, this.ctx.animator, this.ctx.analysis);
+            return;
+        }
         if (this.ctx.pvpRunner.isActive()) {
             const pvpOutcome = this.ctx.pvpRunner.submitMove(this.ctx.rules, outcome);
             if (pvpOutcome.isFinished) {

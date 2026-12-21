@@ -7,6 +7,13 @@ export class ChessLayoutBuilder {
         const levelSelect = document.createElement('select');
         levelSelect.className = 'chess-select';
         levelSelect.setAttribute('aria-label', 'Уровень соперника');
+        const puzzleToggleBtn = this.createActionButton('🧩', 'Задачи', 'Тренировка задач из сыгранных партий', 'chess-btn chess-btn-toggle');
+        const puzzlePhaseSelect = document.createElement('select');
+        puzzlePhaseSelect.className = 'chess-select hidden';
+        puzzlePhaseSelect.setAttribute('aria-label', 'Стадия задачи');
+        const puzzleGenerateBtn = this.createActionButton('⚡', 'Собрать', 'Найти новые задачи из сыгранных партий через Stockfish');
+        puzzleGenerateBtn.classList.add('hidden');
+        const puzzleNextBtn = this.createActionButton('➡', 'Следующая', 'Следующая задача', 'chess-btn chess-btn-primary hidden');
         const pvpSwitchBtn = this.createActionButton('♟', 'К игроку', 'Переключиться между партией с игроком и компьютером', 'chess-btn chess-btn-toggle hidden');
         const twoPlayersBtn = this.createActionButton('👥', 'Вдвоём', 'Режим игры вдвоём на одном экране', 'chess-btn chess-btn-toggle');
         const colorBtn = this.createActionButton('♔', 'Цвет: Белые', 'Выбрать цвет фигур');
@@ -15,7 +22,7 @@ export class ChessLayoutBuilder {
         const resignBtn = this.createActionButton('🏳', 'Сдаться', 'Сдаться в текущей партии', 'chess-btn chess-btn-danger');
         const historyBtn = this.createActionButton('📜', 'История', 'История партий и статистика');
         const newGameBtn = this.createActionButton('➕', 'Новая партия', 'Начать новую партию', 'chess-btn chess-btn-primary');
-        controls.append(levelSelect, pvpSwitchBtn, twoPlayersBtn, colorBtn, analysisBtn, hintBtn, resignBtn, historyBtn, newGameBtn);
+        controls.append(levelSelect, puzzleToggleBtn, puzzlePhaseSelect, puzzleGenerateBtn, puzzleNextBtn, pvpSwitchBtn, twoPlayersBtn, colorBtn, analysisBtn, hintBtn, resignBtn, historyBtn, newGameBtn);
         const hud = document.createElement('div');
         hud.className = 'chess-hud';
         const eloEl = this.createStatBox(hud, 'Рейтинг / Движок');
@@ -63,6 +70,10 @@ export class ChessLayoutBuilder {
                 capturedTopElement: capturedTop,
                 capturedBottomElement: capturedBottom,
                 levelSelect,
+                puzzleToggleButton: puzzleToggleBtn,
+                puzzlePhaseSelect,
+                puzzleGenerateButton: puzzleGenerateBtn,
+                puzzleNextButton: puzzleNextBtn,
                 pvpSwitchButton: pvpSwitchBtn,
                 twoPlayersButton: twoPlayersBtn,
                 colorButton: colorBtn,

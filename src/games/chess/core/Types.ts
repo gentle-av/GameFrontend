@@ -2,6 +2,7 @@ export type PieceColor = 'w' | 'b';
 export type PieceType = 'p' | 'n' | 'b' | 'r' | 'q' | 'k';
 export type PromotionPiece = 'q' | 'r' | 'b' | 'n';
 export type MoveQuality = 'BEST' | 'GOOD' | 'INACCURACY' | 'MISTAKE' | 'BLUNDER';
+export type PuzzlePhase = 'ALL' | 'OPENING' | 'MIDDLEGAME' | 'ENDGAME';
 
 export interface ChessPiece {
   color: PieceColor;
@@ -127,6 +128,12 @@ export interface ChessDetailedStats {
   total_move_points?: number;
 }
 
+export interface UserChessRatings {
+  bot_elo: number;
+  pvp_elo: number;
+  puzzle_elo: number;
+}
+
 export interface MoveNode {
   id: string;
   parentId: string | null;
@@ -163,4 +170,27 @@ export interface PvpPollState {
   incoming: PvpChallenge[];
   active_matches: PvpMatch[];
   finished_matches: PvpMatch[];
+  ratings?: UserChessRatings;
+}
+
+export interface ChessPuzzleItem {
+  id: number;
+  source_game_id: number;
+  ply: number;
+  phase: Exclude<PuzzlePhase, 'ALL'>;
+  player_color: PieceColor;
+  initial_uci_moves: string;
+  solution_uci: string;
+  theme_hint: string;
+  rating: number;
+  solved_count: number;
+  failed_count: number;
+}
+
+export interface ChessPuzzleSummary {
+  total: number;
+  opening: number;
+  middlegame: number;
+  endgame: number;
+  solved: number;
 }

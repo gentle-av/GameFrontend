@@ -1,10 +1,11 @@
 import { ApiClient } from '../../core/http/ApiClient.js';
 import { ChessEngineApiClient } from './api/ChessEngineApiClient.js';
+import { ChessPuzzleApiClient } from './api/ChessPuzzleApiClient.js';
 import { ChessSessionApiClient } from './api/ChessSessionApiClient.js';
-import { ChessBoardOrientation } from './core/ChessBoardOrientation.js';
 import { ChessEngineCoordinator } from './controllers/ChessEngineCoordinator.js';
 import { ChessMatchController } from './controllers/ChessMatchController.js';
-import { MAX_CHESS_LEVEL, TWO_PLAYERS_LEVEL } from './core/ChessLevels.js';
+import { ChessBoardOrientation } from './core/ChessBoardOrientation.js';
+import { MAX_CHESS_LEVEL, PUZZLE_TRAINING_LEVEL, PVP_ONLINE_LEVEL, TWO_PLAYERS_LEVEL } from './core/ChessLevels.js';
 import { ChessInputController } from './input/ChessInputController.js';
 import { ChessBoardAnimator } from './renderers/ChessBoardAnimator.js';
 import { ChessBoardRenderer } from './renderers/ChessBoardRenderer.js';
@@ -19,6 +20,7 @@ export class ChessGame {
         this.selectedLevel = 1;
         this.lastBotLevel = 1;
         this.unlockedLevel = 1;
+        this.puzzlePhase = 'ALL';
         this.isPaused = false;
         this.pvpService = null;
         this.currentUserId = 0;
@@ -28,6 +30,7 @@ export class ChessGame {
         this.lastBotLevel = this.unlockedLevel;
         const api = new ApiClient();
         const engineApi = new ChessEngineApiClient(api);
+        const puzzleApi = new ChessPuzzleApiClient(api);
         this.sessionApi = new ChessSessionApiClient(api);
         this.engine = new ChessEngineCoordinator(engineApi, () => this.updateControls());
         this.orientation = new ChessBoardOrientation(side => {
@@ -36,20 +39,26 @@ export class ChessGame {
         });
         this.analysisPanel = new ChessAnalysisPanel(ui.analysisPanelElement, uciMove => this.match.playAnalysisUciMove(uciMove, this.playerColor, this.selectedLevel, this.unlockedLevel));
         this.notationRenderer = new MoveNotationRenderer(ui.movesListElement, nodeId => this.match.navigate((r, a, l, f, c, two) => this.match.navigator.goToNode(nodeId, r, a, l, f, c, two), this.playerColor));
-        this.historyModal = new ChessHistoryModal(ui.historyOverlay, ui.historyListElement, ui.historyCloseButton, this.sessionApi, item => this.loadReplayGame(item));
-        this.match = new ChessMatchController(new ChessBoardRenderer(ui.canvas), new ChessBoardAnimator(), this.orientation, this.engine, engineApi, this.sessionApi, new ChessCapturedView(ui.capturedTopElement, ui.capturedBottomElement), {
+        this.historyModal = new ChessHistoryModal(ui.historyOverlay, ui.historyListElement, ui.historyCloseButton, this.sessionApi, item => this.loadReplayGame(item), ratings => this.toolbar.setRatings(ratings));
+        this.match = new ChessMatchController(new ChessBoardRenderer(ui.canvas), new ChessBoardAnimator(), this.orientation, this.engine, engineApi, this.sessionApi, puzzleApi, new ChessCapturedView(ui.capturedTopElement, ui.capturedBottomElement), {
             onStatus: text => this.toolbar.setStatus(text),
             onSyncUi: () => this.syncUi(),
             onScoreChanged: (score, delta) => this.toolbar.updateMoveScore(score, delta),
             onLevelUnlocked: level => this.setUnlockedLevel(level),
             onMatchFinished,
             onShowPromotion: show => ui.promotionOverlay.classList.toggle('hidden', !show),
+            onPuzzleSummaryUpdated: summary => this.toolbar.updatePuzzleSummary(summary, this.puzzlePhase),
+            onRatingsUpdated: (ratings, delta) => this.toolbar.setRatings(ratings, delta),
             onAnalysisLoading: (historySan, playedSan, playedEval) => this.analysisPanel.setLoading(historySan, playedSan, playedEval),
             onAnalysisResult: (lines, historySan, bestSan, playedSan, playedEval, error) => this.analysisPanel.render(lines, historySan, bestSan, playedSan, playedEval, error),
             onAnalysisClear: () => this.analysisPanel.setVisible(false)
         });
         this.toolbar = new ChessToolbarView(ui, {
             onLevelChange: level => this.changeLevel(level),
+            onPuzzleToggle: () => this.togglePuzzleMode(),
+            onPuzzlePhaseChange: phase => this.changePuzzlePhase(phase),
+            onPuzzleGenerate: () => void this.match.scanGamesForPuzzles(),
+            onPuzzleNext: () => void this.match.loadNextPuzzle(),
             onPvpSwitch: () => this.handlePvpSwitch(),
             onTwoPlayersToggle: () => this.toggleTwoPlayersMode(),
             onColorToggle: () => this.togglePlayerColor(),
@@ -83,6 +92,9 @@ export class ChessGame {
         }
         if (this.pvpService) {
             this.pvpUnsubscribe = this.pvpService.subscribe(state => {
+                if (state.ratings) {
+                    this.toolbar.setRatings(state.ratings);
+                }
                 const activeId = this.match.getActivePvpMatchId();
                 if (activeId !== null) {
                     const updated = state.active_matches.find(m => m.id === activeId) ??
@@ -114,6 +126,7 @@ export class ChessGame {
         this.pvpService.setActiveBoardMatchId(target.id);
         const myColor = target.white_user_id === this.currentUserId ? 'w' : 'b';
         const opponentName = myColor === 'w' ? target.black_username : target.white_username;
+        this.toolbar.updateLevelInfo(PVP_ONLINE_LEVEL);
         this.toolbar.setStatus(`PvP vs ${opponentName}`);
         this.toolbar.updateColor(myColor, false);
         this.match.startPvpMatch(target, this.currentUserId);
@@ -138,7 +151,10 @@ export class ChessGame {
     }
     async boot() {
         this.toolbar.setStatus('Проверка незаконченной партии...');
-        const active = await this.sessionApi.fetchActiveSession();
+        const { session: active, ratings } = await this.sessionApi.fetchActiveSession();
+        if (ratings) {
+            this.toolbar.setRatings(ratings);
+        }
         if (active && active.uci_moves.trim().length > 0) {
             this.playerColor = active.player_color === 'b' ? 'b' : 'w';
             if (active.level === TWO_PLAYERS_LEVEL) {
@@ -159,11 +175,39 @@ export class ChessGame {
     }
     startNewMatch(abandonPrevious = true) {
         this.historyModal.close();
+        if (this.selectedLevel === PUZZLE_TRAINING_LEVEL) {
+            this.startPuzzleMode();
+            return;
+        }
         const isTwo = this.selectedLevel === TWO_PLAYERS_LEVEL;
         this.toolbar.renderLevels(this.unlockedLevel, this.selectedLevel);
         this.toolbar.updateLevelInfo(this.selectedLevel);
         this.toolbar.updateColor(isTwo ? 'w' : this.playerColor, isTwo);
         this.match.startNew(this.playerColor, this.selectedLevel, abandonPrevious);
+    }
+    togglePuzzleMode() {
+        if (this.selectedLevel === PUZZLE_TRAINING_LEVEL) {
+            this.selectedLevel = Math.min(this.unlockedLevel, Math.max(1, this.lastBotLevel));
+            void this.boot();
+            return;
+        }
+        if (this.selectedLevel !== TWO_PLAYERS_LEVEL) {
+            this.lastBotLevel = this.selectedLevel;
+        }
+        this.selectedLevel = PUZZLE_TRAINING_LEVEL;
+        this.startPuzzleMode();
+    }
+    startPuzzleMode() {
+        this.historyModal.close();
+        this.toolbar.renderLevels(this.unlockedLevel, PUZZLE_TRAINING_LEVEL);
+        this.toolbar.updateLevelInfo(PUZZLE_TRAINING_LEVEL);
+        this.match.startPuzzleTraining(this.puzzlePhase);
+    }
+    changePuzzlePhase(phase) {
+        this.puzzlePhase = phase;
+        if (this.selectedLevel === PUZZLE_TRAINING_LEVEL) {
+            this.startPuzzleMode();
+        }
     }
     findOtherReadyPvpMatch(currentMatchId) {
         const matches = this.pvpService?.getState().active_matches ?? [];
@@ -210,6 +254,10 @@ export class ChessGame {
             : undefined;
         this.toolbar.updatePvpSwitch(isPvp, activeMatches.length, hasMyTurn, otherOpponentName);
         this.toolbar.updateControlsState({
+            isPuzzleMode: this.match.isPuzzleMode(),
+            isPuzzleLoading: this.match.isPuzzleLoading(),
+            isPuzzleCompleted: this.match.isPuzzleCompleted(),
+            hasActivePuzzle: this.match.hasActivePuzzle(),
             isPvpMode: isPvp,
             isTwoPlayers: this.selectedLevel === TWO_PLAYERS_LEVEL,
             isAnalysisMode: this.match.navigator.isAnalysisMode(),
@@ -227,14 +275,24 @@ export class ChessGame {
             this.selectedLevel = Math.min(this.unlockedLevel, Math.max(1, this.lastBotLevel));
         }
         else {
-            this.lastBotLevel = this.selectedLevel;
+            if (this.selectedLevel !== PUZZLE_TRAINING_LEVEL) {
+                this.lastBotLevel = this.selectedLevel;
+            }
             this.selectedLevel = TWO_PLAYERS_LEVEL;
         }
         this.startNewMatch(true);
     }
     changeLevel(level) {
+        if (level === PUZZLE_TRAINING_LEVEL) {
+            if (this.selectedLevel !== TWO_PLAYERS_LEVEL && this.selectedLevel !== PUZZLE_TRAINING_LEVEL) {
+                this.lastBotLevel = this.selectedLevel;
+            }
+            this.selectedLevel = PUZZLE_TRAINING_LEVEL;
+            this.startPuzzleMode();
+            return;
+        }
         if (level === TWO_PLAYERS_LEVEL) {
-            if (this.selectedLevel !== TWO_PLAYERS_LEVEL) {
+            if (this.selectedLevel !== TWO_PLAYERS_LEVEL && this.selectedLevel !== PUZZLE_TRAINING_LEVEL) {
                 this.lastBotLevel = this.selectedLevel;
             }
             this.selectedLevel = TWO_PLAYERS_LEVEL;
@@ -256,7 +314,9 @@ export class ChessGame {
         this.startNewMatch(true);
     }
     syncLevelSelector() {
-        if (this.selectedLevel !== TWO_PLAYERS_LEVEL && this.selectedLevel > this.unlockedLevel) {
+        if (this.selectedLevel !== TWO_PLAYERS_LEVEL &&
+            this.selectedLevel !== PUZZLE_TRAINING_LEVEL &&
+            this.selectedLevel > this.unlockedLevel) {
             this.selectedLevel = this.unlockedLevel;
         }
         if (this.lastBotLevel > this.unlockedLevel) {

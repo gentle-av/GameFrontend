@@ -1,4 +1,4 @@
-import { MAX_CHESS_LEVEL, PVP_ONLINE_LEVEL, TWO_PLAYERS_LEVEL } from '../core/ChessLevels.js';
+import { MAX_CHESS_LEVEL, PUZZLE_TRAINING_LEVEL, PVP_ONLINE_LEVEL, TWO_PLAYERS_LEVEL } from '../core/ChessLevels.js';
 import { ChessStatusFormatter } from '../core/ChessStatusFormatter.js';
 import { pickRandomChessPalette } from '../core/ChessTheme.js';
 export class ChessMatchLifecycle {
@@ -6,7 +6,20 @@ export class ChessMatchLifecycle {
         this.statusFormatter = new ChessStatusFormatter();
         this.ctx = ctx;
     }
+    startPuzzleTraining(phase) {
+        this.ctx.pvpRunner.clear();
+        this.ctx.clearTransient(false);
+        this.ctx.tracker.detach();
+        this.ctx.scorer.reset();
+        this.ctx.setCurrentLevel(PUZZLE_TRAINING_LEVEL);
+        this.ctx.setPalette(pickRandomChessPalette(this.ctx.getPalette().id));
+        this.ctx.setFinished(false);
+        this.ctx.onScoreChanged(0, null);
+        this.ctx.startRenderLoop();
+        void this.ctx.puzzleRunner.startTraining(phase, this.ctx.rules, this.ctx.navigator, this.ctx.animator, this.ctx.analysis);
+    }
     startPvpMatch(match, myUserId) {
+        this.ctx.puzzleRunner.stop();
         this.ctx.clearTransient(false);
         this.ctx.tracker.detach();
         const attached = this.ctx.pvpRunner.attach(match, myUserId);
@@ -46,6 +59,7 @@ export class ChessMatchLifecycle {
         this.ctx.onStatus(this.ctx.pvpRunner.formatStatus(this.ctx.rules, this.ctx.isFinished()));
     }
     startNew(playerColor, selectedLevel, abandonCurrent) {
+        this.ctx.puzzleRunner.stop();
         this.ctx.pvpRunner.clear();
         this.ctx.clearTransient(false);
         this.ctx.setCurrentLevel(selectedLevel);
@@ -77,6 +91,7 @@ export class ChessMatchLifecycle {
         }
     }
     resumeSession(session, unlockedLevel) {
+        this.ctx.puzzleRunner.stop();
         this.ctx.pvpRunner.clear();
         this.ctx.clearTransient(false);
         this.ctx.setPalette(pickRandomChessPalette(this.ctx.getPalette().id));
@@ -115,7 +130,8 @@ export class ChessMatchLifecycle {
         }
     }
     resign(playerColor, unlockedLevel) {
-        if (this.ctx.isFinished() ||
+        if (this.ctx.puzzleRunner.isActive() ||
+            this.ctx.isFinished() ||
             this.ctx.navigator.isAnalysisOrReplay() ||
             !this.ctx.hasMoves()) {
             return;
@@ -151,6 +167,7 @@ export class ChessMatchLifecycle {
         void this.ctx.tracker.completeSession('LOSS', score, movesCount, uciMoves.join(' '), this.ctx.rules.getSanHistory().join(' '));
     }
     loadReplay(item) {
+        this.ctx.puzzleRunner.stop();
         this.ctx.pvpRunner.clear();
         this.ctx.clearTransient(false);
         this.ctx.tracker.detach();

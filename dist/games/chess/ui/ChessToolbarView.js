@@ -1,13 +1,22 @@
-import { CHESS_LEVELS, getChessLevelInfo, MAX_CHESS_LEVEL, TWO_PLAYERS_LEVEL } from '../core/ChessLevels.js';
+import { CHESS_LEVELS, getChessLevelInfo, MAX_CHESS_LEVEL, PUZZLE_TRAINING_LEVEL, PVP_ONLINE_LEVEL, TWO_PLAYERS_LEVEL } from '../core/ChessLevels.js';
 export class ChessToolbarView {
     constructor(elements, handlers) {
+        this.ratings = { bot_elo: 800, pvp_elo: 800, puzzle_elo: 800 };
+        this.lastSelectedLevel = 1;
         this.elements = elements;
+        this.initPuzzlePhaseOptions();
         this.elements.levelSelect.addEventListener('change', () => {
             const val = parseInt(this.elements.levelSelect.value, 10);
             if (!Number.isNaN(val)) {
                 handlers.onLevelChange(val);
             }
         });
+        this.elements.puzzleToggleButton.addEventListener('click', () => handlers.onPuzzleToggle());
+        this.elements.puzzlePhaseSelect.addEventListener('change', () => {
+            handlers.onPuzzlePhaseChange(this.elements.puzzlePhaseSelect.value);
+        });
+        this.elements.puzzleGenerateButton.addEventListener('click', () => handlers.onPuzzleGenerate());
+        this.elements.puzzleNextButton.addEventListener('click', () => handlers.onPuzzleNext());
         this.elements.pvpSwitchButton.addEventListener('click', () => handlers.onPvpSwitch());
         this.elements.twoPlayersButton.addEventListener('click', () => handlers.onTwoPlayersToggle());
         this.elements.colorButton.addEventListener('click', () => handlers.onColorToggle());
@@ -21,6 +30,37 @@ export class ChessToolbarView {
         this.elements.navPrevButton.addEventListener('click', () => handlers.onNavPrev());
         this.elements.navNextButton.addEventListener('click', () => handlers.onNavNext());
         this.elements.navLastButton.addEventListener('click', () => handlers.onNavLast());
+    }
+    initPuzzlePhaseOptions() {
+        const select = this.elements.puzzlePhaseSelect;
+        select.innerHTML = '';
+        const options = [
+            { value: 'ALL', label: '🧩 Все стадии' },
+            { value: 'OPENING', label: '📖 Дебют (лучший ход)' },
+            { value: 'MIDDLEGAME', label: '⚔ Миттельшпиль (тактика)' },
+            { value: 'ENDGAME', label: '♔ Эндшпиль (расчёт)' }
+        ];
+        options.forEach(item => {
+            const opt = document.createElement('option');
+            opt.value = item.value;
+            opt.textContent = item.label;
+            select.appendChild(opt);
+        });
+    }
+    setRatings(ratings, delta) {
+        this.ratings = ratings;
+        this.updateLevelInfo(this.lastSelectedLevel, delta);
+    }
+    updatePuzzleSummary(summary, phase) {
+        this.elements.puzzlePhaseSelect.value = phase;
+        const opts = this.elements.puzzlePhaseSelect.options;
+        if (opts.length >= 4) {
+            opts[0].textContent = `🧩 Все (${summary.total})`;
+            opts[1].textContent = `📖 Дебют (${summary.opening})`;
+            opts[2].textContent = `⚔ Миттельшпиль (${summary.middlegame})`;
+            opts[3].textContent = `♔ Эндшпиль (${summary.endgame})`;
+        }
+        this.elements.bestLevelElement.textContent = `Решено: ${summary.solved}/${summary.total}`;
     }
     updatePvpSwitch(isPvpMode, activeMatchCount, isMyTurn, otherReadyOpponent) {
         const btn = this.elements.pvpSwitchButton;
@@ -56,6 +96,10 @@ export class ChessToolbarView {
     renderLevels(unlockedLevel, selectedLevel) {
         const select = this.elements.levelSelect;
         select.innerHTML = '';
+        const puzzleOpt = document.createElement('option');
+        puzzleOpt.value = PUZZLE_TRAINING_LEVEL.toString();
+        puzzleOpt.textContent = '🧩 Задачи из партий';
+        select.appendChild(puzzleOpt);
         const twoPlayersOpt = document.createElement('option');
         twoPlayersOpt.value = TWO_PLAYERS_LEVEL.toString();
         twoPlayersOpt.textContent = '👥 Вдвоём (2 игрока)';
@@ -71,17 +115,32 @@ export class ChessToolbarView {
             select.appendChild(opt);
         });
         select.value = selectedLevel.toString();
-        this.elements.bestLevelElement.textContent = `${unlockedLevel}/${MAX_CHESS_LEVEL}`;
+        if (selectedLevel !== PUZZLE_TRAINING_LEVEL) {
+            this.elements.bestLevelElement.textContent = `${unlockedLevel}/${MAX_CHESS_LEVEL}`;
+        }
     }
-    updateLevelInfo(selectedLevel) {
+    updateLevelInfo(selectedLevel, delta) {
+        this.lastSelectedLevel = selectedLevel;
+        const isPuzzle = selectedLevel === PUZZLE_TRAINING_LEVEL;
+        const isPvp = selectedLevel === PVP_ONLINE_LEVEL;
         const isTwo = selectedLevel === TWO_PLAYERS_LEVEL;
+        this.elements.puzzleToggleButton.classList.toggle('active', isPuzzle);
         this.elements.twoPlayersButton.classList.toggle('active', isTwo);
+        const deltaTag = delta !== undefined && delta !== 0 ? (delta > 0 ? ` (+${delta})` : ` (${delta})`) : '';
+        if (isPuzzle) {
+            this.elements.eloElement.textContent = `Задачи: ${this.ratings.puzzle_elo}${deltaTag}`;
+            return;
+        }
+        if (isPvp) {
+            this.elements.eloElement.textContent = `PvP: ${this.ratings.pvp_elo}${deltaTag}`;
+            return;
+        }
         if (isTwo) {
             this.elements.eloElement.textContent = 'Вдвоём (локально)';
             return;
         }
         const info = getChessLevelInfo(selectedLevel);
-        this.elements.eloElement.textContent = `${info.elo} (${info.engineLabel})`;
+        this.elements.eloElement.textContent = `Вы: ${this.ratings.bot_elo}${deltaTag} • Бот ${info.elo}`;
     }
     updateColor(playerColor, isTwoPlayers = false) {
         const isWhite = playerColor === 'w';
@@ -120,21 +179,39 @@ export class ChessToolbarView {
         return this.elements.statusElement.textContent ?? '';
     }
     updateControlsState(state) {
-        this.elements.twoPlayersButton.classList.toggle('active', state.isTwoPlayers && !state.isPvpMode);
-        this.elements.twoPlayersButton.disabled = state.isPvpMode;
-        this.elements.levelSelect.disabled = state.isPvpMode;
-        this.elements.newGameButton.disabled = state.isPvpMode;
+        this.elements.puzzleToggleButton.classList.toggle('active', state.isPuzzleMode);
+        this.elements.puzzleToggleButton.disabled = state.isPvpMode || state.isPuzzleLoading;
+        this.elements.puzzlePhaseSelect.classList.toggle('hidden', !state.isPuzzleMode);
+        this.elements.puzzlePhaseSelect.disabled = state.isPuzzleLoading;
+        this.elements.puzzleGenerateButton.classList.toggle('hidden', !state.isPuzzleMode);
+        this.elements.puzzleGenerateButton.disabled = state.isPuzzleLoading;
+        this.elements.puzzleNextButton.classList.toggle('hidden', !state.isPuzzleMode);
+        this.elements.puzzleNextButton.disabled = state.isPuzzleLoading;
+        this.elements.twoPlayersButton.classList.toggle('active', state.isTwoPlayers && !state.isPvpMode && !state.isPuzzleMode);
+        this.elements.twoPlayersButton.disabled = state.isPvpMode || state.isPuzzleMode;
+        this.elements.levelSelect.disabled = state.isPvpMode || state.isPuzzleLoading;
+        this.elements.newGameButton.disabled = state.isPvpMode || state.isPuzzleMode;
+        this.elements.colorButton.disabled = state.isPvpMode || state.isPuzzleMode;
         this.elements.analysisButton.classList.toggle('active', state.isAnalysisMode);
-        this.elements.analysisButton.disabled = state.isPvpMode;
+        this.elements.analysisButton.disabled = state.isPvpMode || state.isPuzzleMode;
         this.elements.engineAnalysisButton.classList.toggle('active', state.isEngineAnalysisEnabled);
         this.elements.engineAnalysisButton.disabled =
             state.isPvpMode ||
                 state.isThinking ||
+                (state.isPuzzleMode && !state.isPuzzleCompleted) ||
                 (!state.hasMoves && !state.isReplayMode && !state.isAnalysisMode);
         this.elements.hintButton.disabled =
-            state.isPvpMode || state.isThinking || state.isFinished || state.isReplayMode;
+            state.isPvpMode ||
+                state.isThinking ||
+                state.isFinished ||
+                state.isReplayMode ||
+                (state.isPuzzleMode && (!state.hasActivePuzzle || state.isPuzzleCompleted));
         this.elements.resignButton.disabled =
-            state.isFinished || state.isReplayMode || state.isAnalysisMode || !state.hasMoves;
+            state.isPuzzleMode ||
+                state.isFinished ||
+                state.isReplayMode ||
+                state.isAnalysisMode ||
+                !state.hasMoves;
         this.elements.navFirstButton.disabled = state.atStart;
         this.elements.navPrevButton.disabled = state.atStart;
         this.elements.navNextButton.disabled = state.atEnd;

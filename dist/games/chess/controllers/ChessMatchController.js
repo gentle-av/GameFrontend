@@ -10,10 +10,11 @@ import { ChessBotMatchRunner } from './ChessBotMatchRunner.js';
 import { ChessMatchLifecycle } from './ChessMatchLifecycle.js';
 import { ChessMoveExecutor } from './ChessMoveExecutor.js';
 import { ChessMoveScorer } from './ChessMoveScorer.js';
+import { ChessPuzzleRunner } from './ChessPuzzleRunner.js';
 import { ChessPvpMatchRunner } from './ChessPvpMatchRunner.js';
 import { ChessSessionTracker } from './ChessSessionTracker.js';
 export class ChessMatchController {
-    constructor(renderer, animator, orientation, engine, engineApi, sessionApi, capturedView, callbacks) {
+    constructor(renderer, animator, orientation, engine, engineApi, sessionApi, puzzleApi, capturedView, callbacks) {
         this.rules = new ChessRules();
         this.navigator = new ChessSessionNavigator();
         this.selection = new ChessBoardSelection();
@@ -28,8 +29,8 @@ export class ChessMatchController {
         this.orientation = orientation;
         this.engine = engine;
         this.capturedView = capturedView;
-        this.tracker = new ChessSessionTracker(sessionApi);
         this.callbacks = callbacks;
+        this.tracker = new ChessSessionTracker(sessionApi, (ratings, delta) => this.callbacks.onRatingsUpdated(ratings, delta));
         this.analysis = new ChessAnalysisController(engineApi, {
             onSyncUi: () => this.callbacks.onSyncUi(),
             onAnalysisLoading: (h, p, e) => this.callbacks.onAnalysisLoading(h, p, e),
@@ -39,6 +40,17 @@ export class ChessMatchController {
         this.scorer = new ChessMoveScorer(engineApi, () => {
             this.callbacks.onScoreChanged(this.scorer.getScore(), this.scorer.getLastDelta());
             this.callbacks.onSyncUi();
+        });
+        this.puzzleRunner = new ChessPuzzleRunner(puzzleApi, {
+            onStatus: text => this.callbacks.onStatus(text),
+            onSyncUi: () => this.callbacks.onSyncUi(),
+            onRenderCaptured: () => this.renderCaptured(),
+            onLastMove: move => {
+                this.lastMove = move;
+            },
+            onOrientation: color => this.orientation.setOrientation(color),
+            onSummaryUpdated: summary => this.callbacks.onPuzzleSummaryUpdated(summary),
+            onRatingsUpdated: (ratings, delta) => this.callbacks.onRatingsUpdated(ratings, delta)
         });
         const botRunner = new ChessBotMatchRunner(this.engine, this.tracker, this.scorer, {
             onStatus: text => this.callbacks.onStatus(text),
@@ -64,6 +76,7 @@ export class ChessMatchController {
             analysis: this.analysis,
             botRunner,
             pvpRunner: this.pvpRunner,
+            puzzleRunner: this.puzzleRunner,
             getPalette: () => this.palette,
             setPalette: p => {
                 this.palette = p;
@@ -102,6 +115,7 @@ export class ChessMatchController {
             analysis: this.analysis,
             botRunner,
             pvpRunner: this.pvpRunner,
+            puzzleRunner: this.puzzleRunner,
             getCurrentLevel: () => this.currentLevel,
             isPaused: () => this.isPaused,
             isFinished: () => this.finished,
@@ -149,6 +163,30 @@ export class ChessMatchController {
     isPvpMode() {
         return this.pvpRunner.isActive();
     }
+    isPuzzleMode() {
+        return this.puzzleRunner.isActive();
+    }
+    isPuzzleLoading() {
+        return this.puzzleRunner.isLoading();
+    }
+    isPuzzleCompleted() {
+        return this.puzzleRunner.isCompleted();
+    }
+    hasActivePuzzle() {
+        return this.puzzleRunner.getCurrentPuzzle() !== null;
+    }
+    getPuzzlePhase() {
+        return this.puzzleRunner.getPhase();
+    }
+    startPuzzleTraining(phase) {
+        this.lifecycle.startPuzzleTraining(phase);
+    }
+    scanGamesForPuzzles() {
+        return this.puzzleRunner.scanGamesForPuzzles(this.rules, this.navigator, this.animator, this.analysis);
+    }
+    loadNextPuzzle() {
+        return this.puzzleRunner.loadNext(this.rules, this.navigator, this.animator, this.analysis);
+    }
     getActivePvpMatchId() {
         return this.pvpRunner.getMatchId();
     }
@@ -171,6 +209,7 @@ export class ChessMatchController {
         this.isPaused = paused;
     }
     stop() {
+        this.puzzleRunner.stop();
         this.orientation.cancelScheduledFlip();
         this.engine.cancelPending();
         this.analysis.cancel();

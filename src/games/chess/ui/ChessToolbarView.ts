@@ -2,12 +2,23 @@ import {
   CHESS_LEVELS,
   getChessLevelInfo,
   MAX_CHESS_LEVEL,
+  PUZZLE_TRAINING_LEVEL,
+  PVP_ONLINE_LEVEL,
   TWO_PLAYERS_LEVEL
 } from '../core/ChessLevels.js';
-import { PieceColor } from '../core/Types.js';
+import {
+  ChessPuzzleSummary,
+  PieceColor,
+  PuzzlePhase,
+  UserChessRatings
+} from '../core/Types.js';
 
 export interface ChessToolbarElements {
   levelSelect: HTMLSelectElement;
+  puzzleToggleButton: HTMLButtonElement;
+  puzzlePhaseSelect: HTMLSelectElement;
+  puzzleGenerateButton: HTMLButtonElement;
+  puzzleNextButton: HTMLButtonElement;
   pvpSwitchButton: HTMLButtonElement;
   twoPlayersButton: HTMLButtonElement;
   colorButton: HTMLButtonElement;
@@ -29,6 +40,10 @@ export interface ChessToolbarElements {
 
 export interface ChessToolbarHandlers {
   onLevelChange: (level: number) => void;
+  onPuzzleToggle: () => void;
+  onPuzzlePhaseChange: (phase: PuzzlePhase) => void;
+  onPuzzleGenerate: () => void;
+  onPuzzleNext: () => void;
   onPvpSwitch: () => void;
   onTwoPlayersToggle: () => void;
   onColorToggle: () => void;
@@ -46,21 +61,34 @@ export interface ChessToolbarHandlers {
 
 export class ChessToolbarView {
   private elements: ChessToolbarElements;
+  private ratings: UserChessRatings = { bot_elo: 800, pvp_elo: 800, puzzle_elo: 800 };
+  private lastSelectedLevel: number = 1;
 
   constructor(elements: ChessToolbarElements, handlers: ChessToolbarHandlers) {
     this.elements = elements;
+    this.initPuzzlePhaseOptions();
     this.elements.levelSelect.addEventListener('change', () => {
       const val = parseInt(this.elements.levelSelect.value, 10);
       if (!Number.isNaN(val)) {
         handlers.onLevelChange(val);
       }
     });
+    this.elements.puzzleToggleButton.addEventListener('click', () => handlers.onPuzzleToggle());
+    this.elements.puzzlePhaseSelect.addEventListener('change', () => {
+      handlers.onPuzzlePhaseChange(this.elements.puzzlePhaseSelect.value as PuzzlePhase);
+    });
+    this.elements.puzzleGenerateButton.addEventListener('click', () =>
+      handlers.onPuzzleGenerate()
+    );
+    this.elements.puzzleNextButton.addEventListener('click', () => handlers.onPuzzleNext());
     this.elements.pvpSwitchButton.addEventListener('click', () => handlers.onPvpSwitch());
     this.elements.twoPlayersButton.addEventListener('click', () => handlers.onTwoPlayersToggle());
     this.elements.colorButton.addEventListener('click', () => handlers.onColorToggle());
     this.elements.newGameButton.addEventListener('click', () => handlers.onNewGame());
     this.elements.analysisButton.addEventListener('click', () => handlers.onAnalysisToggle());
-    this.elements.engineAnalysisButton.addEventListener('click', () => handlers.onEngineAnalysisToggle());
+    this.elements.engineAnalysisButton.addEventListener('click', () =>
+      handlers.onEngineAnalysisToggle()
+    );
     this.elements.hintButton.addEventListener('click', () => handlers.onHintRequest());
     this.elements.resignButton.addEventListener('click', () => handlers.onResign());
     this.elements.historyButton.addEventListener('click', () => handlers.onHistoryOpen());
@@ -68,6 +96,40 @@ export class ChessToolbarView {
     this.elements.navPrevButton.addEventListener('click', () => handlers.onNavPrev());
     this.elements.navNextButton.addEventListener('click', () => handlers.onNavNext());
     this.elements.navLastButton.addEventListener('click', () => handlers.onNavLast());
+  }
+
+  private initPuzzlePhaseOptions(): void {
+    const select = this.elements.puzzlePhaseSelect;
+    select.innerHTML = '';
+    const options: { value: PuzzlePhase; label: string }[] = [
+      { value: 'ALL', label: '🧩 Все стадии' },
+      { value: 'OPENING', label: '📖 Дебют (лучший ход)' },
+      { value: 'MIDDLEGAME', label: '⚔ Миттельшпиль (тактика)' },
+      { value: 'ENDGAME', label: '♔ Эндшпиль (расчёт)' }
+    ];
+    options.forEach(item => {
+      const opt = document.createElement('option');
+      opt.value = item.value;
+      opt.textContent = item.label;
+      select.appendChild(opt);
+    });
+  }
+
+  public setRatings(ratings: UserChessRatings, delta?: number): void {
+    this.ratings = ratings;
+    this.updateLevelInfo(this.lastSelectedLevel, delta);
+  }
+
+  public updatePuzzleSummary(summary: ChessPuzzleSummary, phase: PuzzlePhase): void {
+    this.elements.puzzlePhaseSelect.value = phase;
+    const opts = this.elements.puzzlePhaseSelect.options;
+    if (opts.length >= 4) {
+      opts[0].textContent = `🧩 Все (${summary.total})`;
+      opts[1].textContent = `📖 Дебют (${summary.opening})`;
+      opts[2].textContent = `⚔ Миттельшпиль (${summary.middlegame})`;
+      opts[3].textContent = `♔ Эндшпиль (${summary.endgame})`;
+    }
+    this.elements.bestLevelElement.textContent = `Решено: ${summary.solved}/${summary.total}`;
   }
 
   public updatePvpSwitch(
@@ -109,6 +171,10 @@ export class ChessToolbarView {
   public renderLevels(unlockedLevel: number, selectedLevel: number): void {
     const select = this.elements.levelSelect;
     select.innerHTML = '';
+    const puzzleOpt = document.createElement('option');
+    puzzleOpt.value = PUZZLE_TRAINING_LEVEL.toString();
+    puzzleOpt.textContent = '🧩 Задачи из партий';
+    select.appendChild(puzzleOpt);
     const twoPlayersOpt = document.createElement('option');
     twoPlayersOpt.value = TWO_PLAYERS_LEVEL.toString();
     twoPlayersOpt.textContent = '👥 Вдвоём (2 игрока)';
@@ -124,18 +190,34 @@ export class ChessToolbarView {
       select.appendChild(opt);
     });
     select.value = selectedLevel.toString();
-    this.elements.bestLevelElement.textContent = `${unlockedLevel}/${MAX_CHESS_LEVEL}`;
+    if (selectedLevel !== PUZZLE_TRAINING_LEVEL) {
+      this.elements.bestLevelElement.textContent = `${unlockedLevel}/${MAX_CHESS_LEVEL}`;
+    }
   }
 
-  public updateLevelInfo(selectedLevel: number): void {
+  public updateLevelInfo(selectedLevel: number, delta?: number): void {
+    this.lastSelectedLevel = selectedLevel;
+    const isPuzzle = selectedLevel === PUZZLE_TRAINING_LEVEL;
+    const isPvp = selectedLevel === PVP_ONLINE_LEVEL;
     const isTwo = selectedLevel === TWO_PLAYERS_LEVEL;
+    this.elements.puzzleToggleButton.classList.toggle('active', isPuzzle);
     this.elements.twoPlayersButton.classList.toggle('active', isTwo);
+    const deltaTag =
+      delta !== undefined && delta !== 0 ? (delta > 0 ? ` (+${delta})` : ` (${delta})`) : '';
+    if (isPuzzle) {
+      this.elements.eloElement.textContent = `Задачи: ${this.ratings.puzzle_elo}${deltaTag}`;
+      return;
+    }
+    if (isPvp) {
+      this.elements.eloElement.textContent = `PvP: ${this.ratings.pvp_elo}${deltaTag}`;
+      return;
+    }
     if (isTwo) {
       this.elements.eloElement.textContent = 'Вдвоём (локально)';
       return;
     }
     const info = getChessLevelInfo(selectedLevel);
-    this.elements.eloElement.textContent = `${info.elo} (${info.engineLabel})`;
+    this.elements.eloElement.textContent = `Вы: ${this.ratings.bot_elo}${deltaTag} • Бот ${info.elo}`;
   }
 
   public updateColor(playerColor: PieceColor, isTwoPlayers: boolean = false): void {
@@ -178,6 +260,10 @@ export class ChessToolbarView {
   }
 
   public updateControlsState(state: {
+    isPuzzleMode: boolean;
+    isPuzzleLoading: boolean;
+    isPuzzleCompleted: boolean;
+    hasActivePuzzle: boolean;
     isPvpMode: boolean;
     isTwoPlayers: boolean;
     isAnalysisMode: boolean;
@@ -189,21 +275,42 @@ export class ChessToolbarView {
     atStart: boolean;
     atEnd: boolean;
   }): void {
-    this.elements.twoPlayersButton.classList.toggle('active', state.isTwoPlayers && !state.isPvpMode);
-    this.elements.twoPlayersButton.disabled = state.isPvpMode;
-    this.elements.levelSelect.disabled = state.isPvpMode;
-    this.elements.newGameButton.disabled = state.isPvpMode;
+    this.elements.puzzleToggleButton.classList.toggle('active', state.isPuzzleMode);
+    this.elements.puzzleToggleButton.disabled = state.isPvpMode || state.isPuzzleLoading;
+    this.elements.puzzlePhaseSelect.classList.toggle('hidden', !state.isPuzzleMode);
+    this.elements.puzzlePhaseSelect.disabled = state.isPuzzleLoading;
+    this.elements.puzzleGenerateButton.classList.toggle('hidden', !state.isPuzzleMode);
+    this.elements.puzzleGenerateButton.disabled = state.isPuzzleLoading;
+    this.elements.puzzleNextButton.classList.toggle('hidden', !state.isPuzzleMode);
+    this.elements.puzzleNextButton.disabled = state.isPuzzleLoading;
+    this.elements.twoPlayersButton.classList.toggle(
+      'active',
+      state.isTwoPlayers && !state.isPvpMode && !state.isPuzzleMode
+    );
+    this.elements.twoPlayersButton.disabled = state.isPvpMode || state.isPuzzleMode;
+    this.elements.levelSelect.disabled = state.isPvpMode || state.isPuzzleLoading;
+    this.elements.newGameButton.disabled = state.isPvpMode || state.isPuzzleMode;
+    this.elements.colorButton.disabled = state.isPvpMode || state.isPuzzleMode;
     this.elements.analysisButton.classList.toggle('active', state.isAnalysisMode);
-    this.elements.analysisButton.disabled = state.isPvpMode;
+    this.elements.analysisButton.disabled = state.isPvpMode || state.isPuzzleMode;
     this.elements.engineAnalysisButton.classList.toggle('active', state.isEngineAnalysisEnabled);
     this.elements.engineAnalysisButton.disabled =
       state.isPvpMode ||
       state.isThinking ||
+      (state.isPuzzleMode && !state.isPuzzleCompleted) ||
       (!state.hasMoves && !state.isReplayMode && !state.isAnalysisMode);
     this.elements.hintButton.disabled =
-      state.isPvpMode || state.isThinking || state.isFinished || state.isReplayMode;
+      state.isPvpMode ||
+      state.isThinking ||
+      state.isFinished ||
+      state.isReplayMode ||
+      (state.isPuzzleMode && (!state.hasActivePuzzle || state.isPuzzleCompleted));
     this.elements.resignButton.disabled =
-      state.isFinished || state.isReplayMode || state.isAnalysisMode || !state.hasMoves;
+      state.isPuzzleMode ||
+      state.isFinished ||
+      state.isReplayMode ||
+      state.isAnalysisMode ||
+      !state.hasMoves;
     this.elements.navFirstButton.disabled = state.atStart;
     this.elements.navPrevButton.disabled = state.atStart;
     this.elements.navNextButton.disabled = state.atEnd;
