@@ -1,0 +1,258 @@
+import { ChessBoardOrientation } from '../core/ChessBoardOrientation.js';
+import { ChessBoardSelection } from '../core/ChessBoardSelection.js';
+import { ChessRules } from '../core/ChessRules.js';
+import { ChessSessionNavigator } from '../core/ChessSessionNavigator.js';
+import { ChessStatusFormatter } from '../core/ChessStatusFormatter.js';
+import { ChessMove, PieceColor, PromotionPiece } from '../core/Types.js';
+import { ChessBoardAnimator } from '../renderers/ChessBoardAnimator.js';
+import { ChessBoardRenderer } from '../renderers/ChessBoardRenderer.js';
+import { ChessAnalysisController } from './ChessAnalysisController.js';
+import { ChessBotMatchRunner } from './ChessBotMatchRunner.js';
+import { ChessEngineCoordinator } from './ChessEngineCoordinator.js';
+import { ChessMoveScorer } from './ChessMoveScorer.js';
+import { ChessPvpMatchRunner } from './ChessPvpMatchRunner.js';
+import { ChessSessionTracker } from './ChessSessionTracker.js';
+
+export interface MoveExecutorContext {
+  rules: ChessRules;
+  navigator: ChessSessionNavigator;
+  selection: ChessBoardSelection;
+  renderer: ChessBoardRenderer;
+  animator: ChessBoardAnimator;
+  orientation: ChessBoardOrientation;
+  engine: ChessEngineCoordinator;
+  tracker: ChessSessionTracker;
+  scorer: ChessMoveScorer;
+  analysis: ChessAnalysisController;
+  botRunner: ChessBotMatchRunner;
+  pvpRunner: ChessPvpMatchRunner;
+  getCurrentLevel: () => number;
+  isPaused: () => boolean;
+  isFinished: () => boolean;
+  setFinished: (finished: boolean) => void;
+  isTwoPlayers: () => boolean;
+  setLastMove: (move: ChessMove | null) => void;
+  renderCaptured: () => void;
+  onShowPromotion: (show: boolean) => void;
+  onStatus: (text: string) => void;
+  onSyncUi: () => void;
+}
+
+export class ChessMoveExecutor {
+  private ctx: MoveExecutorContext;
+  private statusFormatter: ChessStatusFormatter = new ChessStatusFormatter();
+
+  constructor(ctx: MoveExecutorContext) {
+    this.ctx = ctx;
+  }
+
+  public handleBoardClick(
+    clientX: number,
+    clientY: number,
+    playerColor: PieceColor,
+    selectedLevel: number,
+    unlockedLevel: number
+  ): void {
+    if (
+      this.ctx.isPaused() ||
+      this.ctx.engine.isThinking() ||
+      this.ctx.selection.isPromoting()
+    ) {
+      return;
+    }
+    const effectiveColor = this.ctx.pvpRunner.isActive()
+      ? this.ctx.pvpRunner.getPlayerColor()
+      : playerColor;
+    const twoPlayers = this.ctx.isTwoPlayers();
+    if (
+      !this.ctx.navigator.canPlayerMove(
+        this.ctx.isFinished(),
+        this.ctx.rules.getTurn(),
+        effectiveColor,
+        twoPlayers
+      )
+    ) {
+      return;
+    }
+    const sq = this.ctx.renderer.getSquareFromClient(
+      clientX,
+      clientY,
+      this.ctx.orientation.isFlipped()
+    );
+    if (!sq) {
+      return;
+    }
+    const allowedColor =
+      this.ctx.navigator.isAnalysisMode() || twoPlayers
+        ? this.ctx.rules.getTurn()
+        : effectiveColor;
+    const action = this.ctx.selection.selectSquare(this.ctx.rules, sq, allowedColor);
+    if (action.type === 'PROMOTION_REQUIRED') {
+      this.ctx.onShowPromotion(true);
+    } else if (action.type === 'MOVE') {
+      this.executeMove(action.move, effectiveColor, selectedLevel, unlockedLevel);
+    }
+  }
+
+  public completePromotion(
+    promo: PromotionPiece,
+    playerColor: PieceColor,
+    selectedLevel: number,
+    unlockedLevel: number
+  ): void {
+    const move = this.ctx.selection.resolvePromotion(promo);
+    this.ctx.onShowPromotion(false);
+    if (move) {
+      const effectiveColor = this.ctx.pvpRunner.isActive()
+        ? this.ctx.pvpRunner.getPlayerColor()
+        : playerColor;
+      this.executeMove(move, effectiveColor, selectedLevel, unlockedLevel);
+    }
+  }
+
+  public playAnalysisUciMove(
+    uciMove: string,
+    playerColor: PieceColor,
+    selectedLevel: number,
+    unlockedLevel: number
+  ): void {
+    if (this.ctx.selection.isPromoting()) {
+      return;
+    }
+    if (!this.ctx.navigator.isAnalysisMode()) {
+      const entered = this.ctx.navigator.toggleAnalysis(this.ctx.rules, this.ctx.animator);
+      if (!entered || !entered.entered) {
+        return;
+      }
+      this.ctx.analysis.enableAndStart(
+        this.ctx.rules,
+        this.ctx.navigator,
+        this.ctx.scorer,
+        this.ctx.getCurrentLevel()
+      );
+    }
+    const parsed = this.ctx.rules.parseUciToSquares(uciMove);
+    if (!parsed) {
+      return;
+    }
+    const promo = uciMove.length >= 5 ? (uciMove[4].toLowerCase() as PromotionPiece) : undefined;
+    this.executeMove(
+      { from: parsed.from, to: parsed.to, promotion: promo },
+      playerColor,
+      selectedLevel,
+      unlockedLevel
+    );
+  }
+
+  public async requestHint(selectedLevel: number, prevStatus: string): Promise<void> {
+    if (
+      this.ctx.engine.isThinking() ||
+      this.ctx.selection.isPromoting() ||
+      this.ctx.rules.getOutcome().status !== 'PLAYING'
+    ) {
+      return;
+    }
+    this.ctx.tracker.markHintUsed();
+    this.ctx.onStatus('Анализ позиции...');
+    const res = await this.ctx.engine.requestMove(
+      Math.max(18, selectedLevel),
+      this.ctx.rules.getUciHistory()
+    );
+    if (res.cancelled) {
+      return;
+    }
+    if (!res.move) {
+      this.ctx.onStatus(prevStatus);
+      return;
+    }
+    const parsed = this.ctx.rules.parseUciToSquares(res.move);
+    if (parsed) {
+      this.ctx.analysis.setSingleHint({ from: parsed.from, to: parsed.to, kind: 'BEST' });
+    }
+    this.ctx.onStatus(`Подсказка: ${res.move}`);
+  }
+
+  public executeMove(
+    move: ChessMove,
+    playerColor: PieceColor,
+    selectedLevel: number,
+    unlockedLevel: number
+  ): void {
+    const movingPiece = this.ctx.rules.getPiece(move.from.file, move.from.rank);
+    const uciBefore = this.ctx.rules.getUciHistory();
+    if (!movingPiece || !this.ctx.rules.makeMove(move)) {
+      return;
+    }
+    const inAnalysis = this.ctx.navigator.isAnalysisMode();
+    const twoPlayers = this.ctx.isTwoPlayers();
+    const uciAfter = this.ctx.rules.getUciHistory();
+    const ply = uciAfter.length;
+    const playerMoveUci = uciAfter[ply - 1];
+    this.ctx.navigator.recordLatestMove(this.ctx.rules);
+    const outcome = this.ctx.rules.getOutcome();
+    this.ctx.selection.clear();
+    this.ctx.analysis.clearArrows();
+    this.ctx.setLastMove(move);
+    this.ctx.animator.animateMove(movingPiece, move, 170);
+    this.ctx.onSyncUi();
+    this.ctx.renderCaptured();
+    if (this.ctx.pvpRunner.isActive()) {
+      const pvpOutcome = this.ctx.pvpRunner.submitMove(this.ctx.rules, outcome);
+      if (pvpOutcome.isFinished) {
+        this.ctx.setFinished(true);
+      }
+      this.ctx.onStatus(this.ctx.pvpRunner.formatStatus(this.ctx.rules, this.ctx.isFinished()));
+      return;
+    }
+    if (!this.ctx.navigator.isReplayMode()) {
+      const savePromise = this.ctx.tracker.recordMove(this.ctx.rules, inAnalysis);
+      if (!inAnalysis && !twoPlayers) {
+        this.ctx.botRunner.evaluatePlayerMove(
+          selectedLevel,
+          ply,
+          uciBefore,
+          playerMoveUci,
+          savePromise
+        );
+      }
+    }
+    if (inAnalysis) {
+      this.ctx.onStatus(this.statusFormatter.formatAnalysisOutcome(this.ctx.rules, outcome));
+      if (this.ctx.analysis.isEnabled()) {
+        void this.ctx.analysis.refresh(this.ctx.rules, this.ctx.navigator, this.ctx.scorer);
+      }
+      return;
+    }
+    if (this.ctx.analysis.isEnabled()) {
+      void this.ctx.analysis.refresh(this.ctx.rules, this.ctx.navigator, this.ctx.scorer);
+    }
+    if (outcome.status !== 'PLAYING') {
+      this.ctx.botRunner.finishMatch(
+        this.ctx.rules,
+        outcome,
+        playerColor,
+        selectedLevel,
+        unlockedLevel
+      );
+      return;
+    }
+    if (twoPlayers) {
+      this.ctx.tracker.markTurnStart();
+      this.ctx.orientation.scheduleFlipTo(this.ctx.rules.getTurn(), 220);
+      this.ctx.onStatus(
+        this.statusFormatter.formatPlayerTurn(this.ctx.rules, playerColor, true)
+      );
+      return;
+    }
+    this.ctx.onStatus('Бот думает...');
+    void this.ctx.botRunner.triggerBotMove(
+      this.ctx.rules,
+      this.ctx.navigator,
+      this.ctx.animator,
+      this.ctx.analysis,
+      playerColor,
+      selectedLevel,
+      unlockedLevel
+    );
+  }
+}
