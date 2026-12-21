@@ -1,6 +1,7 @@
 import { EnemyAiController } from '../ai/EnemyAiController.js';
 import { VisionCalculator } from '../ai/VisionCalculator.js';
-import { DungeonGenerator } from './DungeonGenerator.js';
+import { CombatContext, CombatResolver } from '../combat/CombatResolver.js';
+import { DungeonGenerator } from '../generation/DungeonGenerator.js';
 import {
   DungeonAction,
   DungeonItem,
@@ -21,6 +22,7 @@ export class DungeonWorld {
   private generator: DungeonGenerator;
   private vision: VisionCalculator;
   private enemyAi: EnemyAiController;
+  private combat: CombatResolver;
   private tiles: TileType[][] = [];
   private visibility: VisibilityState[][] = [];
   private player: PlayerState;
@@ -41,12 +43,12 @@ export class DungeonWorld {
     { tint: '#fabd2f', torch: '#fe8019', accent: '#fbf1c7' }
   ];
   private projectiles: ProjectileEffect[] = [];
-  private nextDropId: number = 10000;
 
   constructor() {
     this.generator = new DungeonGenerator(this.cols, this.rows);
     this.vision = new VisionCalculator();
     this.enemyAi = new EnemyAiController(this.vision);
+    this.combat = new CombatResolver();
     this.player = this.createInitialPlayer();
     this.reset();
   }
@@ -129,7 +131,7 @@ export class DungeonWorld {
     if (targetEnemy) {
       this.turnCount += 1;
       this.playerLunge = { x: delta.x * 0.45, y: delta.y * 0.45 };
-      this.attackEnemy(targetEnemy, now);
+      this.combat.attackEnemy(targetEnemy, this.createCombatContext(), now);
       this.runEnemyTurns(now);
       this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.visionRadius);
       return true;
@@ -140,7 +142,7 @@ export class DungeonWorld {
     this.turnCount += 1;
     this.player.x = targetX;
     this.player.y = targetY;
-    this.collectItemAt(targetX, targetY, now);
+    this.combat.collectItemAt(targetX, targetY, this.createCombatContext(), now);
     if (targetX === this.exitPos.x && targetY === this.exitPos.y) {
       if (this.player.hasKey) {
         this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.visionRadius);
@@ -154,7 +156,12 @@ export class DungeonWorld {
   }
 
   public completeFloorDescent(now: number): void {
-    this.advanceFloor(now);
+    this.score += 120 * this.floor;
+    this.floor += 1;
+    this.player.maxHp += 2;
+    this.player.hp = Math.min(this.player.maxHp, this.player.hp + 4);
+    this.buildFloor();
+    this.addFloatingText(this.player.x, this.player.y, `ЭТАЖ ${this.floor}`, '#d3869b', now);
   }
 
   public isReadyToDescend(): boolean {
@@ -166,7 +173,31 @@ export class DungeonWorld {
     );
   }
 
+  private createCombatContext(): CombatContext {
+    return {
+      player: this.player,
+      enemies: this.enemies,
+      items: this.items,
+      floor: this.floor,
+      addScore: pts => {
+        this.score += pts;
+      },
+      setEnemies: next => {
+        this.enemies = next;
+      },
+      setItems: next => {
+        this.items = next;
+      },
+      onFloatingText: (x, y, text, color, time) =>
+        this.addFloatingText(x, y, text, color, time),
+      onPlayerDied: () => {
+        this.isDead = true;
+      }
+    };
+  }
+
   private runEnemyTurns(now: number): void {
+    const combatCtx = this.createCombatContext();
     this.enemyAi.processTurns(
       {
         tiles: this.tiles,
@@ -175,84 +206,12 @@ export class DungeonWorld {
         enemies: this.enemies,
         exitPos: this.exitPos,
         isPlayerDead: () => this.isDead,
-        onDamagePlayer: (rawAtk, time) => this.dealDamageToPlayer(rawAtk, time),
+        onDamagePlayer: (rawAtk, time) =>
+          this.combat.dealDamageToPlayer(rawAtk, combatCtx, time),
         onSpawnProjectile: proj => this.projectiles.push(proj)
       },
       now
     );
-  }
-
-  private attackEnemy(enemy: EnemyEntity, now: number): void {
-    const damage = Math.max(1, this.player.atk - enemy.def);
-    enemy.hp -= damage;
-    this.addFloatingText(enemy.x, enemy.y, `-${damage}`, '#fabd2f', now);
-    if (enemy.hp <= 0) {
-      this.score += enemy.scoreValue;
-      this.enemies = this.enemies.filter(item => item.id !== enemy.id);
-      this.addFloatingText(enemy.x, enemy.y, `+${enemy.scoreValue}`, '#b8bb26', now);
-      if (enemy.dropsKey) {
-        this.dropBossLoot(enemy.x, enemy.y, now);
-      }
-    }
-  }
-
-  private dropBossLoot(x: number, y: number, now: number): void {
-    this.items = this.items.filter(item => !(item.x === x && item.y === y));
-    this.items.push({ id: this.nextDropId++, kind: 'KEY', x, y });
-    this.addFloatingText(x, y, 'КЛЮЧ ВЫПАЛ!', '#fabd2f', now);
-  }
-
-  private collectItemAt(x: number, y: number, now: number): void {
-    const index = this.items.findIndex(item => item.x === x && item.y === y);
-    if (index === -1) {
-      return;
-    }
-    const item = this.items[index];
-    this.items.splice(index, 1);
-    if (item.kind === 'KEY') {
-      this.player.hasKey = true;
-      this.score += 50 * this.floor;
-      this.addFloatingText(x, y, 'КЛЮЧ!', '#fabd2f', now);
-    } else if (item.kind === 'POTION') {
-      const healed = Math.min(this.player.maxHp - this.player.hp, 8);
-      this.player.hp += healed;
-      this.score += 15;
-      this.addFloatingText(x, y, healed > 0 ? `+${healed} HP` : 'MAX HP', '#b8bb26', now);
-    } else if (item.kind === 'SWORD') {
-      this.player.atk += 1;
-      this.score += 35;
-      this.addFloatingText(x, y, '+1 АТК', '#fe8019', now);
-    } else if (item.kind === 'SHIELD') {
-      this.player.def += 1;
-      const healed = Math.min(this.player.maxHp - this.player.hp, 4);
-      this.player.hp += healed;
-      this.score += 35;
-      this.addFloatingText(
-        x,
-        y,
-        healed > 0 ? `+1 ЗАЩ • +${healed} HP` : '+1 ЗАЩ',
-        '#83a598',
-        now
-      );
-    }
-  }
-
-  private advanceFloor(now: number): void {
-    this.score += 120 * this.floor;
-    this.floor += 1;
-    this.player.maxHp += 2;
-    this.player.hp = Math.min(this.player.maxHp, this.player.hp + 4);
-    this.buildFloor();
-    this.addFloatingText(this.player.x, this.player.y, `ЭТАЖ ${this.floor}`, '#d3869b', now);
-  }
-
-  private dealDamageToPlayer(rawAtk: number, now: number): void {
-    const dmg = Math.max(1, rawAtk - this.player.def);
-    this.player.hp = Math.max(0, this.player.hp - dmg);
-    this.addFloatingText(this.player.x, this.player.y, `-${dmg}`, '#fb4934', now);
-    if (this.player.hp <= 0) {
-      this.isDead = true;
-    }
   }
 
   private isWalkable(x: number, y: number): boolean {
