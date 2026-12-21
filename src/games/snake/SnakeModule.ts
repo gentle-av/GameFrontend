@@ -1,11 +1,11 @@
-import { GameModule, GameRuntimeContext } from '../../portal/GameModule.js';
-import { GameHelpModal, HelpEntry } from '../../portal/GameHelpModal.js';
-import { SnakeGame } from './SnakeGame.js';
+import { GameHelpModal, HelpEntry } from '../../portal/ui/GameHelpModal.js';
+import { GameModule, GameRuntimeContext } from '../../portal/core/GameModule.js';
+import { LevelPalette, Point } from './core/Types.js';
 import { BoardRenderer } from './renderers/BoardRenderer.js';
 import { FoodRenderer } from './renderers/FoodRenderer.js';
 import { SnakeBodyRenderer } from './renderers/SnakeBodyRenderer.js';
 import { SnakeHeadRenderer } from './renderers/SnakeHeadRenderer.js';
-import { LevelPalette, Point } from './core/Types.js';
+import { SnakeGame } from './SnakeGame.js';
 
 export class SnakeModule implements GameModule {
   public readonly id = 'snake';
