@@ -1,3 +1,5 @@
+import { EnemyAiController } from '../ai/EnemyAiController.js';
+import { VisionCalculator } from '../ai/VisionCalculator.js';
 import { DungeonGenerator } from './DungeonGenerator.js';
 import {
   DungeonAction,
@@ -17,6 +19,8 @@ export class DungeonWorld {
   public readonly rows: number = 18;
   private readonly visionRadius: number = 4.6;
   private generator: DungeonGenerator;
+  private vision: VisionCalculator;
+  private enemyAi: EnemyAiController;
   private tiles: TileType[][] = [];
   private visibility: VisibilityState[][] = [];
   private player: PlayerState;
@@ -41,6 +45,8 @@ export class DungeonWorld {
 
   constructor() {
     this.generator = new DungeonGenerator(this.cols, this.rows);
+    this.vision = new VisionCalculator();
+    this.enemyAi = new EnemyAiController(this.vision);
     this.player = this.createInitialPlayer();
     this.reset();
   }
@@ -83,10 +89,8 @@ export class DungeonWorld {
     this.player.prevY = generated.playerStart.y;
     this.player.hasKey = false;
     this.playerLunge = { x: 0, y: 0 };
-    this.visibility = Array.from({ length: this.rows }, () =>
-      Array<VisibilityState>(this.cols).fill('HIDDEN')
-    );
-    this.updateVisibility();
+    this.visibility = this.vision.createHiddenGrid(this.cols, this.rows);
+    this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.visionRadius);
   }
 
   public performAction(action: DungeonAction, now: number): boolean {
@@ -105,8 +109,8 @@ export class DungeonWorld {
     if (action === 'WAIT') {
       this.turnCount += 1;
       this.addFloatingText(this.player.x, this.player.y, '...', '#a89984', now);
-      this.processEnemyTurns(now);
-      this.updateVisibility();
+      this.runEnemyTurns(now);
+      this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.visionRadius);
       return true;
     }
     const deltaMap: Record<Exclude<DungeonAction, 'WAIT'>, Point> = {
@@ -126,8 +130,8 @@ export class DungeonWorld {
       this.turnCount += 1;
       this.playerLunge = { x: delta.x * 0.45, y: delta.y * 0.45 };
       this.attackEnemy(targetEnemy, now);
-      this.processEnemyTurns(now);
-      this.updateVisibility();
+      this.runEnemyTurns(now);
+      this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.visionRadius);
       return true;
     }
     if (!this.isWalkable(targetX, targetY)) {
@@ -139,13 +143,13 @@ export class DungeonWorld {
     this.collectItemAt(targetX, targetY, now);
     if (targetX === this.exitPos.x && targetY === this.exitPos.y) {
       if (this.player.hasKey) {
-        this.updateVisibility();
+        this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.visionRadius);
         return true;
       }
       this.addFloatingText(targetX, targetY, 'НУЖЕН КЛЮЧ', '#fabd2f', now);
     }
-    this.processEnemyTurns(now);
-    this.updateVisibility();
+    this.runEnemyTurns(now);
+    this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.visionRadius);
     return true;
   }
 
@@ -159,6 +163,22 @@ export class DungeonWorld {
       this.player.hasKey &&
       this.player.x === this.exitPos.x &&
       this.player.y === this.exitPos.y
+    );
+  }
+
+  private runEnemyTurns(now: number): void {
+    this.enemyAi.processTurns(
+      {
+        tiles: this.tiles,
+        visibility: this.visibility,
+        player: this.player,
+        enemies: this.enemies,
+        exitPos: this.exitPos,
+        isPlayerDead: () => this.isDead,
+        onDamagePlayer: (rawAtk, time) => this.dealDamageToPlayer(rawAtk, time),
+        onSpawnProjectile: proj => this.projectiles.push(proj)
+      },
+      now
     );
   }
 
@@ -226,151 +246,6 @@ export class DungeonWorld {
     this.addFloatingText(this.player.x, this.player.y, `ЭТАЖ ${this.floor}`, '#d3869b', now);
   }
 
-  private processEnemyTurns(now: number): void {
-    let attacksThisTurn = 0;
-    const maxAttacksPerTurn = 2;
-    for (const enemy of this.enemies) {
-      if (this.isDead) {
-        break;
-      }
-      if (this.visibility[enemy.y][enemy.x] !== 'VISIBLE') {
-        if (enemy.kind === 'SLIME' && Math.random() < 0.35) {
-          this.moveEnemyRandomly(enemy);
-        }
-        continue;
-      }
-      const dist = Math.hypot(this.player.x - enemy.x, this.player.y - enemy.y);
-      const manhattan = Math.abs(this.player.x - enemy.x) + Math.abs(this.player.y - enemy.y);
-      if (enemy.kind === 'MAGE') {
-        if (this.processMageTurn(enemy, manhattan, dist, attacksThisTurn < maxAttacksPerTurn, now)) {
-          attacksThisTurn += 1;
-        }
-        continue;
-      }
-      if (enemy.kind === 'GHOST') {
-        if (this.processGhostTurn(enemy, manhattan, dist, attacksThisTurn < maxAttacksPerTurn, now)) {
-          attacksThisTurn += 1;
-        }
-        continue;
-      }
-      if (manhattan === 1) {
-        if (attacksThisTurn < maxAttacksPerTurn) {
-          enemy.lungeX = (this.player.x - enemy.x) * 0.42;
-          enemy.lungeY = (this.player.y - enemy.y) * 0.42;
-          this.dealDamageToPlayer(enemy.atk, now);
-          attacksThisTurn += 1;
-        }
-        continue;
-      }
-      const aggroRange = enemy.kind === 'SLIME' ? 3.5 : enemy.kind === 'BOSS' ? 5.2 : 4.4;
-      if (dist <= aggroRange && this.hasLineOfSight(enemy.x, enemy.y, this.player.x, this.player.y)) {
-        this.moveEnemyTowardPlayer(enemy, false);
-      } else if (enemy.kind === 'SLIME' && Math.random() < 0.4) {
-        this.moveEnemyRandomly(enemy);
-      }
-    }
-  }
-
-  private processMageTurn(
-    enemy: EnemyEntity,
-    manhattan: number,
-    dist: number,
-    canAttack: boolean,
-    now: number
-  ): boolean {
-    const aligned = enemy.x === this.player.x || enemy.y === this.player.y;
-    const hasSight = this.hasLineOfSight(enemy.x, enemy.y, this.player.x, this.player.y);
-    const clearShot =
-      aligned && hasSight && this.isProjectilePathClear(enemy.x, enemy.y, this.player.x, this.player.y);
-    if (clearShot && manhattan >= 2 && manhattan <= 3) {
-      if (!canAttack) {
-        return false;
-      }
-      this.projectiles.push({
-        fromX: enemy.x,
-        fromY: enemy.y,
-        toX: this.player.x,
-        toY: this.player.y,
-        color: '#d3869b',
-        startTime: now,
-        durationMs: 220
-      });
-      this.dealDamageToPlayer(enemy.atk, now);
-      return true;
-    }
-    if (manhattan === 1) {
-      const retreatDirs: Point[] = [
-        { x: Math.sign(enemy.x - this.player.x), y: Math.sign(enemy.y - this.player.y) },
-        { x: 0, y: 1 },
-        { x: 0, y: -1 },
-        { x: 1, y: 0 },
-        { x: -1, y: 0 }
-      ];
-      for (const dir of retreatDirs) {
-        if (dir.x === 0 && dir.y === 0) {
-          continue;
-        }
-        const rx = enemy.x + dir.x;
-        const ry = enemy.y + dir.y;
-        const newDist = Math.abs(rx - this.player.x) + Math.abs(ry - this.player.y);
-        if (newDist > 1 && this.canEnemyOccupy(rx, ry, false)) {
-          enemy.x = rx;
-          enemy.y = ry;
-          return false;
-        }
-      }
-      if (!canAttack) {
-        return false;
-      }
-      enemy.lungeX = (this.player.x - enemy.x) * 0.35;
-      enemy.lungeY = (this.player.y - enemy.y) * 0.35;
-      this.dealDamageToPlayer(Math.max(1, enemy.atk - 1), now);
-      return true;
-    }
-    if (dist <= 4.3 && hasSight) {
-      this.moveEnemyTowardPlayer(enemy, false);
-    }
-    return false;
-  }
-
-  private processGhostTurn(
-    enemy: EnemyEntity,
-    manhattan: number,
-    dist: number,
-    canAttack: boolean,
-    now: number
-  ): boolean {
-    const insideWall = this.tiles[enemy.y][enemy.x] === 'WALL';
-    if (manhattan === 1 && !insideWall) {
-      if (!canAttack) {
-        return false;
-      }
-      enemy.lungeX = (this.player.x - enemy.x) * 0.44;
-      enemy.lungeY = (this.player.y - enemy.y) * 0.44;
-      this.dealDamageToPlayer(enemy.atk, now);
-      return true;
-    }
-    if (dist <= 4.1) {
-      this.moveEnemyTowardPlayer(enemy, true);
-    }
-    return false;
-  }
-
-  private isProjectilePathClear(x0: number, y0: number, x1: number, y1: number): boolean {
-    const stepX = Math.sign(x1 - x0);
-    const stepY = Math.sign(y1 - y0);
-    let cx = x0 + stepX;
-    let cy = y0 + stepY;
-    while (cx !== x1 || cy !== y1) {
-      if (this.enemies.some(other => other.x === cx && other.y === cy)) {
-        return false;
-      }
-      cx += stepX;
-      cy += stepY;
-    }
-    return true;
-  }
-
   private dealDamageToPlayer(rawAtk: number, now: number): void {
     const dmg = Math.max(1, rawAtk - this.player.def);
     this.player.hp = Math.max(0, this.player.hp - dmg);
@@ -380,111 +255,11 @@ export class DungeonWorld {
     }
   }
 
-  private moveEnemyTowardPlayer(enemy: EnemyEntity, phaseWalls: boolean): void {
-    const dx = this.player.x - enemy.x;
-    const dy = this.player.y - enemy.y;
-    const candidates: Point[] =
-      Math.abs(dx) >= Math.abs(dy)
-        ? [
-          { x: enemy.x + Math.sign(dx), y: enemy.y },
-          { x: enemy.x, y: enemy.y + Math.sign(dy) }
-        ]
-        : [
-          { x: enemy.x, y: enemy.y + Math.sign(dy) },
-          { x: enemy.x + Math.sign(dx), y: enemy.y }
-        ];
-    for (const step of candidates) {
-      if (step.x === enemy.x && step.y === enemy.y) {
-        continue;
-      }
-      if (this.canEnemyOccupy(step.x, step.y, phaseWalls)) {
-        enemy.x = step.x;
-        enemy.y = step.y;
-        return;
-      }
-    }
-  }
-
-  private moveEnemyRandomly(enemy: EnemyEntity): void {
-    const dirs: Point[] = [
-      { x: 1, y: 0 },
-      { x: -1, y: 0 },
-      { x: 0, y: 1 },
-      { x: 0, y: -1 }
-    ];
-    const dir = dirs[Math.floor(Math.random() * dirs.length)];
-    const nx = enemy.x + dir.x;
-    const ny = enemy.y + dir.y;
-    if (this.canEnemyOccupy(nx, ny, false)) {
-      enemy.x = nx;
-      enemy.y = ny;
-    }
-  }
-
-  private canEnemyOccupy(x: number, y: number, phaseWalls: boolean): boolean {
-    if (x <= 0 || x >= this.cols - 1 || y <= 0 || y >= this.rows - 1) {
-      return false;
-    }
-    if (!phaseWalls && !this.isWalkable(x, y)) {
-      return false;
-    }
-    if (this.player.x === x && this.player.y === y) {
-      return false;
-    }
-    if (this.exitPos.x === x && this.exitPos.y === y) {
-      return false;
-    }
-    return !this.enemies.some(other => other.x === x && other.y === y);
-  }
-
   private isWalkable(x: number, y: number): boolean {
     if (x < 0 || x >= this.cols || y < 0 || y >= this.rows) {
       return false;
     }
     return this.tiles[y][x] === 'FLOOR';
-  }
-
-  private updateVisibility(): void {
-    for (let y = 0; y < this.rows; y++) {
-      for (let x = 0; x < this.cols; x++) {
-        if (this.visibility[y][x] === 'VISIBLE') {
-          this.visibility[y][x] = 'EXPLORED';
-        }
-      }
-    }
-    for (let y = 0; y < this.rows; y++) {
-      for (let x = 0; x < this.cols; x++) {
-        const dist = Math.hypot(x - this.player.x, y - this.player.y);
-        if (dist <= this.visionRadius && this.hasLineOfSight(this.player.x, this.player.y, x, y)) {
-          this.visibility[y][x] = 'VISIBLE';
-        }
-      }
-    }
-  }
-
-  private hasLineOfSight(x0: number, y0: number, x1: number, y1: number): boolean {
-    let cx = x0;
-    let cy = y0;
-    const dx = Math.abs(x1 - x0);
-    const dy = Math.abs(y1 - y0);
-    const sx = x0 < x1 ? 1 : -1;
-    const sy = y0 < y1 ? 1 : -1;
-    let err = dx - dy;
-    while (cx !== x1 || cy !== y1) {
-      if ((cx !== x0 || cy !== y0) && this.tiles[cy][cx] === 'WALL') {
-        return false;
-      }
-      const e2 = 2 * err;
-      if (e2 > -dy) {
-        err -= dy;
-        cx += sx;
-      }
-      if (e2 < dx) {
-        err += dx;
-        cy += sy;
-      }
-    }
-    return true;
   }
 
   private addFloatingText(x: number, y: number, text: string, color: string, now: number): void {
