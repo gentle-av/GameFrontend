@@ -1,4 +1,4 @@
-import { ChessEngineClient } from '../core/ChessEngineClient.js';
+import { ChessSessionApiClient } from '../api/ChessSessionApiClient.js';
 import { TWO_PLAYERS_LEVEL } from '../core/ChessLevels.js';
 import { ChessSanFormatter } from '../core/ChessSanFormatter.js';
 import { ChessDetailedStats, SavedChessGame } from '../core/Types.js';
@@ -6,7 +6,7 @@ import { ChessDetailedStats, SavedChessGame } from '../core/Types.js';
 export class ChessHistoryModal {
   private overlay: HTMLElement;
   private listElement: HTMLElement;
-  private engineClient: ChessEngineClient;
+  private sessionApi: ChessSessionApiClient;
   private sanFormatter: ChessSanFormatter;
   private onSelectGame: (item: SavedChessGame) => void;
 
@@ -14,12 +14,12 @@ export class ChessHistoryModal {
     overlay: HTMLElement,
     listElement: HTMLElement,
     closeButton: HTMLButtonElement,
-    engineClient: ChessEngineClient,
-    onSelectGame: (item: SavedChessGame) => void,
+    sessionApi: ChessSessionApiClient,
+    onSelectGame: (item: SavedChessGame) => void
   ) {
     this.overlay = overlay;
     this.listElement = listElement;
-    this.engineClient = engineClient;
+    this.sessionApi = sessionApi;
     this.sanFormatter = new ChessSanFormatter();
     this.onSelectGame = onSelectGame;
     closeButton.addEventListener('click', () => this.close());
@@ -45,7 +45,7 @@ export class ChessHistoryModal {
     loading.textContent = 'Загрузка статистики и партий...';
     this.listElement.appendChild(loading);
     this.overlay.classList.remove('hidden');
-    const { games, stats } = await this.engineClient.fetchHistoryAndStats();
+    const { games, stats } = await this.sessionApi.fetchHistoryAndStats();
     this.listElement.innerHTML = '';
     if (stats) {
       this.listElement.appendChild(this.createStatsSummary(stats));
@@ -61,7 +61,7 @@ export class ChessHistoryModal {
     sectionTitle.className = 'chess-history-section-label';
     sectionTitle.textContent = 'Партии (нажмите, чтобы открыть)';
     this.listElement.appendChild(sectionTitle);
-    games.forEach((item) => {
+    games.forEach(item => {
       this.listElement.appendChild(this.createHistoryRow(item));
     });
   }
@@ -81,7 +81,7 @@ export class ChessHistoryModal {
     const cards: { label: string; value: string }[] = [
       {
         label: 'Партий (В/П/Н)',
-        value: `${stats.total_games} (${stats.wins}/${stats.losses}/${stats.draws})`,
+        value: `${stats.total_games} (${stats.wins}/${stats.losses}/${stats.draws})`
       },
       { label: 'Очки за точность', value: `${movePts} (ср. потеря ${avgCpl} cp)` },
       { label: 'Точные / Хорошие', value: `${bestMoves} (!) / ${goodMoves}` },
@@ -89,10 +89,10 @@ export class ChessHistoryModal {
       { label: 'Среднее время хода', value: `${avgSec} с (${stats.total_player_moves} ход.)` },
       {
         label: 'Обдумывания / Подсказки',
-        value: `${stats.analysis_moves} (~${totalMin} м) • ${stats.hints_used}`,
-      },
+        value: `${stats.analysis_moves} (~${totalMin} м) • ${stats.hints_used}`
+      }
     ];
-    cards.forEach((c) => {
+    cards.forEach(c => {
       const box = document.createElement('div');
       box.className = 'chess-summary-cell';
       const lbl = document.createElement('span');
