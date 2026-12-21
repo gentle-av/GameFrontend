@@ -1,14 +1,16 @@
 import { ArrowsWorld } from '../core/ArrowsWorld.js';
 import { FloatingHint } from '../core/Types.js';
-import { ArrowEntityRenderer } from './ArrowsEntityRenderer.js';
+import { ArrowBodyRenderer } from './ArrowBodyRenderer.js';
 import { ArrowsBoardRenderer } from './ArrowsBoardRenderer.js';
+import { PortalRenderer } from './PortalRenderer.js';
 
 export class ArrowsGameRenderer {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   private cellSize: number = 32;
   private boardRenderer: ArrowsBoardRenderer;
-  private arrowRenderer: ArrowEntityRenderer;
+  private arrowRenderer: ArrowBodyRenderer;
+  private portalRenderer: PortalRenderer;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -18,7 +20,8 @@ export class ArrowsGameRenderer {
     }
     this.ctx = context;
     this.boardRenderer = new ArrowsBoardRenderer();
-    this.arrowRenderer = new ArrowEntityRenderer();
+    this.arrowRenderer = new ArrowBodyRenderer();
+    this.portalRenderer = new PortalRenderer();
     this.setupResolution();
     window.addEventListener('resize', () => this.setupResolution());
   }
@@ -53,7 +56,7 @@ export class ArrowsGameRenderer {
       this.cellSize,
       world.getLevel()
     );
-    this.arrowRenderer.renderPortals(this.ctx, world.getPortals(), this.cellSize, phase);
+    this.portalRenderer.render(this.ctx, world.getPortals(), this.cellSize, phase);
     const arrows = world.getArrows();
     for (let i = 0; i < arrows.length; i++) {
       const arrow = arrows[i];
