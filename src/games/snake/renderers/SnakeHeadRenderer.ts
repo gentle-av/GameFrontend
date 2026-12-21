@@ -1,3 +1,4 @@
+import { ColorUtils } from '../../../core/utils/ColorUtils.js';
 import { Direction, LevelPalette, Point } from '../core/Types.js';
 
 export class SnakeHeadRenderer {
@@ -48,37 +49,17 @@ export class SnakeHeadRenderer {
       this.drawForkedTongue(ctx, radius, gridSize, phase, mouthOpen);
     }
     if (length >= 16) {
-      this.drawHeadHorns(ctx, radius, this.blendToAsh(palette.accent, headAsh, 0.45));
+      this.drawHeadHorns(ctx, radius, ColorUtils.blendToAsh(palette.accent, headAsh, 0.45));
     }
-    ctx.fillStyle = this.blendToAsh('#9d0006', headAsh, 0.26);
+    ctx.fillStyle = ColorUtils.blendToAsh('#9d0006', headAsh, 0.26);
     ctx.beginPath();
     ctx.arc(0, 0, radius * 0.9, 0, Math.PI * 2);
     ctx.fill();
     this.drawFangs(ctx, radius, jawAngle, mouthOpen, headAsh);
-    this.drawFierceSkull(ctx, radius, jawAngle, this.blendToAsh(palette.head, headAsh, 0.42));
+    this.drawFierceSkull(ctx, radius, jawAngle, ColorUtils.blendToAsh(palette.head, headAsh, 0.42));
     this.drawNostrils(ctx, radius, gridSize * headShrink, jawAngle);
     this.drawFierceEyes(ctx, radius, gridSize * headShrink, jawAngle, headAsh);
     ctx.restore();
-  }
-
-  private blendToAsh(hex: string, factor: number, shade: number): string {
-    const t = Math.min(1, Math.max(0, factor));
-    const clean = hex.replace('#', '');
-    const num = parseInt(clean, 16);
-    const r = (num >> 16) & 255;
-    const g = (num >> 8) & 255;
-    const b = num & 255;
-    if (t <= 0) {
-      return `rgb(${r}, ${g}, ${b})`;
-    }
-    const luma = r * 0.299 + g * 0.587 + b * 0.114;
-    const ashR = luma * 0.42 + 146 * shade;
-    const ashG = luma * 0.4 + 131 * shade;
-    const ashB = luma * 0.38 + 116 * shade;
-    const outR = Math.round(r + (ashR - r) * t);
-    const outG = Math.round(g + (ashG - g) * t);
-    const outB = Math.round(b + (ashB - b) * t);
-    return `rgb(${outR}, ${outG}, ${outB})`;
   }
 
   private drawHeadHorns(ctx: CanvasRenderingContext2D, radius: number, color: string): void {
@@ -162,7 +143,7 @@ export class SnakeHeadRenderer {
     if (mouthOpen <= 0.05) {
       return;
     }
-    ctx.fillStyle = this.blendToAsh('#fbf1c7', headAsh, 0.55);
+    ctx.fillStyle = ColorUtils.blendToAsh('#fbf1c7', headAsh, 0.55);
     const outerBase = radius * 0.88;
     const outerTip = radius * 0.52;
     const innerBase = radius * 0.62;
@@ -228,14 +209,14 @@ export class SnakeHeadRenderer {
     const eyeY = Math.max(radius * 0.52, Math.sin(jawAngle) * radius * 0.65 + 2.4 * scale);
     [-1, 1].forEach(side => {
       const y = side * eyeY;
-      ctx.fillStyle = this.blendToAsh('#fb4934', headAsh, 0.3);
+      ctx.fillStyle = ColorUtils.blendToAsh('#fb4934', headAsh, 0.3);
       ctx.beginPath();
       ctx.moveTo(eyeX - 2.6 * scale, y + side * 0.5 * scale);
       ctx.lineTo(eyeX + 2.6 * scale, y - side * 1.4 * scale);
       ctx.lineTo(eyeX + 1.2 * scale, y + side * 2.4 * scale);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = this.blendToAsh('#fabd2f', headAsh, 0.22);
+      ctx.fillStyle = ColorUtils.blendToAsh('#fabd2f', headAsh, 0.22);
       ctx.beginPath();
       ctx.ellipse(eyeX + 0.5 * scale, y + side * 0.3 * scale, 1.4 * scale, 0.65 * scale, -side * 0.25, 0, Math.PI * 2);
       ctx.fill();
