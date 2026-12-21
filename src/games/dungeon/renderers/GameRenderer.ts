@@ -1,8 +1,11 @@
 import { DungeonWorld } from '../core/DungeonWorld.js';
 import { Point } from '../core/Types.js';
 import { DungeonBoardRenderer } from './DungeonBoardRenderer.js';
-import { EntityRenderer } from './EntityRenderer.js';
+import { EffectsRenderer } from './EffectsRenderer.js';
+import { EnemyRenderer } from './EnemyRenderer.js';
 import { GameOverRenderer } from './GameOverRenderer.js';
+import { ItemRenderer } from './ItemRenderer.js';
+import { PlayerRenderer } from './PlayerRenderer.js';
 
 export class GameRenderer {
   private canvas: HTMLCanvasElement;
@@ -15,7 +18,10 @@ export class GameRenderer {
   private readonly minZoom: number = 1.0;
   private readonly maxZoom: number = 3.2;
   private boardRenderer: DungeonBoardRenderer;
-  private entityRenderer: EntityRenderer;
+  private playerRenderer: PlayerRenderer;
+  private enemyRenderer: EnemyRenderer;
+  private itemRenderer: ItemRenderer;
+  private effectsRenderer: EffectsRenderer;
   private gameOverRenderer: GameOverRenderer;
 
   constructor(canvas: HTMLCanvasElement, cols: number, rows: number) {
@@ -30,7 +36,10 @@ export class GameRenderer {
     this.userZoom = this.getDefaultZoom();
     this.smoothZoom = this.userZoom;
     this.boardRenderer = new DungeonBoardRenderer();
-    this.entityRenderer = new EntityRenderer();
+    this.playerRenderer = new PlayerRenderer();
+    this.enemyRenderer = new EnemyRenderer();
+    this.itemRenderer = new ItemRenderer();
+    this.effectsRenderer = new EffectsRenderer();
     this.gameOverRenderer = new GameOverRenderer();
     this.setupResolution();
     window.addEventListener('resize', () => this.setupResolution());
@@ -144,21 +153,21 @@ export class GameRenderer {
     );
     world.getItems().forEach(item => {
       if (visibility[item.y][item.x] === 'VISIBLE') {
-        this.entityRenderer.renderItem(this.ctx, item, this.gridSize, phase);
+        this.itemRenderer.render(this.ctx, item, this.gridSize, phase);
       }
     });
     world.getEnemies().forEach(enemy => {
       if (visibility[enemy.y][enemy.x] === 'VISIBLE') {
-        this.entityRenderer.renderEnemy(this.ctx, enemy, this.gridSize, moveProgress, phase);
+        this.enemyRenderer.render(this.ctx, enemy, this.gridSize, moveProgress, phase);
       }
     });
-    this.entityRenderer.renderProjectiles(
+    this.effectsRenderer.renderProjectiles(
       this.ctx,
       world.getActiveProjectiles(now),
       this.gridSize,
       now
     );
-    this.entityRenderer.renderPlayer(
+    this.playerRenderer.render(
       this.ctx,
       player,
       playerVisualPos,
@@ -167,7 +176,7 @@ export class GameRenderer {
       deathProgress,
       descentProgress
     );
-    this.entityRenderer.renderFloatingTexts(
+    this.effectsRenderer.renderFloatingTexts(
       this.ctx,
       world.getActiveFloatingTexts(now),
       this.gridSize,
