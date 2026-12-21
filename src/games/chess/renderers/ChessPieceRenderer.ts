@@ -1,12 +1,7 @@
+import { ColorUtils } from '../../../core/utils/ColorUtils.js';
 import { ChessPalette } from '../core/ChessTheme.js';
 import { ChessPiece } from '../core/Types.js';
 import { ChessPieceGeometry, PieceRenderStyle } from './ChessPieceGeometry.js';
-
-interface RgbColor {
-  r: number;
-  g: number;
-  b: number;
-}
 
 export class ChessPieceRenderer {
   private geometry: ChessPieceGeometry = new ChessPieceGeometry();
@@ -53,19 +48,19 @@ export class ChessPieceRenderer {
     if (isWhite) {
       return {
         bodyLight: '#fffdf5',
-        bodyMain: this.mixHex('#fbf1c7', theme.whiteGlow, 0.1),
-        bodyDark: this.mixHex('#d5c4a1', theme.whiteTrim, 0.18),
+        bodyMain: ColorUtils.mixHex('#fbf1c7', theme.whiteGlow, 0.1),
+        bodyDark: ColorUtils.mixHex('#d5c4a1', theme.whiteTrim, 0.18),
         outline: '#181818',
         innerDetail: '#181818',
         accentTrim: theme.whiteTrim
       };
     }
     return {
-      bodyLight: this.mixHex('#3c3836', theme.blackTint, 0.42),
-      bodyMain: this.mixHex('#1d2021', theme.blackTint, 0.48),
+      bodyLight: ColorUtils.mixHex('#3c3836', theme.blackTint, 0.42),
+      bodyMain: ColorUtils.mixHex('#1d2021', theme.blackTint, 0.48),
       bodyDark: '#0f1011',
       outline: '#121314',
-      innerDetail: this.mixHex('#ebdbb2', theme.blackRim, 0.22),
+      innerDetail: ColorUtils.mixHex('#ebdbb2', theme.blackRim, 0.22),
       accentTrim: theme.blackTrim
     };
   }
@@ -80,24 +75,5 @@ export class ChessPieceRenderer {
     grad.addColorStop(0.55, style.bodyMain);
     grad.addColorStop(1, style.bodyDark);
     return grad;
-  }
-
-  private hexToRgb(hex: string): RgbColor {
-    const clean = hex.replace('#', '');
-    const num = parseInt(clean, 16);
-    return {
-      r: (num >> 16) & 255,
-      g: (num >> 8) & 255,
-      b: num & 255
-    };
-  }
-
-  private mixHex(baseHex: string, tintHex: string, ratio: number): string {
-    const base = this.hexToRgb(baseHex);
-    const tint = this.hexToRgb(tintHex);
-    const r = Math.round(base.r + (tint.r - base.r) * ratio);
-    const g = Math.round(base.g + (tint.g - base.g) * ratio);
-    const b = Math.round(base.b + (tint.b - base.b) * ratio);
-    return `rgb(${r}, ${g}, ${b})`;
   }
 }
