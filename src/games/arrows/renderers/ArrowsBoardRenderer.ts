@@ -1,8 +1,4 @@
-interface RgbColor {
-  r: number;
-  g: number;
-  b: number;
-}
+import { ColorUtils, RgbColor } from '../../../core/utils/ColorUtils.js';
 
 export class ArrowsBoardRenderer {
   private baseBg: RgbColor = { r: 29, g: 32, b: 33 };
@@ -51,8 +47,8 @@ export class ArrowsBoardRenderer {
     this.cachedGridSize = gridSize;
     this.cachedLevel = level;
     const tintHex = this.levelTints[(level - 1) % this.levelTints.length];
-    const tint = this.hexToRgb(tintHex);
-    offCtx.fillStyle = this.mixColors(this.baseBg, tint, 0.03);
+    const tint = ColorUtils.hexToRgb(tintHex);
+    offCtx.fillStyle = ColorUtils.mixRgb(this.baseBg, tint, 0.03);
     offCtx.fillRect(0, 0, size, size);
     offCtx.fillStyle = 'rgba(168, 153, 132, 0.14)';
     const dotRadius = Math.max(1, cellSize * 0.032);
@@ -79,29 +75,8 @@ export class ArrowsBoardRenderer {
     offCtx.fillStyle = vignette;
     offCtx.fillRect(0, 0, size, size);
     const inset = cellSize * 0.08;
-    offCtx.strokeStyle = this.rgba(tint, 0.24);
+    offCtx.strokeStyle = ColorUtils.rgba(tint, 0.24);
     offCtx.lineWidth = Math.max(1.5, cellSize * 0.05);
     offCtx.strokeRect(inset, inset, size - inset * 2, size - inset * 2);
-  }
-
-  private hexToRgb(hex: string): RgbColor {
-    const clean = hex.replace('#', '');
-    const num = parseInt(clean, 16);
-    return {
-      r: (num >> 16) & 255,
-      g: (num >> 8) & 255,
-      b: num & 255
-    };
-  }
-
-  private mixColors(base: RgbColor, tint: RgbColor, ratio: number): string {
-    const r = Math.round(base.r + (tint.r - base.r) * ratio);
-    const g = Math.round(base.g + (tint.g - base.g) * ratio);
-    const b = Math.round(base.b + (tint.b - base.b) * ratio);
-    return `rgb(${r}, ${g}, ${b})`;
-  }
-
-  private rgba(color: RgbColor, alpha: number): string {
-    return `rgba(${color.r}, ${color.g}, ${color.b}, ${alpha})`;
   }
 }
