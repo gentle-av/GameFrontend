@@ -1,9 +1,11 @@
-import { GameModule, GameRuntimeContext } from '../../portal/GameModule.js';
-import { GameHelpModal, HelpEntry } from '../../portal/GameHelpModal.js';
+import { GameModule, GameRuntimeContext } from '../../portal/core/GameModule.js';
+import { GameHelpModal, HelpEntry } from '../../portal/ui/GameHelpModal.js';
+import { EnemyKind, ItemKind, TileType, VisibilityState } from './core/Types.js';
 import { DungeonGame } from './DungeonGame.js';
 import { DungeonBoardRenderer } from './renderers/DungeonBoardRenderer.js';
-import { EntityRenderer } from './renderers/EntityRenderer.js';
-import { EnemyKind, ItemKind, TileType, VisibilityState } from './core/Types.js';
+import { EnemyRenderer } from './renderers/EnemyRenderer.js';
+import { ItemRenderer } from './renderers/ItemRenderer.js';
+import { PlayerRenderer } from './renderers/PlayerRenderer.js';
 
 export class DungeonModule implements GameModule {
   public readonly id = 'dungeon';
@@ -13,6 +15,7 @@ export class DungeonModule implements GameModule {
   public readonly available = true;
   private game: DungeonGame | null = null;
   private helpModal: GameHelpModal | null = null;
+
   public renderIcon(container: HTMLElement): void {
     const canvas = document.createElement('canvas');
     canvas.className = 'game-card-icon-canvas';
@@ -51,9 +54,10 @@ export class DungeonModule implements GameModule {
         { tint: '#fe8019', torch: '#fabd2f', accent: '#fbf1c7' },
         1.1
       );
-      const entityRenderer = new EntityRenderer();
-      entityRenderer.renderItem(ctx, { id: 1, kind: 'KEY', x: 1, y: 1 }, gridSize, 1.1);
-      entityRenderer.renderEnemy(
+      const itemRenderer = new ItemRenderer();
+      itemRenderer.render(ctx, { id: 1, kind: 'KEY', x: 1, y: 1 }, gridSize, 1.1);
+      const enemyRenderer = new EnemyRenderer();
+      enemyRenderer.render(
         ctx,
         {
           id: 2,
@@ -74,7 +78,8 @@ export class DungeonModule implements GameModule {
         1,
         1.1
       );
-      entityRenderer.renderPlayer(
+      const playerRenderer = new PlayerRenderer();
+      playerRenderer.render(
         ctx,
         {
           x: 2,
@@ -186,9 +191,11 @@ export class DungeonModule implements GameModule {
   }
 
   private createHelpEntries(): HelpEntry[] {
-    const renderer = new EntityRenderer();
+    const enemyRenderer = new EnemyRenderer();
+    const itemRenderer = new ItemRenderer();
+    const playerRenderer = new PlayerRenderer();
     const drawEnemy = (ctx: CanvasRenderingContext2D, size: number, kind: EnemyKind): void => {
-      renderer.renderEnemy(
+      enemyRenderer.render(
         ctx,
         {
           id: 1,
@@ -211,7 +218,7 @@ export class DungeonModule implements GameModule {
       );
     };
     const drawItem = (ctx: CanvasRenderingContext2D, size: number, kind: ItemKind): void => {
-      renderer.renderItem(ctx, { id: 1, kind, x: 0, y: 0 }, size, 1.2);
+      itemRenderer.render(ctx, { id: 1, kind, x: 0, y: 0 }, size, 1.2);
     };
     return [
       {
@@ -220,7 +227,7 @@ export class DungeonModule implements GameModule {
         stats: 'HP 20 • ⚔4 • 🛡1 • Факел 4.6',
         description: 'Атакует при шаге на врага. Пробел или тап по полю — пропуск хода.',
         render: (ctx, size) => {
-          renderer.renderPlayer(
+          playerRenderer.render(
             ctx,
             {
               x: 0,
