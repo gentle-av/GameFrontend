@@ -8,8 +8,6 @@ export class ChessModule {
     constructor() {
         this.id = 'chess';
         this.title = 'Шахматы';
-        this.description = '';
-        this.icon = '';
         this.available = true;
         this.game = null;
         this.helpModal = null;

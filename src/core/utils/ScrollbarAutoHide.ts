@@ -1,6 +1,5 @@
 export class ScrollbarAutoHide {
   private timers: WeakMap<HTMLElement, number> = new WeakMap();
-  private abortController: AbortController = new AbortController();
 
   public bind(): void {
     window.addEventListener(
@@ -24,11 +23,7 @@ export class ScrollbarAutoHide {
         }, 700);
         this.timers.set(target, timerId);
       },
-      { capture: true, signal: this.abortController.signal }
+      { capture: true }
     );
-  }
-
-  public destroy(): void {
-    this.abortController.abort();
   }
 }

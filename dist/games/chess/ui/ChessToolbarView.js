@@ -79,9 +79,6 @@ export class ChessToolbarView {
             iconEl.textContent = icon;
             labelEl.textContent = label;
         }
-        else {
-            btn.textContent = `${icon} ${label}`;
-        }
         btn.title = isPvpMode
             ? otherReadyOpponent
                 ? `Переключиться на партию с ${otherReadyOpponent}`
@@ -151,9 +148,6 @@ export class ChessToolbarView {
         if (iconEl && labelEl) {
             iconEl.textContent = icon;
             labelEl.textContent = text;
-        }
-        else {
-            this.elements.colorButton.textContent = `${icon} ${text}`;
         }
         this.elements.colorButton.title = fullTitle;
         this.elements.colorButton.setAttribute('aria-label', fullTitle);

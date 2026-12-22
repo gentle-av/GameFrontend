@@ -2,7 +2,6 @@ export class PresenceTracker {
     constructor(presenceApi) {
         this.activity = 'portal';
         this.heartbeatTimer = null;
-        this.lastPingAt = 0;
         this.heartbeatIntervalMs = 30000;
         this.presenceApi = presenceApi;
         this.boundVisibilityHandler = () => this.onVisibilityChange();
@@ -32,9 +31,6 @@ export class PresenceTracker {
         const state = document.visibilityState === 'visible' ? 'active' : 'hidden';
         this.sendStatus(state);
     }
-    notifyApiActivity() {
-        this.lastPingAt = Date.now();
-    }
     fetchOnlineUsers() {
         return this.presenceApi.fetchOnlineUsers();
     }
@@ -46,11 +42,8 @@ export class PresenceTracker {
             if (document.visibilityState !== 'visible') {
                 return;
             }
-            if (Date.now() - this.lastPingAt < this.heartbeatIntervalMs - 2000) {
-                return;
-            }
             this.sendStatus('active');
-        }, 10000);
+        }, this.heartbeatIntervalMs);
     }
     onVisibilityChange() {
         const state = document.visibilityState === 'visible' ? 'active' : 'hidden';
@@ -60,7 +53,6 @@ export class PresenceTracker {
         this.presenceApi.sendOfflineBeacon(this.activity);
     }
     sendStatus(state) {
-        this.lastPingAt = Date.now();
         void this.presenceApi.updateStatus(state, this.activity);
     }
 }

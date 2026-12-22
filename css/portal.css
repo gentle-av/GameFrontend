@@ -56,13 +56,13 @@
     box-shadow 0.15s ease;
 }
 
-.game-card:not(.game-card-soon):hover {
+.game-card:hover {
   transform: translateY(-4px);
   border-color: #fe8019;
   box-shadow: 0 16px 32px rgba(0, 0, 0, 0.72);
 }
 
-.game-card:not(.game-card-soon):active {
+.game-card:active {
   transform: scale(0.97);
 }
 
@@ -96,16 +96,6 @@
   letter-spacing: 0.03em;
   color: #fabd2f;
   text-align: center;
-}
-
-.game-card-soon {
-  opacity: 0.68;
-  border-style: dashed;
-  cursor: not-allowed;
-}
-
-.game-card-soon .game-card-title {
-  color: #a89984;
 }
 
 @media (max-width: 540px) {

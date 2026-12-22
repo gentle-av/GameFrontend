@@ -10,8 +10,6 @@ import { SnakeGame } from './SnakeGame.js';
 export class SnakeModule implements GameModule {
   public readonly id = 'snake';
   public readonly title = 'Змейка';
-  public readonly description = '';
-  public readonly icon = '';
   public readonly available = true;
   private game: SnakeGame | null = null;
   private helpModal: GameHelpModal | null = null;

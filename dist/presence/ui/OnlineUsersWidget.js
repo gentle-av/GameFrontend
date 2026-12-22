@@ -67,10 +67,6 @@ export class OnlineUsersWidget {
         const users = await this.tracker.fetchOnlineUsers();
         this.render(users);
     }
-    destroy() {
-        this.stop();
-        this.container.remove();
-    }
     toggleDropdown() {
         this.isOpen = !this.isOpen;
         this.dropdown.classList.toggle('hidden', !this.isOpen);

@@ -13,14 +13,10 @@ export class LobbyView {
     this.container.innerHTML = '';
     modules.forEach(module => {
       const card = document.createElement('article');
-      card.className = module.available ? 'game-card' : 'game-card game-card-soon';
+      card.className = 'game-card';
       const icon = document.createElement('div');
       icon.className = 'game-card-icon';
-      if (module.renderIcon) {
-        module.renderIcon(icon);
-      } else {
-        icon.textContent = module.icon;
-      }
+      module.renderIcon(icon);
       const title = document.createElement('h2');
       title.className = 'game-card-title';
       title.textContent = module.title;

@@ -39,7 +39,6 @@ export class ChessRenderLoop {
         provider.getLastMove(),
         provider.analysis.getCurrentHighlightedQuality(provider.navigator, provider.scorer),
         provider.animator.getAnimation(),
-        provider.animator.getJumpFlashStart(),
         provider.orientation.isFlipped(),
         provider.getPalette(),
         provider.analysis.getHintArrows(),

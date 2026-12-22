@@ -42,18 +42,6 @@
   color: #fabd2f;
 }
 
-.auth-btn-primary {
-  color: #1d2021;
-  background-color: #fe8019;
-  border-color: #d65d0e;
-}
-
-.auth-btn-primary:hover {
-  background-color: #fabd2f;
-  border-color: #d79921;
-  color: #1d2021;
-}
-
 .auth-btn-danger:hover {
   background-color: #fb4934;
   border-color: #cc241d;

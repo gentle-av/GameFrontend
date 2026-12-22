@@ -74,14 +74,12 @@ export class ChessBoardRenderer {
     lastMove: ChessMove | null,
     lastMoveQuality: MoveQuality | null,
     animation: MoveAnimation | null,
-    jumpFlashStart: number,
     flipped: boolean,
     theme: ChessPalette,
     hintArrows: HintArrow[],
     isAnalysisOrReplay: boolean,
     now: number
   ): void {
-    void jumpFlashStart;
     const size = this.canvas.width;
     const off = this.boardOffset;
     const cell = this.cellSize;

@@ -10,8 +10,6 @@ import { PlayerRenderer } from './renderers/PlayerRenderer.js';
 export class DungeonModule implements GameModule {
   public readonly id = 'dungeon';
   public readonly title = 'Подземелье';
-  public readonly description = '';
-  public readonly icon = '';
   public readonly available = true;
   private game: DungeonGame | null = null;
   private helpModal: GameHelpModal | null = null;

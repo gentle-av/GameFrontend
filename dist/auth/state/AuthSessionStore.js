@@ -9,9 +9,6 @@ export class AuthSessionStore {
     getUser() {
         return this.currentUser;
     }
-    getSessionId() {
-        return this.api.getToken();
-    }
     subscribe(listener) {
         this.listeners.add(listener);
         listener(this.currentUser);

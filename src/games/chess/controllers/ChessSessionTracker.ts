@@ -28,20 +28,12 @@ export class ChessSessionTracker {
     return this.sessionId;
   }
 
-  public getHintsUsed(): number {
-    return this.hintsUsedTotal;
-  }
-
   public getHintsRemaining(): number {
     return Math.max(0, MAX_HINTS_PER_GAME - this.hintsUsedTotal);
   }
 
   public hasHintsRemaining(): boolean {
     return this.hintsUsedTotal < MAX_HINTS_PER_GAME;
-  }
-
-  public getUndosUsed(): number {
-    return this.undosUsedTotal;
   }
 
   public getUndosRemaining(): number {

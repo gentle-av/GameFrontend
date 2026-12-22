@@ -77,10 +77,5 @@ export class Tetromino {
     getLocalBlocks() {
         return SHAPES[this.type][0].map(cell => ({ ...cell }));
     }
-    clone() {
-        const copy = new Tetromino(this.type, this.x, this.y);
-        copy.rotation = this.rotation;
-        return copy;
-    }
 }
 //# sourceMappingURL=Tetromino.js.map

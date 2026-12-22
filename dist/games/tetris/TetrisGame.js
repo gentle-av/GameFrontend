@@ -192,9 +192,7 @@ export class TetrisGame {
             this.endGame();
             return;
         }
-        if (this.board.isValidPosition(piece, 0, 1)) {
-            piece.y = 0;
-        }
+        piece.y = 0;
         this.activePiece = piece;
         this.visualRotationOffset = 0;
         this.rotationAnimFrom = 0;

@@ -1,7 +1,6 @@
 export class ScrollbarAutoHide {
     constructor() {
         this.timers = new WeakMap();
-        this.abortController = new AbortController();
     }
     bind() {
         window.addEventListener('scroll', (event) => {
@@ -21,10 +20,7 @@ export class ScrollbarAutoHide {
                 this.timers.delete(target);
             }, 700);
             this.timers.set(target, timerId);
-        }, { capture: true, signal: this.abortController.signal });
-    }
-    destroy() {
-        this.abortController.abort();
+        }, { capture: true });
     }
 }
 //# sourceMappingURL=ScrollbarAutoHide.js.map

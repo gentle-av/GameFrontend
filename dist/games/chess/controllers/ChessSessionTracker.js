@@ -16,17 +16,11 @@ export class ChessSessionTracker {
     getSessionId() {
         return this.sessionId;
     }
-    getHintsUsed() {
-        return this.hintsUsedTotal;
-    }
     getHintsRemaining() {
         return Math.max(0, MAX_HINTS_PER_GAME - this.hintsUsedTotal);
     }
     hasHintsRemaining() {
         return this.hintsUsedTotal < MAX_HINTS_PER_GAME;
-    }
-    getUndosUsed() {
-        return this.undosUsedTotal;
     }
     getUndosRemaining() {
         return Math.max(0, MAX_UNDOS_PER_GAME - this.undosUsedTotal);

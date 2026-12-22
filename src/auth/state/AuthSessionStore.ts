@@ -22,10 +22,6 @@ export class AuthSessionStore {
     return this.currentUser;
   }
 
-  public getSessionId(): string | null {
-    return this.api.getToken();
-  }
-
   public subscribe(listener: (user: AuthUser | null) => void): () => void {
     this.listeners.add(listener);
     listener(this.currentUser);

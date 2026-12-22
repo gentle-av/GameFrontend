@@ -183,9 +183,6 @@ export class ChessMatchController {
     hasActivePuzzle() {
         return this.puzzleRunner.getCurrentPuzzle() !== null;
     }
-    getPuzzlePhase() {
-        return this.puzzleRunner.getPhase();
-    }
     getHintsRemaining() {
         return this.tracker.getHintsRemaining();
     }

@@ -6,8 +6,6 @@ export class TetrisModule {
     constructor() {
         this.id = 'tetris';
         this.title = 'Тетрис';
-        this.description = '';
-        this.icon = '';
         this.available = true;
         this.game = null;
         this.helpModal = null;

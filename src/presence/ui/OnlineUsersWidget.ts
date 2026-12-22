@@ -97,11 +97,6 @@ export class OnlineUsersWidget {
     this.render(users);
   }
 
-  public destroy(): void {
-    this.stop();
-    this.container.remove();
-  }
-
   private toggleDropdown(): void {
     this.isOpen = !this.isOpen;
     this.dropdown.classList.toggle('hidden', !this.isOpen);

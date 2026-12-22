@@ -49,8 +49,7 @@ export class ChessBoardRenderer {
             rank: flipped ? row : 7 - row
         };
     }
-    render(rules, selected, legalMoves, lastMove, lastMoveQuality, animation, jumpFlashStart, flipped, theme, hintArrows, isAnalysisOrReplay, now) {
-        void jumpFlashStart;
+    render(rules, selected, legalMoves, lastMove, lastMoveQuality, animation, flipped, theme, hintArrows, isAnalysisOrReplay, now) {
         const size = this.canvas.width;
         const off = this.boardOffset;
         const cell = this.cellSize;

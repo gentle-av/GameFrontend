@@ -5,7 +5,6 @@ export class PresenceTracker {
   private presenceApi: PresenceApiClient;
   private activity: string = 'portal';
   private heartbeatTimer: number | null = null;
-  private lastPingAt: number = 0;
   private readonly heartbeatIntervalMs: number = 30000;
   private boundVisibilityHandler: () => void;
   private boundPageHideHandler: () => void;
@@ -44,10 +43,6 @@ export class PresenceTracker {
     this.sendStatus(state);
   }
 
-  public notifyApiActivity(): void {
-    this.lastPingAt = Date.now();
-  }
-
   public fetchOnlineUsers(): Promise<OnlineUser[]> {
     return this.presenceApi.fetchOnlineUsers();
   }
@@ -60,11 +55,8 @@ export class PresenceTracker {
       if (document.visibilityState !== 'visible') {
         return;
       }
-      if (Date.now() - this.lastPingAt < this.heartbeatIntervalMs - 2000) {
-        return;
-      }
       this.sendStatus('active');
-    }, 10000);
+    }, this.heartbeatIntervalMs);
   }
 
   private onVisibilityChange(): void {
@@ -78,7 +70,6 @@ export class PresenceTracker {
   }
 
   private sendStatus(state: PresenceState): void {
-    this.lastPingAt = Date.now();
     void this.presenceApi.updateStatus(state, this.activity);
   }
 }

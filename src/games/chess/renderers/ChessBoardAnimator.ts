@@ -3,12 +3,6 @@ import { ChessMove, ChessPiece, MoveAnimation } from '../core/Types.js';
 
 export class ChessBoardAnimator {
   private animation: MoveAnimation | null = null;
-  private jumpFlashStart: number = 0;
-
-  public reset(): void {
-    this.animation = null;
-    this.jumpFlashStart = 0;
-  }
 
   public clearAnimation(): void {
     this.animation = null;
@@ -16,7 +10,6 @@ export class ChessBoardAnimator {
 
   public triggerJumpFlash(): void {
     this.animation = null;
-    this.jumpFlashStart = performance.now();
   }
 
   public animateMove(piece: ChessPiece, move: ChessMove, durationMs: number): void {
@@ -52,11 +45,11 @@ export class ChessBoardAnimator {
     };
   }
 
-  public getAnimation(): MoveAnimation | null {
-    return this.animation;
+  public reset(): void {
+    this.animation = null;
   }
 
-  public getJumpFlashStart(): number {
-    return this.jumpFlashStart;
+  public getAnimation(): MoveAnimation | null {
+    return this.animation;
   }
 }

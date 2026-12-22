@@ -7,8 +7,6 @@ import { TetrisGame } from './TetrisGame.js';
 export class TetrisModule implements GameModule {
   public readonly id = 'tetris';
   public readonly title = 'Тетрис';
-  public readonly description = '';
-  public readonly icon = '';
   public readonly available = true;
   private game: TetrisGame | null = null;
   private helpModal: GameHelpModal | null = null;

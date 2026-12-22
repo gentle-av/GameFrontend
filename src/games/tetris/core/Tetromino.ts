@@ -89,10 +89,4 @@ export class Tetromino {
   public getLocalBlocks(): Point[] {
     return SHAPES[this.type][0].map(cell => ({ ...cell }));
   }
-
-  public clone(): Tetromino {
-    const copy = new Tetromino(this.type, this.x, this.y);
-    copy.rotation = this.rotation;
-    return copy;
-  }
 }

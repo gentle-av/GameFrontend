@@ -10,8 +10,6 @@ import { PortalRenderer } from './renderers/PortalRenderer.js';
 export class ArrowsModule implements GameModule {
   public readonly id = 'arrows';
   public readonly title = 'Стрелки';
-  public readonly description = '';
-  public readonly icon = '';
   public readonly available = true;
   private game: ArrowsGame | null = null;
   private helpModal: GameHelpModal | null = null;

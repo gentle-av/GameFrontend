@@ -8,8 +8,6 @@ export class DungeonModule {
     constructor() {
         this.id = 'dungeon';
         this.title = 'Подземелье';
-        this.description = '';
-        this.icon = '';
         this.available = true;
         this.game = null;
         this.helpModal = null;

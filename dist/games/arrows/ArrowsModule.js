@@ -8,8 +8,6 @@ export class ArrowsModule {
     constructor() {
         this.id = 'arrows';
         this.title = 'Стрелки';
-        this.description = '';
-        this.icon = '';
         this.available = true;
         this.game = null;
         this.helpModal = null;

@@ -8,8 +8,6 @@ export class SnakeModule {
     constructor() {
         this.id = 'snake';
         this.title = 'Змейка';
-        this.description = '';
-        this.icon = '';
         this.available = true;
         this.game = null;
         this.helpModal = null;

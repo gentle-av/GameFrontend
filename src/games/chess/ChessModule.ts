@@ -9,8 +9,6 @@ import { ChessLayoutBuilder } from './ui/ChessLayoutBuilder.js';
 export class ChessModule implements GameModule {
   public readonly id = 'chess';
   public readonly title = 'Шахматы';
-  public readonly description = '';
-  public readonly icon = '';
   public readonly available = true;
   private game: ChessGame | null = null;
   private helpModal: GameHelpModal | null = null;

@@ -1,18 +1,12 @@
 export class ChessBoardAnimator {
     constructor() {
         this.animation = null;
-        this.jumpFlashStart = 0;
-    }
-    reset() {
-        this.animation = null;
-        this.jumpFlashStart = 0;
     }
     clearAnimation() {
         this.animation = null;
     }
     triggerJumpFlash() {
         this.animation = null;
-        this.jumpFlashStart = performance.now();
     }
     animateMove(piece, move, durationMs) {
         this.animation = {
@@ -45,11 +39,11 @@ export class ChessBoardAnimator {
             restoredSquare: restoredPiece ? restoredSq : undefined
         };
     }
+    reset() {
+        this.animation = null;
+    }
     getAnimation() {
         return this.animation;
-    }
-    getJumpFlashStart() {
-        return this.jumpFlashStart;
     }
 }
 //# sourceMappingURL=ChessBoardAnimator.js.map

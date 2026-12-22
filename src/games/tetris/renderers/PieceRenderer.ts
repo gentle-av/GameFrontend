@@ -43,36 +43,6 @@ export class PieceRenderer {
     });
   }
 
-  public renderGhostBlocks(
-    ctx: CanvasRenderingContext2D,
-    blocks: Point[],
-    type: TetrominoType,
-    cellSize: number,
-    phase: number
-  ): void {
-    const palette = PIECE_PALETTES[type];
-    ctx.save();
-    blocks.forEach((block, index) => {
-      if (block.y < 0) {
-        return;
-      }
-      const wave = Math.sin(phase * 3.2 - index * 1.15);
-      const pad = cellSize * (0.14 - wave * 0.02);
-      const size = cellSize - pad * 2;
-      const x = block.x * cellSize + pad;
-      const y = block.y * cellSize + pad;
-      const radius = cellSize * 0.24;
-      ctx.fillStyle = ColorUtils.hexToRgba(palette.main, 0.11);
-      this.roundRect(ctx, x, y, size, size, radius);
-      ctx.fill();
-      ctx.strokeStyle = ColorUtils.hexToRgba(palette.light, 0.34);
-      ctx.lineWidth = Math.max(1.2, cellSize * 0.06);
-      this.roundRect(ctx, x, y, size, size, radius);
-      ctx.stroke();
-    });
-    ctx.restore();
-  }
-
   public drawSingleBlock(
     ctx: CanvasRenderingContext2D,
     px: number,
