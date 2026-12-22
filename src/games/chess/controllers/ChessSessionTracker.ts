@@ -2,6 +2,7 @@ import { ChessSessionApiClient } from '../api/ChessSessionApiClient.js';
 import { ChessRules } from '../core/ChessRules.js';
 import { PieceColor, UserChessRatings } from '../core/Types.js';
 export const MAX_HINTS_PER_GAME = 3;
+export const MAX_UNDOS_PER_GAME = 3;
 
 export class ChessSessionTracker {
   private client: ChessSessionApiClient;
@@ -9,6 +10,7 @@ export class ChessSessionTracker {
   private turnStartMs: number = 0;
   private hintUsedForTurn: boolean = false;
   private hintsUsedTotal: number = 0;
+  private undosUsedTotal: number = 0;
   private level: number = 1;
   private playerColor: PieceColor = 'w';
   private startPromise: Promise<{ sessionId: number; ratings?: UserChessRatings }> | null = null;
@@ -38,6 +40,18 @@ export class ChessSessionTracker {
     return this.hintsUsedTotal < MAX_HINTS_PER_GAME;
   }
 
+  public getUndosUsed(): number {
+    return this.undosUsedTotal;
+  }
+
+  public getUndosRemaining(): number {
+    return Math.max(0, MAX_UNDOS_PER_GAME - this.undosUsedTotal);
+  }
+
+  public hasUndosRemaining(): boolean {
+    return this.undosUsedTotal < MAX_UNDOS_PER_GAME;
+  }
+
   public attachExistingSession(
     sessionId: number,
     level: number,
@@ -50,6 +64,7 @@ export class ChessSessionTracker {
     this.startPromise = null;
     this.hintUsedForTurn = false;
     this.hintsUsedTotal = Math.max(0, hintsUsed);
+    this.undosUsedTotal = 0;
     this.turnStartMs = performance.now();
   }
 
@@ -58,6 +73,7 @@ export class ChessSessionTracker {
     this.startPromise = null;
     this.hintUsedForTurn = false;
     this.hintsUsedTotal = 0;
+    this.undosUsedTotal = 0;
   }
 
   public async beginNewSession(
@@ -71,6 +87,7 @@ export class ChessSessionTracker {
     this.playerColor = playerColor;
     this.hintUsedForTurn = false;
     this.hintsUsedTotal = 0;
+    this.undosUsedTotal = 0;
     this.turnStartMs = performance.now();
     if (abandonPrevious && prevId > 0) {
       await this.client.abandonSession(prevId);
@@ -112,6 +129,33 @@ export class ChessSessionTracker {
     });
     this.hintsUsedTotal = res.allowed ? res.hintsUsed : MAX_HINTS_PER_GAME;
     return res.allowed;
+  }
+
+  public async undoToRulesState(rules: ChessRules): Promise<boolean> {
+    if (this.undosUsedTotal >= MAX_UNDOS_PER_GAME) {
+      return false;
+    }
+    this.turnStartMs = performance.now();
+    this.hintUsedForTurn = false;
+    this.undosUsedTotal += 1;
+    if (this.sessionId <= 0 && this.startPromise) {
+      const started = await this.startPromise;
+      this.sessionId = started.sessionId;
+    }
+    if (this.sessionId <= 0) {
+      return true;
+    }
+    const uciList = rules.getUciHistory();
+    const sanList = rules.getSanHistory();
+    const ply = uciList.length;
+    await this.client.undoSessionMoves({
+      session_id: this.sessionId,
+      target_ply: ply,
+      uci_moves: uciList.join(' '),
+      san_moves: sanList.join(' '),
+      moves_count: Math.ceil(ply / 2)
+    });
+    return true;
   }
 
   public async recordMove(rules: ChessRules, isAnalysis: boolean): Promise<void> {

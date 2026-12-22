@@ -23,6 +23,28 @@ export class ChessMoveScorer {
         this.totalScore = Math.max(0, initialScore);
         this.lastDelta = entries.length > 0 ? entries[entries.length - 1].points : null;
     }
+    truncateAfterPly(targetPly) {
+        this.generation += 1;
+        this.batchRunning = false;
+        for (const ply of Array.from(this.evalByPly.keys())) {
+            if (ply > targetPly) {
+                this.evalByPly.delete(ply);
+            }
+        }
+        let sum = 0;
+        let last;
+        const sortedPlies = Array.from(this.evalByPly.keys()).sort((a, b) => a - b);
+        for (const ply of sortedPlies) {
+            const entry = this.evalByPly.get(ply);
+            if (entry) {
+                sum += entry.points;
+                last = entry;
+            }
+        }
+        this.totalScore = Math.max(0, sum);
+        this.lastDelta = last ? last.points : null;
+        this.onUpdated();
+    }
     getScore() {
         return this.totalScore;
     }

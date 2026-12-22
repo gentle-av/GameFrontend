@@ -271,6 +271,30 @@ export class ChessMatchController {
     return this.tracker.getHintsRemaining();
   }
 
+  public canUndo(playerColor: PieceColor): boolean {
+    if (
+      this.finished ||
+      this.pvpRunner.isActive() ||
+      this.puzzleRunner.isActive() ||
+      this.navigator.isAnalysisOrReplay() ||
+      !this.tracker.hasUndosRemaining()
+    ) {
+      return false;
+    }
+    const len = this.rules.getUciHistory().length;
+    if (len === 0) {
+      return false;
+    }
+    if (!this.isTwoPlayers() && playerColor === 'b' && len <= 1) {
+      return false;
+    }
+    return true;
+  }
+
+  public undoMove(playerColor: PieceColor): void {
+    this.navHandler.undoMove(playerColor);
+  }
+
   public startPuzzleTraining(phase: PuzzlePhase): void {
     this.lifecycle.startPuzzleTraining(phase);
   }
@@ -420,5 +444,9 @@ export class ChessMatchController {
       getLastMove: () => this.lastMove,
       getPalette: () => this.palette
     });
+  }
+
+  public getUndosRemaining(): number {
+    return this.tracker.getUndosRemaining();
   }
 }

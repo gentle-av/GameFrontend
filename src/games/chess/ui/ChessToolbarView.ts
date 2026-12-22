@@ -24,6 +24,7 @@ export interface ChessToolbarElements {
   colorButton: HTMLButtonElement;
   analysisButton: HTMLButtonElement;
   engineAnalysisButton: HTMLButtonElement;
+  undoButton: HTMLButtonElement;
   hintButton: HTMLButtonElement;
   resignButton: HTMLButtonElement;
   historyButton: HTMLButtonElement;
@@ -50,6 +51,7 @@ export interface ChessToolbarHandlers {
   onNewGame: () => void;
   onAnalysisToggle: () => void;
   onEngineAnalysisToggle: () => void;
+  onUndoMove: () => void;
   onHintRequest: () => void;
   onResign: () => void;
   onHistoryOpen: () => void;
@@ -89,6 +91,7 @@ export class ChessToolbarView {
     this.elements.engineAnalysisButton.addEventListener('click', () =>
       handlers.onEngineAnalysisToggle()
     );
+    this.elements.undoButton.addEventListener('click', () => handlers.onUndoMove());
     this.elements.hintButton.addEventListener('click', () => handlers.onHintRequest());
     this.elements.resignButton.addEventListener('click', () => handlers.onResign());
     this.elements.historyButton.addEventListener('click', () => handlers.onHistoryOpen());
@@ -272,10 +275,13 @@ export class ChessToolbarView {
     isThinking: boolean;
     isFinished: boolean;
     hasMoves: boolean;
+    canUndo: boolean;
     atStart: boolean;
     atEnd: boolean;
     hintsRemaining: number;
     maxHints: number;
+    undosRemaining: number;
+    maxUndos: number;
   }): void {
     this.elements.puzzleToggleButton.classList.toggle('active', state.isPuzzleMode);
     this.elements.puzzleToggleButton.disabled = state.isPvpMode || state.isPuzzleLoading;
@@ -301,6 +307,22 @@ export class ChessToolbarView {
       state.isReplayMode && state.isEngineAnalysisEnabled
     );
     this.elements.engineAnalysisButton.disabled = !state.isReplayMode || state.isThinking;
+    const undoLabelEl = this.elements.undoButton.querySelector<HTMLElement>('.chess-btn-label');
+    if (undoLabelEl) {
+      undoLabelEl.textContent = state.isPuzzleMode
+        ? 'Отмена'
+        : `Отмена (${state.undosRemaining}/${state.maxUndos})`;
+    }
+    this.elements.undoButton.title = state.isPuzzleMode
+      ? 'Отменить последний ход'
+      : `Отменить последний ход (осталось ${state.undosRemaining} из ${state.maxUndos})`;
+    this.elements.undoButton.disabled =
+      state.isPuzzleMode ||
+      state.isPvpMode ||
+      state.isFinished ||
+      state.isReplayMode ||
+      state.isAnalysisMode ||
+      !state.canUndo;
     const hintLabelEl = this.elements.hintButton.querySelector<HTMLElement>('.chess-btn-label');
     if (hintLabelEl) {
       hintLabelEl.textContent = state.isPuzzleMode

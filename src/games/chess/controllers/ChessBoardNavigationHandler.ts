@@ -53,6 +53,57 @@ export class ChessBoardNavigationHandler {
     this.ctx = ctx;
   }
 
+  public undoMove(playerColor: PieceColor): void {
+    if (
+      this.ctx.isFinished() ||
+      this.ctx.pvpRunner.isActive() ||
+      this.ctx.navigator.isAnalysisOrReplay() ||
+      !this.ctx.tracker.hasUndosRemaining()
+    ) {
+      return;
+    }
+    const uciHistory = this.ctx.rules.getUciHistory();
+    if (uciHistory.length === 0) {
+      return;
+    }
+    const twoPlayers = this.ctx.isTwoPlayers();
+    const wasBotThinking = this.ctx.engine.isThinking();
+    let pliesToUndo = 1;
+    if (
+      !twoPlayers &&
+      !wasBotThinking &&
+      this.ctx.rules.getTurn() === playerColor &&
+      uciHistory.length >= 2
+    ) {
+      pliesToUndo = 2;
+    }
+    if (!twoPlayers && playerColor === 'b' && uciHistory.length <= 1) {
+      return;
+    }
+    const targetPly = Math.max(0, uciHistory.length - pliesToUndo);
+    const prevLastMove = this.ctx.getLastMove();
+    this.ctx.clearTransient(false);
+    const newLastMove = this.ctx.rules.loadFromUciList(uciHistory, targetPly);
+    this.ctx.navigator.buildLinearFromRules(this.ctx.rules);
+    if (pliesToUndo === 1 && prevLastMove) {
+      this.ctx.animator.animateUndoMove(this.ctx.rules, prevLastMove, 155);
+    } else {
+      this.ctx.animator.triggerJumpFlash();
+    }
+    this.ctx.setLastMove(newLastMove);
+    this.ctx.scorer.truncateAfterPly(targetPly);
+    void this.ctx.tracker.undoToRulesState(this.ctx.rules);
+    if (twoPlayers) {
+      this.ctx.orientation.setOrientation(this.ctx.rules.getTurn());
+    }
+    this.ctx.onSyncUi();
+    this.ctx.renderCaptured();
+    const rem = this.ctx.tracker.getUndosRemaining();
+    this.ctx.onStatus(
+      `Ход отменён (осталось отмен: ${rem}) • ${this.statusFormatter.formatPlayerTurn(this.ctx.rules, playerColor, twoPlayers)}`
+    );
+  }
+
   public toggleEngineAnalysis(): void {
     if (this.ctx.engine.isThinking() || !this.ctx.navigator.isReplayMode()) {
       return;

@@ -23,6 +23,7 @@ export class ChessToolbarView {
         this.elements.newGameButton.addEventListener('click', () => handlers.onNewGame());
         this.elements.analysisButton.addEventListener('click', () => handlers.onAnalysisToggle());
         this.elements.engineAnalysisButton.addEventListener('click', () => handlers.onEngineAnalysisToggle());
+        this.elements.undoButton.addEventListener('click', () => handlers.onUndoMove());
         this.elements.hintButton.addEventListener('click', () => handlers.onHintRequest());
         this.elements.resignButton.addEventListener('click', () => handlers.onResign());
         this.elements.historyButton.addEventListener('click', () => handlers.onHistoryOpen());
@@ -197,6 +198,22 @@ export class ChessToolbarView {
         this.elements.engineAnalysisButton.classList.toggle('hidden', !state.isReplayMode);
         this.elements.engineAnalysisButton.classList.toggle('active', state.isReplayMode && state.isEngineAnalysisEnabled);
         this.elements.engineAnalysisButton.disabled = !state.isReplayMode || state.isThinking;
+        const undoLabelEl = this.elements.undoButton.querySelector('.chess-btn-label');
+        if (undoLabelEl) {
+            undoLabelEl.textContent = state.isPuzzleMode
+                ? 'Отмена'
+                : `Отмена (${state.undosRemaining}/${state.maxUndos})`;
+        }
+        this.elements.undoButton.title = state.isPuzzleMode
+            ? 'Отменить последний ход'
+            : `Отменить последний ход (осталось ${state.undosRemaining} из ${state.maxUndos})`;
+        this.elements.undoButton.disabled =
+            state.isPuzzleMode ||
+                state.isPvpMode ||
+                state.isFinished ||
+                state.isReplayMode ||
+                state.isAnalysisMode ||
+                !state.canUndo;
         const hintLabelEl = this.elements.hintButton.querySelector('.chess-btn-label');
         if (hintLabelEl) {
             hintLabelEl.textContent = state.isPuzzleMode

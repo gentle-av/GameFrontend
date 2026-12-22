@@ -13,6 +13,10 @@ export class ChessSessionApiClient {
         const res = await this.api.post('/api/chess/session/move', record, true);
         return res.ok;
     }
+    async undoSessionMoves(record) {
+        const res = await this.api.post('/api/chess/session/undo', record, true);
+        return res.ok;
+    }
     async logSessionHint(record) {
         const res = await this.api.post('/api/chess/session/hint', record, true);
         if (res.ok && res.data) {

@@ -51,6 +51,7 @@ export class ChessLayoutBuilder {
       'Режим обдумывания вариантов',
       'chess-btn chess-btn-toggle'
     );
+    const undoBtn = this.createActionButton('↩', 'Отмена', 'Отменить последний ход');
     const hintBtn = this.createActionButton('💡', 'Подсказка', 'Показать тактическую подсказку');
     const resignBtn = this.createActionButton(
       '🏳',
@@ -75,6 +76,7 @@ export class ChessLayoutBuilder {
       twoPlayersBtn,
       colorBtn,
       analysisBtn,
+      undoBtn,
       hintBtn,
       resignBtn,
       historyBtn,
@@ -142,6 +144,7 @@ export class ChessLayoutBuilder {
         colorButton: colorBtn,
         analysisButton: analysisBtn,
         engineAnalysisButton: engineAnalysisBtn,
+        undoButton: undoBtn,
         hintButton: hintBtn,
         resignButton: resignBtn,
         historyButton: historyBtn,

@@ -32,6 +32,14 @@ export interface AppendChessMoveRequest {
   moves_count: number;
 }
 
+export interface UndoChessMovesRequest {
+  session_id: number;
+  target_ply: number;
+  uci_moves: string;
+  san_moves: string;
+  moves_count: number;
+}
+
 export interface LogChessHintRequest {
   session_id: number;
   ply: number;
@@ -64,6 +72,11 @@ export class ChessSessionApiClient {
 
   public async appendSessionMove(record: AppendChessMoveRequest): Promise<boolean> {
     const res = await this.api.post('/api/chess/session/move', record, true);
+    return res.ok;
+  }
+
+  public async undoSessionMoves(record: UndoChessMovesRequest): Promise<boolean> {
+    const res = await this.api.post('/api/chess/session/undo', record, true);
     return res.ok;
   }
 

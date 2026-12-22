@@ -1,10 +1,12 @@
 export const MAX_HINTS_PER_GAME = 3;
+export const MAX_UNDOS_PER_GAME = 3;
 export class ChessSessionTracker {
     constructor(client, onRatingsUpdated) {
         this.sessionId = 0;
         this.turnStartMs = 0;
         this.hintUsedForTurn = false;
         this.hintsUsedTotal = 0;
+        this.undosUsedTotal = 0;
         this.level = 1;
         this.playerColor = 'w';
         this.startPromise = null;
@@ -23,6 +25,15 @@ export class ChessSessionTracker {
     hasHintsRemaining() {
         return this.hintsUsedTotal < MAX_HINTS_PER_GAME;
     }
+    getUndosUsed() {
+        return this.undosUsedTotal;
+    }
+    getUndosRemaining() {
+        return Math.max(0, MAX_UNDOS_PER_GAME - this.undosUsedTotal);
+    }
+    hasUndosRemaining() {
+        return this.undosUsedTotal < MAX_UNDOS_PER_GAME;
+    }
     attachExistingSession(sessionId, level, playerColor, hintsUsed = 0) {
         this.sessionId = sessionId;
         this.level = level;
@@ -30,6 +41,7 @@ export class ChessSessionTracker {
         this.startPromise = null;
         this.hintUsedForTurn = false;
         this.hintsUsedTotal = Math.max(0, hintsUsed);
+        this.undosUsedTotal = 0;
         this.turnStartMs = performance.now();
     }
     detach() {
@@ -37,6 +49,7 @@ export class ChessSessionTracker {
         this.startPromise = null;
         this.hintUsedForTurn = false;
         this.hintsUsedTotal = 0;
+        this.undosUsedTotal = 0;
     }
     async beginNewSession(level, playerColor, abandonPrevious) {
         const prevId = this.sessionId;
@@ -45,6 +58,7 @@ export class ChessSessionTracker {
         this.playerColor = playerColor;
         this.hintUsedForTurn = false;
         this.hintsUsedTotal = 0;
+        this.undosUsedTotal = 0;
         this.turnStartMs = performance.now();
         if (abandonPrevious && prevId > 0) {
             await this.client.abandonSession(prevId);
@@ -84,6 +98,32 @@ export class ChessSessionTracker {
         });
         this.hintsUsedTotal = res.allowed ? res.hintsUsed : MAX_HINTS_PER_GAME;
         return res.allowed;
+    }
+    async undoToRulesState(rules) {
+        if (this.undosUsedTotal >= MAX_UNDOS_PER_GAME) {
+            return false;
+        }
+        this.turnStartMs = performance.now();
+        this.hintUsedForTurn = false;
+        this.undosUsedTotal += 1;
+        if (this.sessionId <= 0 && this.startPromise) {
+            const started = await this.startPromise;
+            this.sessionId = started.sessionId;
+        }
+        if (this.sessionId <= 0) {
+            return true;
+        }
+        const uciList = rules.getUciHistory();
+        const sanList = rules.getSanHistory();
+        const ply = uciList.length;
+        await this.client.undoSessionMoves({
+            session_id: this.sessionId,
+            target_ply: ply,
+            uci_moves: uciList.join(' '),
+            san_moves: sanList.join(' '),
+            moves_count: Math.ceil(ply / 2)
+        });
+        return true;
     }
     async recordMove(rules, isAnalysis) {
         const uciList = rules.getUciHistory();

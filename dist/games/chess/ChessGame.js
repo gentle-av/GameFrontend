@@ -4,7 +4,7 @@ import { ChessPuzzleApiClient } from './api/ChessPuzzleApiClient.js';
 import { ChessSessionApiClient } from './api/ChessSessionApiClient.js';
 import { ChessEngineCoordinator } from './controllers/ChessEngineCoordinator.js';
 import { ChessMatchController } from './controllers/ChessMatchController.js';
-import { MAX_HINTS_PER_GAME } from './controllers/ChessSessionTracker.js';
+import { MAX_HINTS_PER_GAME, MAX_UNDOS_PER_GAME } from './controllers/ChessSessionTracker.js';
 import { ChessBoardOrientation } from './core/ChessBoardOrientation.js';
 import { MAX_CHESS_LEVEL, PUZZLE_TRAINING_LEVEL, PVP_ONLINE_LEVEL, TWO_PLAYERS_LEVEL } from './core/ChessLevels.js';
 import { ChessInputController } from './input/ChessInputController.js';
@@ -85,6 +85,7 @@ export class ChessGame {
             onNewGame: () => this.startNewMatch(true),
             onAnalysisToggle: () => this.match.toggleAnalysis(this.playerColor, this.selectedLevel),
             onEngineAnalysisToggle: () => this.match.toggleEngineAnalysis(),
+            onUndoMove: () => this.match.undoMove(this.playerColor),
             onHintRequest: () => void this.match.requestHint(this.selectedLevel === TWO_PLAYERS_LEVEL ? 20 : this.selectedLevel, this.toolbar.getStatus()),
             onResign: () => this.match.resign(this.playerColor, this.selectedLevel, this.unlockedLevel),
             onHistoryOpen: () => void this.historyModal.open(),
@@ -290,10 +291,13 @@ export class ChessGame {
             isThinking: this.engine.isThinking(),
             isFinished: this.match.isFinished(),
             hasMoves: this.match.hasMoves(),
+            canUndo: this.match.canUndo(this.playerColor),
             atStart: navFlags.atStart,
             atEnd: navFlags.atEnd,
             hintsRemaining: this.match.getHintsRemaining(),
-            maxHints: MAX_HINTS_PER_GAME
+            maxHints: MAX_HINTS_PER_GAME,
+            undosRemaining: this.match.getUndosRemaining(),
+            maxUndos: MAX_UNDOS_PER_GAME
         });
     }
     toggleTwoPlayersMode() {

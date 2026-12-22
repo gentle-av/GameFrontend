@@ -18,11 +18,12 @@ export class ChessLayoutBuilder {
         const twoPlayersBtn = this.createActionButton('👥', 'Вдвоём', 'Режим игры вдвоём на одном экране', 'chess-btn chess-btn-toggle');
         const colorBtn = this.createActionButton('♔', 'Цвет: Белые', 'Выбрать цвет фигур');
         const analysisBtn = this.createActionButton('🔍', 'Обдумывание', 'Режим обдумывания вариантов', 'chess-btn chess-btn-toggle');
+        const undoBtn = this.createActionButton('↩', 'Отмена', 'Отменить последний ход');
         const hintBtn = this.createActionButton('💡', 'Подсказка', 'Показать тактическую подсказку');
         const resignBtn = this.createActionButton('🏳', 'Сдаться', 'Сдаться в текущей партии', 'chess-btn chess-btn-danger');
         const historyBtn = this.createActionButton('📜', 'История', 'История партий и статистика');
         const newGameBtn = this.createActionButton('➕', 'Новая партия', 'Начать новую партию', 'chess-btn chess-btn-primary');
-        controls.append(levelSelect, puzzleToggleBtn, puzzlePhaseSelect, puzzleGenerateBtn, puzzleNextBtn, pvpSwitchBtn, twoPlayersBtn, colorBtn, analysisBtn, hintBtn, resignBtn, historyBtn, newGameBtn);
+        controls.append(levelSelect, puzzleToggleBtn, puzzlePhaseSelect, puzzleGenerateBtn, puzzleNextBtn, pvpSwitchBtn, twoPlayersBtn, colorBtn, analysisBtn, undoBtn, hintBtn, resignBtn, historyBtn, newGameBtn);
         const hud = document.createElement('div');
         hud.className = 'chess-hud';
         const eloEl = this.createStatBox(hud, 'Рейтинг / Движок');
@@ -80,6 +81,7 @@ export class ChessLayoutBuilder {
                 colorButton: colorBtn,
                 analysisButton: analysisBtn,
                 engineAnalysisButton: engineAnalysisBtn,
+                undoButton: undoBtn,
                 hintButton: hintBtn,
                 resignButton: resignBtn,
                 historyButton: historyBtn,
