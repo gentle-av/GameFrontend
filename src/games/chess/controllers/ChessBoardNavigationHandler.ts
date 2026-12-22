@@ -9,6 +9,7 @@ import { ChessAnalysisController } from './ChessAnalysisController.js';
 import { ChessBotMatchRunner } from './ChessBotMatchRunner.js';
 import { ChessEngineCoordinator } from './ChessEngineCoordinator.js';
 import { ChessMoveScorer } from './ChessMoveScorer.js';
+import { ChessPuzzleRunner } from './ChessPuzzleRunner.js';
 import { ChessPvpMatchRunner } from './ChessPvpMatchRunner.js';
 import { ChessSessionTracker } from './ChessSessionTracker.js';
 
@@ -33,6 +34,7 @@ export interface NavigationHandlerContext {
   analysis: ChessAnalysisController;
   botRunner: ChessBotMatchRunner;
   pvpRunner: ChessPvpMatchRunner;
+  puzzleRunner: ChessPuzzleRunner;
   getLastMove: () => ChessMove | null;
   setLastMove: (move: ChessMove | null) => void;
   getCurrentLevel: () => number;
@@ -105,7 +107,32 @@ export class ChessBoardNavigationHandler {
   }
 
   public toggleEngineAnalysis(): void {
-    if (this.ctx.engine.isThinking() || !this.ctx.navigator.isReplayMode()) {
+    if (this.ctx.engine.isThinking()) {
+      return;
+    }
+    if (this.ctx.puzzleRunner.isActive() && this.ctx.puzzleRunner.isFailed()) {
+      if (!this.ctx.analysis.isEnabled() && this.ctx.navigator.getNavFlags().atEnd) {
+        const navOutcome = this.ctx.navigator.stepBackward(
+          this.ctx.rules,
+          this.ctx.animator,
+          this.ctx.getLastMove(),
+          true,
+          this.ctx.puzzleRunner.getPlayerColor(),
+          false
+        );
+        if (navOutcome.changed) {
+          this.ctx.setLastMove(navOutcome.lastMove);
+          this.ctx.renderCaptured();
+        }
+      }
+      this.ctx.analysis.togglePuzzleSolution(
+        this.ctx.rules,
+        this.ctx.navigator,
+        this.ctx.puzzleRunner.getExpectedSolutionMoves()
+      );
+      return;
+    }
+    if (!this.ctx.navigator.isReplayMode()) {
       return;
     }
     this.ctx.analysis.toggle(
@@ -134,7 +161,13 @@ export class ChessBoardNavigationHandler {
     }
     this.ctx.onSyncUi();
     this.ctx.renderCaptured();
-    if (this.ctx.navigator.isReplayMode()) {
+    if (this.ctx.puzzleRunner.isActive()) {
+      this.ctx.onStatus(
+        this.ctx.puzzleRunner.isFailed()
+          ? '❌ Неверно • Нажмите «Перерешать», «Анализ» или «Далее»'
+          : '✅ Решено! • Нажмите «Далее»'
+      );
+    } else if (this.ctx.navigator.isReplayMode()) {
       this.ctx.onStatus('Повтор партии (выберите ход)');
     } else if (this.ctx.isFinished()) {
       this.ctx.onStatus('Партия завершена');
@@ -192,10 +225,10 @@ export class ChessBoardNavigationHandler {
       this.ctx.onStatus(this.ctx.pvpRunner.formatStatus(this.ctx.rules, this.ctx.isFinished()));
       return;
     }
-    if (outcome.statusText !== null) {
+    if (!this.ctx.puzzleRunner.isActive() && outcome.statusText !== null) {
       this.ctx.onStatus(outcome.statusText);
     }
-    if (this.ctx.analysis.isEnabled()) {
+    if (this.ctx.analysis.isEnabled() && !this.ctx.puzzleRunner.isActive()) {
       void this.ctx.analysis.refresh(this.ctx.rules, this.ctx.navigator, this.ctx.scorer);
     }
   }

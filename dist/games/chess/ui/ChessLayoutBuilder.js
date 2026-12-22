@@ -4,26 +4,31 @@ export class ChessLayoutBuilder {
         app.className = 'chess-app';
         const controls = document.createElement('div');
         controls.className = 'chess-controls';
+        const modeGroup = document.createElement('div');
+        modeGroup.className = 'chess-control-group chess-control-group--mode';
         const levelSelect = document.createElement('select');
         levelSelect.className = 'chess-select';
         levelSelect.setAttribute('aria-label', 'Уровень соперника');
-        const puzzleToggleBtn = this.createActionButton('🧩', 'Задачи', 'Тренировка задач из сыгранных партий', 'chess-btn chess-btn-toggle');
+        const puzzleToggleBtn = this.createActionButton('🧩', 'Задачи', 'Режим тактических задач', 'chess-btn chess-btn-toggle');
         const puzzlePhaseSelect = document.createElement('select');
         puzzlePhaseSelect.className = 'chess-select hidden';
-        puzzlePhaseSelect.setAttribute('aria-label', 'Стадия задачи');
-        const puzzleGenerateBtn = this.createActionButton('⚡', 'Собрать', 'Найти новые задачи из сыгранных партий через Stockfish');
-        puzzleGenerateBtn.classList.add('hidden');
-        const puzzleNextBtn = this.createActionButton('➡', 'Следующая', 'Следующая задача', 'chess-btn chess-btn-primary hidden');
+        puzzlePhaseSelect.setAttribute('aria-label', 'Группа задач');
+        const puzzleRetryBtn = this.createActionButton('🔄', 'Перерешать', 'Попробовать решить эту же задачу заново', 'chess-btn hidden');
+        const puzzleNextBtn = this.createActionButton('➡', 'Далее', 'Следующая задача', 'chess-btn chess-btn-primary hidden');
         const pvpSwitchBtn = this.createActionButton('♟', 'К игроку', 'Переключиться между партией с игроком и компьютером', 'chess-btn chess-btn-toggle hidden');
         const twoPlayersBtn = this.createActionButton('👥', 'Вдвоём', 'Режим игры вдвоём на одном экране', 'chess-btn chess-btn-toggle');
-        const colorBtn = this.createActionButton('♔', 'Цвет: Белые', 'Выбрать цвет фигур');
-        const analysisBtn = this.createActionButton('🔍', 'Обдумывание', 'Режим обдумывания вариантов', 'chess-btn chess-btn-toggle');
-        const undoBtn = this.createActionButton('↩', 'Отмена', 'Отменить последний ход');
-        const hintBtn = this.createActionButton('💡', 'Подсказка', 'Показать тактическую подсказку');
+        const colorBtn = this.createActionButton('♔', 'Белые', 'Выбрать цвет фигур');
+        modeGroup.append(levelSelect, puzzleToggleBtn, puzzlePhaseSelect, puzzleRetryBtn, puzzleNextBtn, pvpSwitchBtn, twoPlayersBtn, colorBtn);
+        const actionGroup = document.createElement('div');
+        actionGroup.className = 'chess-control-group chess-control-group--actions';
+        const analysisBtn = this.createActionButton('🔍', 'Варианты', 'Режим обдумывания вариантов', 'chess-btn chess-btn-toggle');
+        const undoBtn = this.createActionButton('↩', '3/3', 'Отменить последний ход');
+        const hintBtn = this.createActionButton('💡', '3/3', 'Показать тактическую подсказку');
         const resignBtn = this.createActionButton('🏳', 'Сдаться', 'Сдаться в текущей партии', 'chess-btn chess-btn-danger');
         const historyBtn = this.createActionButton('📜', 'История', 'История партий и статистика');
-        const newGameBtn = this.createActionButton('➕', 'Новая партия', 'Начать новую партию', 'chess-btn chess-btn-primary');
-        controls.append(levelSelect, puzzleToggleBtn, puzzlePhaseSelect, puzzleGenerateBtn, puzzleNextBtn, pvpSwitchBtn, twoPlayersBtn, colorBtn, analysisBtn, undoBtn, hintBtn, resignBtn, historyBtn, newGameBtn);
+        const newGameBtn = this.createActionButton('➕', 'Новая', 'Начать новую партию', 'chess-btn chess-btn-primary');
+        actionGroup.append(analysisBtn, undoBtn, hintBtn, resignBtn, historyBtn, newGameBtn);
+        controls.append(modeGroup, actionGroup);
         const hud = document.createElement('div');
         hud.className = 'chess-hud';
         const eloEl = this.createStatBox(hud, 'Рейтинг / Движок');
@@ -74,7 +79,7 @@ export class ChessLayoutBuilder {
                 levelSelect,
                 puzzleToggleButton: puzzleToggleBtn,
                 puzzlePhaseSelect,
-                puzzleGenerateButton: puzzleGenerateBtn,
+                puzzleRetryButton: puzzleRetryBtn,
                 puzzleNextButton: puzzleNextBtn,
                 pvpSwitchButton: pvpSwitchBtn,
                 twoPlayersButton: twoPlayersBtn,

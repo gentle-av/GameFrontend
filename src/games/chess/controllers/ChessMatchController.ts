@@ -10,7 +10,6 @@ import { ChessPalette, pickRandomChessPalette } from '../core/ChessTheme.js';
 import {
   ActiveChessSession,
   ChessMove,
-  ChessPuzzleSummary,
   EngineAnalysisLine,
   MoveEvalEntry,
   PieceColor,
@@ -45,7 +44,7 @@ export interface MatchCallbacks {
   onShowPromotion: (show: boolean) => void;
   onShowHint: (advice: string) => void;
   onHideHint: () => void;
-  onPuzzleSummaryUpdated: (summary: ChessPuzzleSummary) => void;
+  onPuzzleSolvedCountUpdated: (solvedCount: number) => void;
   onRatingsUpdated: (ratings: UserChessRatings, delta?: number) => void;
   onAnalysisLoading: (
     historySan: string | null,
@@ -128,7 +127,7 @@ export class ChessMatchController {
       onOrientation: color => this.orientation.setOrientation(color),
       onShowHint: advice => this.callbacks.onShowHint(advice),
       onHideHint: () => this.callbacks.onHideHint(),
-      onSummaryUpdated: summary => this.callbacks.onPuzzleSummaryUpdated(summary),
+      onSolvedCountUpdated: count => this.callbacks.onPuzzleSolvedCountUpdated(count),
       onRatingsUpdated: (ratings, delta) => this.callbacks.onRatingsUpdated(ratings, delta)
     });
     const botRunner = new ChessBotMatchRunner(this.engine, this.tracker, this.scorer, {
@@ -224,6 +223,7 @@ export class ChessMatchController {
       analysis: this.analysis,
       botRunner,
       pvpRunner: this.pvpRunner,
+      puzzleRunner: this.puzzleRunner,
       getLastMove: () => this.lastMove,
       setLastMove: m => {
         this.lastMove = m;
@@ -257,6 +257,10 @@ export class ChessMatchController {
 
   public isPuzzleCompleted(): boolean {
     return this.puzzleRunner.isCompleted();
+  }
+
+  public isPuzzleFailed(): boolean {
+    return this.puzzleRunner.isFailed();
   }
 
   public hasActivePuzzle(): boolean {
@@ -299,13 +303,8 @@ export class ChessMatchController {
     this.lifecycle.startPuzzleTraining(phase);
   }
 
-  public scanGamesForPuzzles(): Promise<void> {
-    return this.puzzleRunner.scanGamesForPuzzles(
-      this.rules,
-      this.navigator,
-      this.animator,
-      this.analysis
-    );
+  public retryCurrentPuzzle(): void {
+    this.puzzleRunner.retryCurrent(this.rules, this.navigator, this.animator, this.analysis);
   }
 
   public loadNextPuzzle(): Promise<void> {

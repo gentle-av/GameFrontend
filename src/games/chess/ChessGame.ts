@@ -127,8 +127,8 @@ export class ChessGame {
         onShowPromotion: show => ui.promotionOverlay.classList.toggle('hidden', !show),
         onShowHint: advice => showHintPopup(advice),
         onHideHint: () => hideHintPopup(),
-        onPuzzleSummaryUpdated: summary =>
-          this.toolbar.updatePuzzleSummary(summary, this.puzzlePhase),
+        onPuzzleSolvedCountUpdated: solvedCount =>
+          this.toolbar.updatePuzzleSolvedCount(solvedCount, this.puzzlePhase),
         onRatingsUpdated: (ratings, delta) => this.toolbar.setRatings(ratings, delta),
         onAnalysisLoading: (historySan, playedSan, playedEval) =>
           this.analysisPanel.setLoading(historySan, playedSan, playedEval),
@@ -141,7 +141,7 @@ export class ChessGame {
       onLevelChange: level => this.changeLevel(level),
       onPuzzleToggle: () => this.togglePuzzleMode(),
       onPuzzlePhaseChange: phase => this.changePuzzlePhase(phase),
-      onPuzzleGenerate: () => void this.match.scanGamesForPuzzles(),
+      onPuzzleRetry: () => this.match.retryCurrentPuzzle(),
       onPuzzleNext: () => void this.match.loadNextPuzzle(),
       onPvpSwitch: () => this.handlePvpSwitch(),
       onTwoPlayersToggle: () => this.toggleTwoPlayersMode(),
@@ -392,6 +392,7 @@ export class ChessGame {
       isPuzzleMode: this.match.isPuzzleMode(),
       isPuzzleLoading: this.match.isPuzzleLoading(),
       isPuzzleCompleted: this.match.isPuzzleCompleted(),
+      isPuzzleFailed: this.match.isPuzzleFailed(),
       hasActivePuzzle: this.match.hasActivePuzzle(),
       isPvpMode: isPvp,
       isTwoPlayers: this.selectedLevel === TWO_PLAYERS_LEVEL,

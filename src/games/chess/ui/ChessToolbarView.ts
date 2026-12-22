@@ -7,7 +7,6 @@ import {
   TWO_PLAYERS_LEVEL
 } from '../core/ChessLevels.js';
 import {
-  ChessPuzzleSummary,
   PieceColor,
   PuzzlePhase,
   UserChessRatings
@@ -17,7 +16,7 @@ export interface ChessToolbarElements {
   levelSelect: HTMLSelectElement;
   puzzleToggleButton: HTMLButtonElement;
   puzzlePhaseSelect: HTMLSelectElement;
-  puzzleGenerateButton: HTMLButtonElement;
+  puzzleRetryButton: HTMLButtonElement;
   puzzleNextButton: HTMLButtonElement;
   pvpSwitchButton: HTMLButtonElement;
   twoPlayersButton: HTMLButtonElement;
@@ -43,7 +42,7 @@ export interface ChessToolbarHandlers {
   onLevelChange: (level: number) => void;
   onPuzzleToggle: () => void;
   onPuzzlePhaseChange: (phase: PuzzlePhase) => void;
-  onPuzzleGenerate: () => void;
+  onPuzzleRetry: () => void;
   onPuzzleNext: () => void;
   onPvpSwitch: () => void;
   onTwoPlayersToggle: () => void;
@@ -79,9 +78,7 @@ export class ChessToolbarView {
     this.elements.puzzlePhaseSelect.addEventListener('change', () => {
       handlers.onPuzzlePhaseChange(this.elements.puzzlePhaseSelect.value as PuzzlePhase);
     });
-    this.elements.puzzleGenerateButton.addEventListener('click', () =>
-      handlers.onPuzzleGenerate()
-    );
+    this.elements.puzzleRetryButton.addEventListener('click', () => handlers.onPuzzleRetry());
     this.elements.puzzleNextButton.addEventListener('click', () => handlers.onPuzzleNext());
     this.elements.pvpSwitchButton.addEventListener('click', () => handlers.onPvpSwitch());
     this.elements.twoPlayersButton.addEventListener('click', () => handlers.onTwoPlayersToggle());
@@ -105,10 +102,11 @@ export class ChessToolbarView {
     const select = this.elements.puzzlePhaseSelect;
     select.innerHTML = '';
     const options: { value: PuzzlePhase; label: string }[] = [
-      { value: 'ALL', label: '🧩 Все стадии' },
-      { value: 'OPENING', label: '📖 Дебют (лучший ход)' },
-      { value: 'MIDDLEGAME', label: '⚔ Миттельшпиль (тактика)' },
-      { value: 'ENDGAME', label: '♔ Эндшпиль (расчёт)' }
+      { value: 'ALL', label: '🧩 Все задачи' },
+      { value: 'MATE_1', label: '♔ Мат в 1 ход' },
+      { value: 'MATE_2', label: '⚔ Мат в 2 хода' },
+      { value: 'MATE_3', label: '🔥 Мат в 3 хода' },
+      { value: 'WIN_PIECE', label: '♞ Выигрыш фигуры' }
     ];
     options.forEach(item => {
       const opt = document.createElement('option');
@@ -123,16 +121,9 @@ export class ChessToolbarView {
     this.updateLevelInfo(this.lastSelectedLevel, delta);
   }
 
-  public updatePuzzleSummary(summary: ChessPuzzleSummary, phase: PuzzlePhase): void {
+  public updatePuzzleSolvedCount(solvedCount: number, phase: PuzzlePhase): void {
     this.elements.puzzlePhaseSelect.value = phase;
-    const opts = this.elements.puzzlePhaseSelect.options;
-    if (opts.length >= 4) {
-      opts[0].textContent = `🧩 Все (${summary.total})`;
-      opts[1].textContent = `📖 Дебют (${summary.opening})`;
-      opts[2].textContent = `⚔ Миттельшпиль (${summary.middlegame})`;
-      opts[3].textContent = `♔ Эндшпиль (${summary.endgame})`;
-    }
-    this.elements.bestLevelElement.textContent = `Решено: ${summary.solved}/${summary.total}`;
+    this.elements.bestLevelElement.textContent = `Решено: ${solvedCount}`;
   }
 
   public updatePvpSwitch(
@@ -176,7 +167,7 @@ export class ChessToolbarView {
     select.innerHTML = '';
     const puzzleOpt = document.createElement('option');
     puzzleOpt.value = PUZZLE_TRAINING_LEVEL.toString();
-    puzzleOpt.textContent = '🧩 Задачи из партий';
+    puzzleOpt.textContent = '🧩 Задачи Stockfish';
     select.appendChild(puzzleOpt);
     const twoPlayersOpt = document.createElement('option');
     twoPlayersOpt.value = TWO_PLAYERS_LEVEL.toString();
@@ -225,13 +216,12 @@ export class ChessToolbarView {
 
   public updateColor(playerColor: PieceColor, isTwoPlayers: boolean = false): void {
     const isWhite = playerColor === 'w';
-    const text = isTwoPlayers
+    const text = isWhite ? 'Белые' : 'Чёрные';
+    const fullTitle = isTwoPlayers
       ? isWhite
-        ? 'Низ: Белые'
-        : 'Низ: Чёрные'
-      : isWhite
-        ? 'Цвет: Белые'
-        : 'Цвет: Чёрные';
+        ? 'Низ: Белые (перевернуть доску)'
+        : 'Низ: Чёрные (перевернуть доску)'
+      : `Цвет фигур: ${text}`;
     const icon = isWhite ? '♔' : '♚';
     const iconEl = this.elements.colorButton.querySelector<HTMLElement>('.chess-btn-icon');
     const labelEl = this.elements.colorButton.querySelector<HTMLElement>('.chess-btn-label');
@@ -241,8 +231,8 @@ export class ChessToolbarView {
     } else {
       this.elements.colorButton.textContent = `${icon} ${text}`;
     }
-    this.elements.colorButton.title = isTwoPlayers ? 'Перевернуть доску' : text;
-    this.elements.colorButton.setAttribute('aria-label', text);
+    this.elements.colorButton.title = fullTitle;
+    this.elements.colorButton.setAttribute('aria-label', fullTitle);
   }
 
   public updateMoveScore(score: number, delta: number | null): void {
@@ -256,6 +246,26 @@ export class ChessToolbarView {
 
   public setStatus(text: string): void {
     this.elements.statusElement.textContent = text;
+    const statBox = this.elements.statusElement.closest<HTMLElement>('.chess-stat');
+    if (text.startsWith('✅')) {
+      this.elements.statusElement.style.color = '#4ade80';
+      if (statBox) {
+        statBox.style.borderColor = '#22c55e';
+        statBox.style.backgroundColor = 'rgba(34, 197, 94, 0.14)';
+      }
+    } else if (text.startsWith('❌')) {
+      this.elements.statusElement.style.color = '#f87171';
+      if (statBox) {
+        statBox.style.borderColor = '#ef4444';
+        statBox.style.backgroundColor = 'rgba(239, 68, 68, 0.14)';
+      }
+    } else {
+      this.elements.statusElement.style.color = '';
+      if (statBox) {
+        statBox.style.borderColor = '';
+        statBox.style.backgroundColor = '';
+      }
+    }
   }
 
   public getStatus(): string {
@@ -266,6 +276,7 @@ export class ChessToolbarView {
     isPuzzleMode: boolean;
     isPuzzleLoading: boolean;
     isPuzzleCompleted: boolean;
+    isPuzzleFailed: boolean;
     hasActivePuzzle: boolean;
     isPvpMode: boolean;
     isTwoPlayers: boolean;
@@ -283,12 +294,18 @@ export class ChessToolbarView {
     undosRemaining: number;
     maxUndos: number;
   }): void {
+    const canEngineAnalyze = state.isReplayMode || (state.isPuzzleMode && state.isPuzzleFailed);
+    const canRetryPuzzle = state.isPuzzleMode && state.isPuzzleFailed && state.hasActivePuzzle;
+    const canSandboxVariants =
+      !state.isPvpMode &&
+      !state.isPuzzleLoading &&
+      (!state.isPuzzleMode || state.isPuzzleCompleted);
     this.elements.puzzleToggleButton.classList.toggle('active', state.isPuzzleMode);
     this.elements.puzzleToggleButton.disabled = state.isPvpMode || state.isPuzzleLoading;
     this.elements.puzzlePhaseSelect.classList.toggle('hidden', !state.isPuzzleMode);
     this.elements.puzzlePhaseSelect.disabled = state.isPuzzleLoading;
-    this.elements.puzzleGenerateButton.classList.toggle('hidden', !state.isPuzzleMode);
-    this.elements.puzzleGenerateButton.disabled = state.isPuzzleLoading;
+    this.elements.puzzleRetryButton.classList.toggle('hidden', !canRetryPuzzle);
+    this.elements.puzzleRetryButton.disabled = !canRetryPuzzle || state.isPuzzleLoading;
     this.elements.puzzleNextButton.classList.toggle('hidden', !state.isPuzzleMode);
     this.elements.puzzleNextButton.disabled = state.isPuzzleLoading;
     this.elements.twoPlayersButton.classList.toggle(
@@ -300,18 +317,18 @@ export class ChessToolbarView {
     this.elements.newGameButton.disabled = state.isPvpMode || state.isPuzzleMode;
     this.elements.colorButton.disabled = state.isPvpMode || state.isPuzzleMode;
     this.elements.analysisButton.classList.toggle('active', state.isAnalysisMode);
-    this.elements.analysisButton.disabled = state.isPvpMode || state.isPuzzleMode;
-    this.elements.engineAnalysisButton.classList.toggle('hidden', !state.isReplayMode);
+    this.elements.analysisButton.disabled = !canSandboxVariants;
+    this.elements.engineAnalysisButton.classList.toggle('hidden', !canEngineAnalyze);
     this.elements.engineAnalysisButton.classList.toggle(
       'active',
-      state.isReplayMode && state.isEngineAnalysisEnabled
+      canEngineAnalyze && state.isEngineAnalysisEnabled
     );
-    this.elements.engineAnalysisButton.disabled = !state.isReplayMode || state.isThinking;
+    this.elements.engineAnalysisButton.disabled = !canEngineAnalyze || state.isThinking;
     const undoLabelEl = this.elements.undoButton.querySelector<HTMLElement>('.chess-btn-label');
     if (undoLabelEl) {
       undoLabelEl.textContent = state.isPuzzleMode
         ? 'Отмена'
-        : `Отмена (${state.undosRemaining}/${state.maxUndos})`;
+        : `${state.undosRemaining}/${state.maxUndos}`;
     }
     this.elements.undoButton.title = state.isPuzzleMode
       ? 'Отменить последний ход'
@@ -327,7 +344,7 @@ export class ChessToolbarView {
     if (hintLabelEl) {
       hintLabelEl.textContent = state.isPuzzleMode
         ? 'Подсказка'
-        : `Подсказка (${state.hintsRemaining}/${state.maxHints})`;
+        : `${state.hintsRemaining}/${state.maxHints}`;
     }
     this.elements.hintButton.title = state.isPuzzleMode
       ? 'Показать тактическую подсказку'

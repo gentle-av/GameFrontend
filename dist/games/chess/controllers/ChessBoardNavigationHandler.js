@@ -50,7 +50,21 @@ export class ChessBoardNavigationHandler {
         this.ctx.onStatus(`Ход отменён (осталось отмен: ${rem}) • ${this.statusFormatter.formatPlayerTurn(this.ctx.rules, playerColor, twoPlayers)}`);
     }
     toggleEngineAnalysis() {
-        if (this.ctx.engine.isThinking() || !this.ctx.navigator.isReplayMode()) {
+        if (this.ctx.engine.isThinking()) {
+            return;
+        }
+        if (this.ctx.puzzleRunner.isActive() && this.ctx.puzzleRunner.isFailed()) {
+            if (!this.ctx.analysis.isEnabled() && this.ctx.navigator.getNavFlags().atEnd) {
+                const navOutcome = this.ctx.navigator.stepBackward(this.ctx.rules, this.ctx.animator, this.ctx.getLastMove(), true, this.ctx.puzzleRunner.getPlayerColor(), false);
+                if (navOutcome.changed) {
+                    this.ctx.setLastMove(navOutcome.lastMove);
+                    this.ctx.renderCaptured();
+                }
+            }
+            this.ctx.analysis.togglePuzzleSolution(this.ctx.rules, this.ctx.navigator, this.ctx.puzzleRunner.getExpectedSolutionMoves());
+            return;
+        }
+        if (!this.ctx.navigator.isReplayMode()) {
             return;
         }
         this.ctx.analysis.toggle(this.ctx.rules, this.ctx.navigator, this.ctx.scorer, this.ctx.getCurrentLevel());
@@ -73,7 +87,12 @@ export class ChessBoardNavigationHandler {
         }
         this.ctx.onSyncUi();
         this.ctx.renderCaptured();
-        if (this.ctx.navigator.isReplayMode()) {
+        if (this.ctx.puzzleRunner.isActive()) {
+            this.ctx.onStatus(this.ctx.puzzleRunner.isFailed()
+                ? '❌ Неверно • Нажмите «Перерешать», «Анализ» или «Далее»'
+                : '✅ Решено! • Нажмите «Далее»');
+        }
+        else if (this.ctx.navigator.isReplayMode()) {
             this.ctx.onStatus('Повтор партии (выберите ход)');
         }
         else if (this.ctx.isFinished()) {
@@ -114,10 +133,10 @@ export class ChessBoardNavigationHandler {
             this.ctx.onStatus(this.ctx.pvpRunner.formatStatus(this.ctx.rules, this.ctx.isFinished()));
             return;
         }
-        if (outcome.statusText !== null) {
+        if (!this.ctx.puzzleRunner.isActive() && outcome.statusText !== null) {
             this.ctx.onStatus(outcome.statusText);
         }
-        if (this.ctx.analysis.isEnabled()) {
+        if (this.ctx.analysis.isEnabled() && !this.ctx.puzzleRunner.isActive()) {
             void this.ctx.analysis.refresh(this.ctx.rules, this.ctx.navigator, this.ctx.scorer);
         }
     }

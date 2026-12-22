@@ -51,7 +51,7 @@ export class ChessMatchController {
             onOrientation: color => this.orientation.setOrientation(color),
             onShowHint: advice => this.callbacks.onShowHint(advice),
             onHideHint: () => this.callbacks.onHideHint(),
-            onSummaryUpdated: summary => this.callbacks.onPuzzleSummaryUpdated(summary),
+            onSolvedCountUpdated: count => this.callbacks.onPuzzleSolvedCountUpdated(count),
             onRatingsUpdated: (ratings, delta) => this.callbacks.onRatingsUpdated(ratings, delta)
         });
         const botRunner = new ChessBotMatchRunner(this.engine, this.tracker, this.scorer, {
@@ -147,6 +147,7 @@ export class ChessMatchController {
             analysis: this.analysis,
             botRunner,
             pvpRunner: this.pvpRunner,
+            puzzleRunner: this.puzzleRunner,
             getLastMove: () => this.lastMove,
             setLastMove: m => {
                 this.lastMove = m;
@@ -175,6 +176,9 @@ export class ChessMatchController {
     }
     isPuzzleCompleted() {
         return this.puzzleRunner.isCompleted();
+    }
+    isPuzzleFailed() {
+        return this.puzzleRunner.isFailed();
     }
     hasActivePuzzle() {
         return this.puzzleRunner.getCurrentPuzzle() !== null;
@@ -208,8 +212,8 @@ export class ChessMatchController {
     startPuzzleTraining(phase) {
         this.lifecycle.startPuzzleTraining(phase);
     }
-    scanGamesForPuzzles() {
-        return this.puzzleRunner.scanGamesForPuzzles(this.rules, this.navigator, this.animator, this.analysis);
+    retryCurrentPuzzle() {
+        this.puzzleRunner.retryCurrent(this.rules, this.navigator, this.animator, this.analysis);
     }
     loadNextPuzzle() {
         return this.puzzleRunner.loadNext(this.rules, this.navigator, this.animator, this.analysis);

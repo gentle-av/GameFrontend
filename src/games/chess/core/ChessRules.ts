@@ -23,6 +23,7 @@ export class ChessRules {
   private turn: PieceColor = 'w';
   private castling: CastlingRights = { wK: true, wQ: true, bK: true, bQ: true };
   private enPassantTarget: Square | null = null;
+  private startFen: string | null = null;
   private uciHistory: string[] = [];
   private sanHistory: string[] = [];
   private moveGenerator: ChessMoveGenerator;
@@ -46,6 +47,7 @@ export class ChessRules {
     this.turn = 'w';
     this.castling = { wK: true, wQ: true, bK: true, bQ: true };
     this.enPassantTarget = null;
+    this.startFen = null;
     this.uciHistory = [];
     this.sanHistory = [];
   }
@@ -69,8 +71,71 @@ export class ChessRules {
     return [...this.sanHistory];
   }
 
+  public clonePosition(): ChessRules {
+    const copy = new ChessRules();
+    copy.board = this.board.map(row => row.map(cell => (cell ? { ...cell } : null)));
+    copy.turn = this.turn;
+    copy.castling = { ...this.castling };
+    copy.enPassantTarget = this.enPassantTarget ? { ...this.enPassantTarget } : null;
+    copy.startFen = this.startFen;
+    copy.uciHistory = [...this.uciHistory];
+    copy.sanHistory = [...this.sanHistory];
+    return copy;
+  }
+
+  public loadFromFen(fen: string): boolean {
+    const parts = fen.trim().split(/\s+/);
+    if (parts.length < 2) {
+      return false;
+    }
+    const rows = parts[0].split('/');
+    if (rows.length !== 8) {
+      return false;
+    }
+    this.board = Array.from({ length: 8 }, () => Array<ChessPiece | null>(8).fill(null));
+    for (let r = 0; r < 8; r++) {
+      const rank = 7 - r;
+      let file = 0;
+      for (const ch of rows[r]) {
+        if (ch >= '1' && ch <= '8') {
+          file += ch.charCodeAt(0) - 48;
+        } else {
+          const lower = ch.toLowerCase() as PieceType;
+          if (!['p', 'n', 'b', 'r', 'q', 'k'].includes(lower) || file > 7) {
+            return false;
+          }
+          const color: PieceColor = ch === ch.toUpperCase() ? 'w' : 'b';
+          this.board[rank][file] = { color, type: lower };
+          file += 1;
+        }
+      }
+      if (file !== 8) {
+        return false;
+      }
+    }
+    this.turn = parts[1] === 'b' ? 'b' : 'w';
+    const castleStr = parts[2] ?? '-';
+    this.castling = {
+      wK: castleStr.includes('K'),
+      wQ: castleStr.includes('Q'),
+      bK: castleStr.includes('k'),
+      bQ: castleStr.includes('q')
+    };
+    const epStr = parts[3] ?? '-';
+    this.enPassantTarget = epStr !== '-' ? this.parseSquare(epStr) : null;
+    this.startFen = fen.trim();
+    this.uciHistory = [];
+    this.sanHistory = [];
+    return true;
+  }
+
   public loadFromUciList(uciList: string[], upToPly?: number): ChessMove | null {
-    this.reset();
+    const savedFen = this.startFen;
+    if (savedFen) {
+      this.loadFromFen(savedFen);
+    } else {
+      this.reset();
+    }
     const limit =
       upToPly !== undefined ? Math.min(uciList.length, Math.max(0, upToPly)) : uciList.length;
     let lastApplied: ChessMove | null = null;

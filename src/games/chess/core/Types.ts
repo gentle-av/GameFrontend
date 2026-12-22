@@ -2,7 +2,7 @@ export type PieceColor = 'w' | 'b';
 export type PieceType = 'p' | 'n' | 'b' | 'r' | 'q' | 'k';
 export type PromotionPiece = 'q' | 'r' | 'b' | 'n';
 export type MoveQuality = 'BEST' | 'GOOD' | 'INACCURACY' | 'MISTAKE' | 'BLUNDER';
-export type PuzzlePhase = 'ALL' | 'OPENING' | 'MIDDLEGAME' | 'ENDGAME';
+export type PuzzlePhase = 'ALL' | 'MATE_1' | 'MATE_2' | 'MATE_3' | 'WIN_PIECE';
 
 export interface ChessPiece {
   color: PieceColor;
@@ -175,22 +175,12 @@ export interface PvpPollState {
 
 export interface ChessPuzzleItem {
   id: number;
-  source_game_id: number;
-  ply: number;
   phase: Exclude<PuzzlePhase, 'ALL'>;
   player_color: PieceColor;
-  initial_uci_moves: string;
+  fen: string;
   solution_uci: string;
   theme_hint: string;
   rating: number;
   solved_count: number;
   failed_count: number;
-}
-
-export interface ChessPuzzleSummary {
-  total: number;
-  opening: number;
-  middlegame: number;
-  endgame: number;
-  solved: number;
 }

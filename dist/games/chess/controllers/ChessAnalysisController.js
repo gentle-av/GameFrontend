@@ -8,6 +8,59 @@ export class ChessAnalysisController {
         this.client = client;
         this.callbacks = callbacks;
     }
+    togglePuzzleSolution(rules, navigator, solutionPvUci) {
+        this.enabled = !this.enabled;
+        this.callbacks.onSyncUi();
+        if (!this.enabled) {
+            this.cancel();
+            this.hintArrows = [];
+            this.callbacks.onAnalysisClear();
+            return;
+        }
+        const wrongUci = navigator.getNextMainlineUci();
+        const bestUci = solutionPvUci[0] ?? null;
+        const tempWrong = rules.clonePosition();
+        const wrongSan = wrongUci && tempWrong.makeUciMove(wrongUci)
+            ? (tempWrong.getSanHistory().slice(-1)[0] ?? wrongUci)
+            : wrongUci;
+        const tempBest = rules.clonePosition();
+        const startPly = tempBest.getUciHistory().length;
+        const pvSan = [];
+        for (let i = 0; i < solutionPvUci.length; i++) {
+            const ply = startPly + i;
+            const moveNum = Math.floor(ply / 2) + 1;
+            const isWhite = tempBest.getTurn() === 'w';
+            if (!tempBest.makeUciMove(solutionPvUci[i])) {
+                break;
+            }
+            const san = tempBest.getSanHistory().slice(-1)[0] ?? solutionPvUci[i];
+            if (isWhite) {
+                pvSan.push(`${moveNum}. ${san}`);
+            }
+            else if (i === 0) {
+                pvSan.push(`${moveNum}... ${san}`);
+            }
+            else {
+                pvSan.push(san);
+            }
+        }
+        const bestSan = pvSan[0]?.replace(/^\d+\.+\s*/, '') ?? bestUci;
+        this.hintArrows = this.buildComparisonArrows(rules, bestUci, wrongUci);
+        const lines = bestUci
+            ? [
+                {
+                    rank: 1,
+                    scoreCp: 1000,
+                    mateIn: 0,
+                    bestMoveUci: bestUci,
+                    pvUci: solutionPvUci,
+                    pvSan,
+                    scoreLabel: 'Решение'
+                }
+            ]
+            : [];
+        this.callbacks.onAnalysisResult(lines, wrongSan, bestSan, null, undefined);
+    }
     isEnabled() {
         return this.enabled;
     }

@@ -6,9 +6,12 @@ export class ChessPuzzleRunner {
         this.phase = 'ALL';
         this.currentPuzzle = null;
         this.solutionTokens = [];
-        this.solutionStep = 0;
+        this.playerStep = 0;
         this.completedCurrent = false;
+        this.failedCurrent = false;
+        this.attemptRecorded = false;
         this.loading = false;
+        this.verifying = false;
         this.replyTimerId = null;
         this.api = api;
         this.callbacks = callbacks;
@@ -16,8 +19,17 @@ export class ChessPuzzleRunner {
     isActive() {
         return this.active;
     }
+    isFailed() {
+        return this.failedCurrent;
+    }
+    getExpectedSolutionMoves() {
+        if (this.playerStep === 0) {
+            return [...this.solutionTokens];
+        }
+        return this.solutionTokens.slice(this.playerStep * 2);
+    }
     isLoading() {
-        return this.loading;
+        return this.loading || this.verifying;
     }
     isCompleted() {
         return this.completedCurrent;
@@ -35,8 +47,11 @@ export class ChessPuzzleRunner {
         this.active = false;
         this.currentPuzzle = null;
         this.solutionTokens = [];
-        this.solutionStep = 0;
+        this.playerStep = 0;
         this.completedCurrent = false;
+        this.failedCurrent = false;
+        this.attemptRecorded = false;
+        this.verifying = false;
         this.callbacks.onHideHint();
         if (this.replyTimerId !== null) {
             window.clearTimeout(this.replyTimerId);
@@ -49,44 +64,18 @@ export class ChessPuzzleRunner {
         this.phase = phase;
         await this.loadNext(rules, navigator, animator, analysis, 0);
     }
-    async scanGamesForPuzzles(rules, navigator, animator, analysis) {
-        if (this.loading) {
+    retryCurrent(rules, navigator, animator, analysis) {
+        if (!this.active || !this.currentPuzzle || this.loading || this.verifying) {
             return;
         }
-        this.loading = true;
-        this.callbacks.onSyncUi();
-        this.callbacks.onStatus('Stockfish проверяет ваши ошибки в партиях...');
-        const res = await this.api.generateFromHistory();
-        this.loading = false;
-        if (!this.active) {
-            return;
+        if (this.replyTimerId !== null) {
+            window.clearTimeout(this.replyTimerId);
+            this.replyTimerId = null;
         }
-        if (res.ratings) {
-            this.callbacks.onRatingsUpdated(res.ratings);
-        }
-        if (res.summary) {
-            this.callbacks.onSummaryUpdated(res.summary);
-        }
-        if (!res.ok) {
-            this.callbacks.onStatus(res.error ?? 'Ошибка генерации задач');
-            this.callbacks.onSyncUi();
-            return;
-        }
-        if (res.scannedGames === 0) {
-            this.callbacks.onStatus('Все партии с ошибками уже проверены');
-            this.callbacks.onSyncUi();
-            return;
-        }
-        if (res.created > 0) {
-            this.callbacks.onStatus(`Найдено задач с ясным выигрышем: ${res.created}`);
-        }
-        else {
-            this.callbacks.onStatus(`Проверено партий: ${res.scannedGames}, ясных выигрышей в 2-3 хода нет`);
-        }
-        await this.loadNext(rules, navigator, animator, analysis, this.currentPuzzle?.id ?? 0);
+        this.applyPuzzleToBoard(this.currentPuzzle, rules, navigator, animator, analysis, true);
     }
     async loadNext(rules, navigator, animator, analysis, excludeId) {
-        if (!this.active || this.loading) {
+        if (!this.active || this.loading || this.verifying) {
             return;
         }
         if (this.replyTimerId !== null) {
@@ -106,8 +95,8 @@ export class ChessPuzzleRunner {
         if (res.ratings) {
             this.callbacks.onRatingsUpdated(res.ratings);
         }
-        if (res.summary) {
-            this.callbacks.onSummaryUpdated(res.summary);
+        if (res.solvedCount !== undefined) {
+            this.callbacks.onSolvedCountUpdated(res.solvedCount);
         }
         if (!res.ok) {
             this.callbacks.onSyncUi();
@@ -121,17 +110,18 @@ export class ChessPuzzleRunner {
             this.callbacks.onLastMove(null);
             this.callbacks.onRenderCaptured();
             this.callbacks.onSyncUi();
-            this.callbacks.onStatus('Задач пока нет — нажмите «⚡ Собрать»');
+            this.callbacks.onStatus('Подготовка задач, нажмите «Далее» через пару секунд');
             return;
         }
-        this.applyPuzzleToBoard(res.puzzle, rules, navigator, animator, analysis);
+        this.applyPuzzleToBoard(res.puzzle, rules, navigator, animator, analysis, false);
     }
     showSolutionHint(rules, analysis) {
         void analysis;
         if (!this.active || !this.currentPuzzle || this.completedCurrent) {
             return false;
         }
-        const expectedUci = this.solutionTokens[this.solutionStep];
+        const idx = this.playerStep * 2;
+        const expectedUci = this.solutionTokens[idx] ?? this.solutionTokens[0];
         if (!expectedUci) {
             return false;
         }
@@ -141,91 +131,113 @@ export class ChessPuzzleRunner {
     }
     handlePlayerMove(move, rules, navigator, animator, analysis) {
         void move;
-        if (!this.active || !this.currentPuzzle || this.completedCurrent || this.loading) {
-            return;
-        }
-        const uciAfter = rules.getUciHistory();
-        const playedUci = uciAfter[uciAfter.length - 1];
-        const expectedUci = this.solutionTokens[this.solutionStep];
-        if (!expectedUci) {
-            return;
-        }
-        const isMatch = playedUci === expectedUci ||
-            (playedUci.length === 5 && expectedUci.length === 4 && playedUci.startsWith(expectedUci));
-        if (!isMatch) {
-            this.finishPuzzleAttempt(false, rules, navigator, analysis);
+        if (!this.active ||
+            !this.currentPuzzle ||
+            this.completedCurrent ||
+            this.loading ||
+            this.verifying) {
             return;
         }
         analysis.clearArrows();
         this.callbacks.onHideHint();
-        this.solutionStep += 1;
-        if (this.solutionStep >= this.solutionTokens.length) {
+        const puzzle = this.currentPuzzle;
+        const nextStep = this.playerStep + 1;
+        const outcome = rules.getOutcome();
+        if (outcome.status === 'CHECKMATE') {
+            this.playerStep = nextStep;
             this.finishPuzzleAttempt(true, rules, navigator, analysis);
             return;
         }
-        const opponentReplyUci = this.solutionTokens[this.solutionStep];
-        this.callbacks.onStatus('Верно! Ответ соперника...');
-        this.replyTimerId = window.setTimeout(() => {
-            this.replyTimerId = null;
-            if (!this.active || !this.currentPuzzle || this.completedCurrent) {
+        if (puzzle.phase === 'MATE_1') {
+            this.finishPuzzleAttempt(false, rules, navigator, analysis);
+            return;
+        }
+        if (outcome.status === 'STALEMATE' || outcome.status === 'DRAW_INSUFFICIENT') {
+            this.finishPuzzleAttempt(false, rules, navigator, analysis);
+            return;
+        }
+        this.verifying = true;
+        this.callbacks.onSyncUi();
+        this.callbacks.onStatus('Stockfish проверяет ход...');
+        const uciAfter = rules.getUciHistory();
+        void this.api.verifyMove(puzzle.fen, puzzle.phase, uciAfter, nextStep).then(res => {
+            this.verifying = false;
+            if (!this.active || this.currentPuzzle?.id !== puzzle.id || this.completedCurrent) {
                 return;
             }
-            const oppPiece = rules.getPiece(opponentReplyUci.charCodeAt(0) - 97, opponentReplyUci.charCodeAt(1) - 49);
-            const applied = rules.makeUciMove(opponentReplyUci);
-            if (!applied) {
+            if (!res.ok || !res.valid) {
+                this.finishPuzzleAttempt(false, rules, navigator, analysis);
+                return;
+            }
+            this.playerStep = nextStep;
+            if (res.solved || !res.replyUci) {
                 this.finishPuzzleAttempt(true, rules, navigator, analysis);
                 return;
             }
-            navigator.recordLatestMove(rules);
-            this.solutionStep += 1;
-            this.callbacks.onLastMove(applied);
-            if (oppPiece) {
-                animator.animateMove(oppPiece, applied, 180);
-            }
-            this.callbacks.onRenderCaptured();
+            this.callbacks.onStatus('Верно! Ответ соперника...');
             this.callbacks.onSyncUi();
-            if (this.solutionStep >= this.solutionTokens.length) {
-                this.finishPuzzleAttempt(true, rules, navigator, analysis);
-            }
-            else {
-                this.callbacks.onStatus(this.formatPromptStatus());
-            }
-        }, 320);
+            const replyUci = res.replyUci;
+            this.replyTimerId = window.setTimeout(() => {
+                this.replyTimerId = null;
+                if (!this.active || this.currentPuzzle?.id !== puzzle.id || this.completedCurrent) {
+                    return;
+                }
+                const oppPiece = rules.getPiece(replyUci.charCodeAt(0) - 97, replyUci.charCodeAt(1) - 49);
+                const applied = rules.makeUciMove(replyUci);
+                if (!applied) {
+                    this.finishPuzzleAttempt(true, rules, navigator, analysis);
+                    return;
+                }
+                navigator.recordLatestMove(rules);
+                this.callbacks.onLastMove(applied);
+                if (oppPiece) {
+                    animator.animateMove(oppPiece, applied, 180);
+                }
+                this.callbacks.onRenderCaptured();
+                this.callbacks.onSyncUi();
+                if (rules.getOutcome().status !== 'PLAYING') {
+                    this.finishPuzzleAttempt(true, rules, navigator, analysis);
+                }
+                else {
+                    this.callbacks.onStatus(this.formatPromptStatus());
+                }
+            }, 280);
+        });
     }
-    applyPuzzleToBoard(puzzle, rules, navigator, animator, analysis) {
+    applyPuzzleToBoard(puzzle, rules, navigator, animator, analysis, isRetry = false) {
         this.currentPuzzle = puzzle;
         this.solutionTokens = puzzle.solution_uci.trim().split(/\s+/).filter(Boolean);
-        this.solutionStep = 0;
+        this.playerStep = 0;
         this.completedCurrent = false;
+        this.failedCurrent = false;
+        if (!isRetry) {
+            this.attemptRecorded = false;
+        }
         this.callbacks.onHideHint();
         analysis.reset();
         animator.reset();
-        const initialMoves = puzzle.initial_uci_moves.trim().split(/\s+/).filter(Boolean);
-        const lastMove = rules.loadFromUciList(initialMoves);
-        navigator.buildLinearFromRules(rules);
-        if (lastMove) {
-            const movedPiece = rules.getPiece(lastMove.to.file, lastMove.to.rank);
-            if (movedPiece) {
-                animator.animateMove(movedPiece, lastMove, 200);
-            }
-        }
+        rules.loadFromFen(puzzle.fen);
+        navigator.reset();
         this.callbacks.onOrientation(puzzle.player_color);
-        this.callbacks.onLastMove(lastMove);
+        this.callbacks.onLastMove(null);
         this.callbacks.onRenderCaptured();
         this.callbacks.onSyncUi();
         this.callbacks.onStatus(this.formatPromptStatus());
     }
     finishPuzzleAttempt(solved, rules, navigator, analysis) {
         this.completedCurrent = true;
+        this.failedCurrent = !solved;
         this.callbacks.onHideHint();
         analysis.clearArrows();
         this.callbacks.onSyncUi();
         const puzzle = this.currentPuzzle;
-        const phaseLabel = this.getPhaseLabel(puzzle?.phase ?? 'MIDDLEGAME');
-        if (puzzle) {
+        const phaseLabel = this.getPhaseLabel(puzzle?.phase ?? 'WIN_PIECE');
+        const shouldRecord = Boolean(puzzle) && !this.attemptRecorded;
+        if (puzzle && shouldRecord) {
+            this.attemptRecorded = true;
             void this.api.recordAttempt(puzzle.id, solved).then(res => {
-                if (res.summary) {
-                    this.callbacks.onSummaryUpdated(res.summary);
+                if (res.solvedCount !== undefined) {
+                    this.callbacks.onSolvedCountUpdated(res.solvedCount);
                 }
                 if (res.ratings) {
                     this.callbacks.onRatingsUpdated(res.ratings, res.ratingDelta);
@@ -236,18 +248,18 @@ export class ChessPuzzleRunner {
                 const delta = res.ratingDelta ?? 0;
                 const deltaText = delta === 0 ? '' : delta > 0 ? ` (+${delta})` : ` (${delta})`;
                 if (solved) {
-                    this.callbacks.onStatus(`✅ Решено${deltaText}! (${phaseLabel}) • Нажмите «Следующая»`);
+                    this.callbacks.onStatus(`✅ Решено${deltaText}! (${phaseLabel}) • Нажмите «Далее»`);
                 }
                 else {
-                    this.callbacks.onStatus(`❌ Неверно — поражение${deltaText} (${phaseLabel}) • Нажмите «Следующая»`);
+                    this.callbacks.onStatus(`❌ Неверно${deltaText} (${phaseLabel}) • Нажмите «Перерешать», «Анализ» или «Далее»`);
                 }
             });
         }
         if (solved) {
-            this.callbacks.onStatus(`✅ Решено! (${phaseLabel}) • Нажмите «Следующая»`);
+            this.callbacks.onStatus(`✅ Решено! (${phaseLabel}) • Нажмите «Далее»`);
         }
         else {
-            this.callbacks.onStatus(`❌ Неверно — поражение (${phaseLabel}) • Нажмите «Следующая»`);
+            this.callbacks.onStatus(`❌ Неверно (${phaseLabel}) • Нажмите «Перерешать», «Анализ» или «Далее»`);
         }
         if (analysis.isEnabled()) {
             void analysis.refresh(rules, navigator, null);
@@ -257,22 +269,33 @@ export class ChessPuzzleRunner {
         if (!this.currentPuzzle) {
             return 'Выберите задачу';
         }
-        const sideLabel = this.currentPuzzle.player_color === 'w' ? 'Белых' : 'Чёрных';
-        const totalPlayerMoves = Math.max(1, Math.ceil(this.solutionTokens.length / 2));
-        const currentMoveNum = Math.floor(this.solutionStep / 2) + 1;
-        const movesLabel = totalPlayerMoves === 2 ? 'в 2 хода' : `в ${totalPlayerMoves} хода`;
+        const sideLabel = this.currentPuzzle.player_color === 'w' ? 'Ход белых' : 'Ход чёрных';
+        const totalPlayerMoves = this.getExpectedTotalMoves(this.currentPuzzle.phase);
+        const currentMoveNum = this.playerStep + 1;
         const stepTag = totalPlayerMoves > 1 ? ` • ход ${currentMoveNum}/${totalPlayerMoves}` : '';
-        const hint = this.currentPuzzle.theme_hint || `Выигрыш ${movesLabel}`;
-        return `${hint}${stepTag} (${sideLabel})`;
+        const hint = this.currentPuzzle.theme_hint || this.getPhaseLabel(this.currentPuzzle.phase);
+        return `${hint}${stepTag} • ${sideLabel}`;
+    }
+    getExpectedTotalMoves(phase) {
+        if (phase === 'MATE_1') {
+            return 1;
+        }
+        if (phase === 'MATE_3') {
+            return 3;
+        }
+        return 2;
     }
     getPhaseLabel(phase) {
-        if (phase === 'OPENING') {
-            return 'Дебют';
+        if (phase === 'MATE_1') {
+            return 'Мат в 1 ход';
         }
-        if (phase === 'ENDGAME') {
-            return 'Эндшпиль';
+        if (phase === 'MATE_2') {
+            return 'Мат в 2 хода';
         }
-        return 'Миттельшпиль';
+        if (phase === 'MATE_3') {
+            return 'Мат в 3 хода';
+        }
+        return 'Выигрыш фигуры';
     }
 }
 //# sourceMappingURL=ChessPuzzleRunner.js.map

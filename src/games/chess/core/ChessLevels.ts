@@ -33,7 +33,7 @@ export const MAX_CHESS_LEVEL = CHESS_LEVELS.length;
 
 export function getChessLevelInfo(level: number): ChessLevelInfo {
   if (level === PUZZLE_TRAINING_LEVEL) {
-    return { level: PUZZLE_TRAINING_LEVEL, title: 'Задачи из партий', elo: 0, engineLabel: 'Stockfish' };
+    return { level: PUZZLE_TRAINING_LEVEL, title: 'Задачи Stockfish', elo: 0, engineLabel: 'Stockfish' };
   }
   if (level === PVP_ONLINE_LEVEL) {
     return { level: PVP_ONLINE_LEVEL, title: 'Онлайн PvP', elo: 0, engineLabel: 'Игрок' };

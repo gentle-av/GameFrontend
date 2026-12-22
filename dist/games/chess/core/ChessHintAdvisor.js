@@ -84,7 +84,29 @@ export class ChessHintAdvisor {
     }
     cloneRules(source) {
         const copy = new ChessRules();
-        copy.loadFromUciList(source.getUciHistory());
+        const boardRows = [];
+        for (let r = 7; r >= 0; r--) {
+            let empty = 0;
+            let rowStr = '';
+            for (let f = 0; f < 8; f++) {
+                const p = source.getPiece(f, r);
+                if (!p) {
+                    empty += 1;
+                }
+                else {
+                    if (empty > 0) {
+                        rowStr += empty.toString();
+                        empty = 0;
+                    }
+                    rowStr += p.color === 'w' ? p.type.toUpperCase() : p.type;
+                }
+            }
+            if (empty > 0) {
+                rowStr += empty.toString();
+            }
+            boardRows.push(rowStr);
+        }
+        copy.loadFromFen(`${boardRows.join('/')} ${source.getTurn()} - - 0 1`);
         return copy;
     }
     findAttackedEnemyPieces(rulesAfterMove, fromFile, fromRank, enemyColor) {
