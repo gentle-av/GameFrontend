@@ -17,8 +17,8 @@ export class DungeonGenerator {
             `${playerStart.x},${playerStart.y}`,
             `${exitPos.x},${exitPos.y}`
         ]);
-        const { enemies, items } = this.populator.populate(tiles, rooms, floor, occupied);
-        return { tiles, playerStart, exitPos, enemies, items };
+        const { enemies, items, crates } = this.populator.populate(tiles, rooms, floor, occupied);
+        return { tiles, playerStart, exitPos, enemies, items, crates };
     }
     carveRooms(tiles) {
         const rooms = [];

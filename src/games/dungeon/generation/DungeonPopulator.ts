@@ -1,4 +1,12 @@
-import { DungeonItem, EnemyEntity, EnemyKind, Point, RoomRect, TileType } from '../core/Types.js';
+import {
+  DungeonCrate,
+  DungeonItem,
+  EnemyEntity,
+  EnemyKind,
+  Point,
+  RoomRect,
+  TileType
+} from '../core/Types.js';
 
 export class DungeonPopulator {
   private nextEntityId: number = 1;
@@ -8,7 +16,7 @@ export class DungeonPopulator {
     rooms: RoomRect[],
     floor: number,
     occupied: Set<string>
-  ): { enemies: EnemyEntity[]; items: DungeonItem[] } {
+  ): { enemies: EnemyEntity[]; items: DungeonItem[]; crates: DungeonCrate[] } {
     const items: DungeonItem[] = [];
     const hasBoss = floor >= 6;
     if (!hasBoss) {
@@ -33,8 +41,65 @@ export class DungeonPopulator {
       x: gearSpot.x,
       y: gearSpot.y
     });
+    const crates = this.spawnCrates(tiles, rooms, floor, occupied);
     const enemies = this.spawnEnemies(tiles, rooms, floor, occupied, hasBoss);
-    return { enemies, items };
+    return { enemies, items, crates };
+  }
+
+  private spawnCrates(
+    tiles: TileType[][],
+    rooms: RoomRect[],
+    floor: number,
+    occupied: Set<string>
+  ): DungeonCrate[] {
+    const crates: DungeonCrate[] = [];
+    const crateCount = floor >= 3 ? 2 : 1;
+    const maxHp = 9 + floor * 3;
+    for (let i = 0; i < crateCount; i++) {
+      const roomIdx = 1 + ((i * 3 + 1) % Math.max(1, rooms.length - 1));
+      const room = rooms[roomIdx];
+      const spot = this.pickCrateCellInRoom(tiles, room, occupied);
+      if (!spot) {
+        continue;
+      }
+      occupied.add(`${spot.x},${spot.y}`);
+      crates.push({
+        id: this.nextEntityId++,
+        x: spot.x,
+        y: spot.y,
+        hp: maxHp,
+        maxHp
+      });
+    }
+    return crates;
+  }
+
+  private pickCrateCellInRoom(
+    tiles: TileType[][],
+    room: RoomRect,
+    occupied: Set<string>
+  ): Point | null {
+    const candidates: Point[] = [];
+    for (let ry = room.y; ry < room.y + room.h; ry++) {
+      for (let rx = room.x; rx < room.x + room.w; rx++) {
+        const key = `${rx},${ry}`;
+        if (tiles[ry][rx] !== 'FLOOR' || occupied.has(key)) {
+          continue;
+        }
+        const touchesCorridor =
+          rx === room.x ||
+          rx === room.x + room.w - 1 ||
+          ry === room.y ||
+          ry === room.y + room.h - 1;
+        if (!touchesCorridor) {
+          candidates.push({ x: rx, y: ry });
+        }
+      }
+    }
+    if (candidates.length === 0) {
+      return null;
+    }
+    return candidates[Math.floor(Math.random() * candidates.length)];
   }
 
   private pickFreeCellInRoom(tiles: TileType[][], room: RoomRect, occupied: Set<string>): Point {

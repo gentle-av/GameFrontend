@@ -15,6 +15,13 @@ export class CombatResolver {
             }
         }
     }
+    spawnCrateLoot(x, y, ctx) {
+        const filtered = ctx.items.filter(item => !(item.x === x && item.y === y));
+        const roll = Math.random();
+        const kind = roll < 0.5 ? 'FEAST' : roll < 0.8 ? 'SWORD' : 'SHIELD';
+        filtered.push({ id: this.nextDropId++, kind, x, y });
+        ctx.setItems(filtered);
+    }
     dealDamageToPlayer(rawAtk, ctx, now) {
         const dmg = Math.max(1, rawAtk - ctx.player.def);
         ctx.player.hp = Math.max(0, ctx.player.hp - dmg);
@@ -43,6 +50,13 @@ export class CombatResolver {
             ctx.addScore(15);
             ctx.onFloatingText(x, y, healed > 0 ? `+${healed} HP` : 'MAX HP', '#b8bb26', now);
         }
+        else if (item.kind === 'FEAST') {
+            ctx.player.maxHp += 2;
+            const healed = Math.min(ctx.player.maxHp - ctx.player.hp, 12);
+            ctx.player.hp += healed;
+            ctx.addScore(45);
+            ctx.onFloatingText(x, y, `+2 MAX • +${healed} HP`, '#b8bb26', now);
+        }
         else if (item.kind === 'SWORD') {
             ctx.player.atk += 1;
             ctx.addScore(35);
@@ -55,6 +69,19 @@ export class CombatResolver {
             ctx.addScore(35);
             ctx.onFloatingText(x, y, healed > 0 ? `+1 ЗАЩ • +${healed} HP` : '+1 ЗАЩ', '#83a598', now);
         }
+    }
+    hitCrate(crate, ctx, now) {
+        const power = Math.max(1, ctx.player.atk + ctx.player.def);
+        crate.hp = Math.max(0, crate.hp - power);
+        if (crate.hp > 0) {
+            ctx.onFloatingText(crate.x, crate.y, `-${power} (${crate.hp}/${crate.maxHp})`, '#fe8019', now);
+            return;
+        }
+        ctx.setCrates(ctx.crates.filter(item => item.id !== crate.id));
+        const bonusScore = 40 * ctx.floor;
+        ctx.addScore(bonusScore);
+        ctx.onFloatingText(crate.x, crate.y, `ВСКРЫТ! +${bonusScore}`, '#fabd2f', now);
+        this.spawnCrateLoot(crate.x, crate.y, ctx);
     }
     dropBossLoot(x, y, ctx, now) {
         const filtered = ctx.items.filter(item => !(item.x === x && item.y === y));

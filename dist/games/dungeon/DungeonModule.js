@@ -232,6 +232,21 @@ export class DungeonModule {
                 stats: '🔑 Выход • 🧪 +8 HP • ⚔ +1 • 🛡 +1 (+4 HP)',
                 description: 'Собери ключ, чтобы открыть лестницу вниз. Спуск даёт +2 макс. HP и лечит +4 HP.',
                 render: (ctx, size) => drawItem(ctx, size, 'KEY')
+            },
+            {
+                name: 'Ларьки с припасами',
+                stats: 'Прочность 12+ • Урон: ⚔ АТК + 🛡 ЗАЩ • Внутри: 🍖 или экипировка',
+                description: 'Вскрываются за 1–3 удара в зависимости от прокачки героя. Каждый удар тратит ход.',
+                render: (ctx, size) => {
+                    itemRenderer.renderCrate(ctx, { id: 1, x: 0, y: 0, hp: 8, maxHp: 12 }, size, 5, 1.2);
+                }
+            },
+            {
+                section: 'Предметы и прогресс',
+                name: 'Ключ и снаряжение',
+                stats: '🔑 Выход • 🧪 +8 HP • ⚔ +1 • 🛡 +1 (+4 HP)',
+                description: 'Собери ключ, чтобы открыть лестницу вниз. Спуск даёт +2 макс. HP и лечит +4 HP.',
+                render: (ctx, size) => drawItem(ctx, size, 'KEY')
             }
         ];
     }

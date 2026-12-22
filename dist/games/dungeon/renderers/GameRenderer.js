@@ -89,6 +89,7 @@ export class GameRenderer {
         };
         const camera = this.getCameraTransform(playerVisualPos);
         const visibility = world.getVisibility();
+        const playerPower = player.atk + player.def;
         this.ctx.save();
         this.ctx.fillStyle = '#141617';
         this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
@@ -99,6 +100,11 @@ export class GameRenderer {
         this.ctx.save();
         this.ctx.translate(camera.offsetX, camera.offsetY);
         this.boardRenderer.render(this.ctx, camera.worldWidth, camera.worldHeight, this.cols, this.rows, this.gridSize, world.getTiles(), visibility, playerVisualPos, world.getExitPos(), player.hasKey, world.getPalette(), phase);
+        world.getCrates().forEach(crate => {
+            if (visibility[crate.y][crate.x] !== 'HIDDEN') {
+                this.itemRenderer.renderCrate(this.ctx, crate, this.gridSize, playerPower, phase);
+            }
+        });
         world.getItems().forEach(item => {
             if (visibility[item.y][item.x] === 'VISIBLE') {
                 this.itemRenderer.render(this.ctx, item, this.gridSize, phase);

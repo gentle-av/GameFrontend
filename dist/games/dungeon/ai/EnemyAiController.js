@@ -181,6 +181,9 @@ export class EnemyAiController {
         if (!phaseWalls && ctx.tiles[y][x] !== 'FLOOR') {
             return false;
         }
+        if (!phaseWalls && ctx.crates.some(crate => crate.x === x && crate.y === y)) {
+            return false;
+        }
         if (ctx.player.x === x && ctx.player.y === y) {
             return false;
         }

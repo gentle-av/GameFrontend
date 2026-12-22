@@ -1,4 +1,4 @@
-import { DungeonItem, EnemyEntity, Point, RoomRect, TileType } from '../core/Types.js';
+import { DungeonCrate, DungeonItem, EnemyEntity, Point, RoomRect, TileType } from '../core/Types.js';
 import { DungeonPopulator } from './DungeonPopulator.js';
 
 export interface GeneratedFloor {
@@ -7,6 +7,7 @@ export interface GeneratedFloor {
   exitPos: Point;
   enemies: EnemyEntity[];
   items: DungeonItem[];
+  crates: DungeonCrate[];
 }
 
 export class DungeonGenerator {
@@ -33,8 +34,8 @@ export class DungeonGenerator {
       `${playerStart.x},${playerStart.y}`,
       `${exitPos.x},${exitPos.y}`
     ]);
-    const { enemies, items } = this.populator.populate(tiles, rooms, floor, occupied);
-    return { tiles, playerStart, exitPos, enemies, items };
+    const { enemies, items, crates } = this.populator.populate(tiles, rooms, floor, occupied);
+    return { tiles, playerStart, exitPos, enemies, items, crates };
   }
 
   private carveRooms(tiles: TileType[][]): RoomRect[] {

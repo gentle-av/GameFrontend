@@ -1,4 +1,5 @@
 import {
+  DungeonCrate,
   EnemyEntity,
   PlayerState,
   Point,
@@ -13,6 +14,7 @@ export interface EnemyTurnContext {
   visibility: VisibilityState[][];
   player: PlayerState;
   enemies: EnemyEntity[];
+  crates: DungeonCrate[];
   exitPos: Point;
   isPlayerDead: () => boolean;
   onDamagePlayer: (rawAtk: number, now: number) => void;
@@ -238,6 +240,9 @@ export class EnemyAiController {
       return false;
     }
     if (!phaseWalls && ctx.tiles[y][x] !== 'FLOOR') {
+      return false;
+    }
+    if (!phaseWalls && ctx.crates.some(crate => crate.x === x && crate.y === y)) {
       return false;
     }
     if (ctx.player.x === x && ctx.player.y === y) {

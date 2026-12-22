@@ -4,6 +4,7 @@ import { CombatContext, CombatResolver } from '../combat/CombatResolver.js';
 import { DungeonGenerator } from '../generation/DungeonGenerator.js';
 import {
   DungeonAction,
+  DungeonCrate,
   DungeonItem,
   EnemyEntity,
   FloatingText,
@@ -43,6 +44,7 @@ export class DungeonWorld {
     { tint: '#fabd2f', torch: '#fe8019', accent: '#fbf1c7' }
   ];
   private projectiles: ProjectileEffect[] = [];
+  private crates: DungeonCrate[] = [];
 
   constructor() {
     this.generator = new DungeonGenerator(this.cols, this.rows);
@@ -85,6 +87,7 @@ export class DungeonWorld {
     this.exitPos = generated.exitPos;
     this.enemies = generated.enemies;
     this.items = generated.items;
+    this.crates = generated.crates;
     this.player.x = generated.playerStart.x;
     this.player.y = generated.playerStart.y;
     this.player.prevX = generated.playerStart.x;
@@ -136,6 +139,15 @@ export class DungeonWorld {
       this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.visionRadius);
       return true;
     }
+    const targetCrate = this.crates.find(crate => crate.x === targetX && crate.y === targetY);
+    if (targetCrate) {
+      this.turnCount += 1;
+      this.playerLunge = { x: delta.x * 0.4, y: delta.y * 0.4 };
+      this.combat.hitCrate(targetCrate, this.createCombatContext(), now);
+      this.runEnemyTurns(now);
+      this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.visionRadius);
+      return true;
+    }
     if (!this.isWalkable(targetX, targetY)) {
       return false;
     }
@@ -178,6 +190,7 @@ export class DungeonWorld {
       player: this.player,
       enemies: this.enemies,
       items: this.items,
+      crates: this.crates,
       floor: this.floor,
       addScore: pts => {
         this.score += pts;
@@ -187,6 +200,9 @@ export class DungeonWorld {
       },
       setItems: next => {
         this.items = next;
+      },
+      setCrates: next => {
+        this.crates = next;
       },
       onFloatingText: (x, y, text, color, time) =>
         this.addFloatingText(x, y, text, color, time),
@@ -204,6 +220,7 @@ export class DungeonWorld {
         visibility: this.visibility,
         player: this.player,
         enemies: this.enemies,
+        crates: this.crates,
         exitPos: this.exitPos,
         isPlayerDead: () => this.isDead,
         onDamagePlayer: (rawAtk, time) =>
@@ -212,6 +229,10 @@ export class DungeonWorld {
       },
       now
     );
+  }
+
+  public getCrates(): DungeonCrate[] {
+    return this.crates;
   }
 
   private isWalkable(x: number, y: number): boolean {

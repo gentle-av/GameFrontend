@@ -1,13 +1,15 @@
-import { DungeonItem, EnemyEntity, PlayerState } from '../core/Types.js';
+import { DungeonCrate, DungeonItem, EnemyEntity, PlayerState } from '../core/Types.js';
 
 export interface CombatContext {
   player: PlayerState;
   enemies: EnemyEntity[];
   items: DungeonItem[];
+  crates: DungeonCrate[];
   floor: number;
   addScore: (points: number) => void;
   setEnemies: (enemies: EnemyEntity[]) => void;
   setItems: (items: DungeonItem[]) => void;
+  setCrates: (crates: DungeonCrate[]) => void;
   onFloatingText: (x: number, y: number, text: string, color: string, now: number) => void;
   onPlayerDied: () => void;
 }
@@ -27,6 +29,14 @@ export class CombatResolver {
         this.dropBossLoot(enemy.x, enemy.y, ctx, now);
       }
     }
+  }
+
+  private spawnCrateLoot(x: number, y: number, ctx: CombatContext): void {
+    const filtered = ctx.items.filter(item => !(item.x === x && item.y === y));
+    const roll = Math.random();
+    const kind: DungeonItem['kind'] = roll < 0.5 ? 'FEAST' : roll < 0.8 ? 'SWORD' : 'SHIELD';
+    filtered.push({ id: this.nextDropId++, kind, x, y });
+    ctx.setItems(filtered);
   }
 
   public dealDamageToPlayer(rawAtk: number, ctx: CombatContext, now: number): void {
@@ -56,6 +66,12 @@ export class CombatResolver {
       ctx.player.hp += healed;
       ctx.addScore(15);
       ctx.onFloatingText(x, y, healed > 0 ? `+${healed} HP` : 'MAX HP', '#b8bb26', now);
+    } else if (item.kind === 'FEAST') {
+      ctx.player.maxHp += 2;
+      const healed = Math.min(ctx.player.maxHp - ctx.player.hp, 12);
+      ctx.player.hp += healed;
+      ctx.addScore(45);
+      ctx.onFloatingText(x, y, `+2 MAX • +${healed} HP`, '#b8bb26', now);
     } else if (item.kind === 'SWORD') {
       ctx.player.atk += 1;
       ctx.addScore(35);
@@ -73,6 +89,20 @@ export class CombatResolver {
         now
       );
     }
+  }
+
+  public hitCrate(crate: DungeonCrate, ctx: CombatContext, now: number): void {
+    const power = Math.max(1, ctx.player.atk + ctx.player.def);
+    crate.hp = Math.max(0, crate.hp - power);
+    if (crate.hp > 0) {
+      ctx.onFloatingText(crate.x, crate.y, `-${power} (${crate.hp}/${crate.maxHp})`, '#fe8019', now);
+      return;
+    }
+    ctx.setCrates(ctx.crates.filter(item => item.id !== crate.id));
+    const bonusScore = 40 * ctx.floor;
+    ctx.addScore(bonusScore);
+    ctx.onFloatingText(crate.x, crate.y, `ВСКРЫТ! +${bonusScore}`, '#fabd2f', now);
+    this.spawnCrateLoot(crate.x, crate.y, ctx);
   }
 
   private dropBossLoot(x: number, y: number, ctx: CombatContext, now: number): void {

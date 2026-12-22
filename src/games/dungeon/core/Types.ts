@@ -6,7 +6,7 @@ export type DungeonAction = 'UP' | 'DOWN' | 'LEFT' | 'RIGHT' | 'WAIT';
 export type TileType = 'WALL' | 'FLOOR';
 export type VisibilityState = 'HIDDEN' | 'EXPLORED' | 'VISIBLE';
 export type EnemyKind = 'SLIME' | 'SKELETON' | 'DEMON' | 'MAGE' | 'GHOST' | 'BOSS';
-export type ItemKind = 'POTION' | 'SWORD' | 'SHIELD' | 'KEY';
+export type ItemKind = 'POTION' | 'SWORD' | 'SHIELD' | 'KEY' | 'FEAST';
 
 export interface PlayerState {
   x: number;
@@ -36,6 +36,14 @@ export interface EnemyEntity {
   lungeX: number;
   lungeY: number;
   dropsKey?: boolean;
+}
+
+export interface DungeonCrate {
+  id: number;
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
 }
 
 export interface DungeonItem {
