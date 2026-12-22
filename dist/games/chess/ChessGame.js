@@ -4,6 +4,7 @@ import { ChessPuzzleApiClient } from './api/ChessPuzzleApiClient.js';
 import { ChessSessionApiClient } from './api/ChessSessionApiClient.js';
 import { ChessEngineCoordinator } from './controllers/ChessEngineCoordinator.js';
 import { ChessMatchController } from './controllers/ChessMatchController.js';
+import { MAX_HINTS_PER_GAME } from './controllers/ChessSessionTracker.js';
 import { ChessBoardOrientation } from './core/ChessBoardOrientation.js';
 import { MAX_CHESS_LEVEL, PUZZLE_TRAINING_LEVEL, PVP_ONLINE_LEVEL, TWO_PLAYERS_LEVEL } from './core/ChessLevels.js';
 import { ChessInputController } from './input/ChessInputController.js';
@@ -290,7 +291,9 @@ export class ChessGame {
             isFinished: this.match.isFinished(),
             hasMoves: this.match.hasMoves(),
             atStart: navFlags.atStart,
-            atEnd: navFlags.atEnd
+            atEnd: navFlags.atEnd,
+            hintsRemaining: this.match.getHintsRemaining(),
+            maxHints: MAX_HINTS_PER_GAME
         });
     }
     toggleTwoPlayersMode() {

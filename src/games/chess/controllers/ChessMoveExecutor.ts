@@ -178,7 +178,11 @@ export class ChessMoveExecutor {
     ) {
       return;
     }
-    this.ctx.tracker.markHintUsed();
+    if (!this.ctx.tracker.hasHintsRemaining()) {
+      this.ctx.onShowHint('Лимит подсказок на эту партию исчерпан (0/3).');
+      this.ctx.onSyncUi();
+      return;
+    }
     this.ctx.onStatus('Анализ позиции...');
     const res = await this.ctx.engine.requestMove(
       Math.max(18, selectedLevel),
@@ -192,7 +196,16 @@ export class ChessMoveExecutor {
       return;
     }
     const advice = this.hintAdvisor.buildAdvice(this.ctx.rules, res.move);
-    this.ctx.onShowHint(advice);
+    const ply = this.ctx.rules.getUciHistory().length + 1;
+    const side = this.ctx.rules.getTurn();
+    const allowed = await this.ctx.tracker.logHint(ply, side, advice);
+    this.ctx.onSyncUi();
+    if (!allowed) {
+      this.ctx.onShowHint('Лимит подсказок на эту партию исчерпан (0/3).');
+      return;
+    }
+    const rem = this.ctx.tracker.getHintsRemaining();
+    this.ctx.onShowHint(`${advice} (осталось подсказок: ${rem})`);
   }
 
   public executeMove(

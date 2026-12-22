@@ -32,6 +32,14 @@ export interface AppendChessMoveRequest {
   moves_count: number;
 }
 
+export interface LogChessHintRequest {
+  session_id: number;
+  ply: number;
+  side: PieceColor;
+  advice: string;
+  max_hints: number;
+}
+
 export class ChessSessionApiClient {
   private api: ApiClient;
 
@@ -57,6 +65,26 @@ export class ChessSessionApiClient {
   public async appendSessionMove(record: AppendChessMoveRequest): Promise<boolean> {
     const res = await this.api.post('/api/chess/session/move', record, true);
     return res.ok;
+  }
+
+  public async logSessionHint(record: LogChessHintRequest): Promise<{
+    allowed: boolean;
+    hintsUsed: number;
+    hintsRemaining: number;
+  }> {
+    const res = await this.api.post<{
+      allowed?: boolean;
+      hints_used?: number;
+      hints_remaining?: number;
+    }>('/api/chess/session/hint', record, true);
+    if (res.ok && res.data) {
+      return {
+        allowed: res.data.allowed ?? true,
+        hintsUsed: res.data.hints_used ?? 0,
+        hintsRemaining: res.data.hints_remaining ?? record.max_hints
+      };
+    }
+    return { allowed: true, hintsUsed: 0, hintsRemaining: record.max_hints };
   }
 
   public async fetchActiveSession(): Promise<{

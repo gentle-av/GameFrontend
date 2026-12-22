@@ -104,7 +104,7 @@ export class ChessToolbarView {
         twoPlayersOpt.value = TWO_PLAYERS_LEVEL.toString();
         twoPlayersOpt.textContent = '👥 Вдвоём (2 игрока)';
         select.appendChild(twoPlayersOpt);
-        CHESS_LEVELS.forEach((info) => {
+        CHESS_LEVELS.forEach(info => {
             const opt = document.createElement('option');
             opt.value = info.level.toString();
             const locked = info.level > unlockedLevel;
@@ -197,11 +197,21 @@ export class ChessToolbarView {
         this.elements.engineAnalysisButton.classList.toggle('hidden', !state.isReplayMode);
         this.elements.engineAnalysisButton.classList.toggle('active', state.isReplayMode && state.isEngineAnalysisEnabled);
         this.elements.engineAnalysisButton.disabled = !state.isReplayMode || state.isThinking;
+        const hintLabelEl = this.elements.hintButton.querySelector('.chess-btn-label');
+        if (hintLabelEl) {
+            hintLabelEl.textContent = state.isPuzzleMode
+                ? 'Подсказка'
+                : `Подсказка (${state.hintsRemaining}/${state.maxHints})`;
+        }
+        this.elements.hintButton.title = state.isPuzzleMode
+            ? 'Показать тактическую подсказку'
+            : `Тактическая подсказка (осталось ${state.hintsRemaining} из ${state.maxHints})`;
         this.elements.hintButton.disabled =
             state.isPvpMode ||
                 state.isThinking ||
                 state.isFinished ||
                 state.isReplayMode ||
+                (!state.isPuzzleMode && state.hintsRemaining <= 0) ||
                 (state.isPuzzleMode && (!state.hasActivePuzzle || state.isPuzzleCompleted));
         this.elements.resignButton.disabled =
             state.isPuzzleMode ||

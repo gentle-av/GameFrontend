@@ -1,8 +1,10 @@
+export const MAX_HINTS_PER_GAME = 3;
 export class ChessSessionTracker {
     constructor(client, onRatingsUpdated) {
         this.sessionId = 0;
         this.turnStartMs = 0;
         this.hintUsedForTurn = false;
+        this.hintsUsedTotal = 0;
         this.level = 1;
         this.playerColor = 'w';
         this.startPromise = null;
@@ -12,18 +14,29 @@ export class ChessSessionTracker {
     getSessionId() {
         return this.sessionId;
     }
-    attachExistingSession(sessionId, level, playerColor) {
+    getHintsUsed() {
+        return this.hintsUsedTotal;
+    }
+    getHintsRemaining() {
+        return Math.max(0, MAX_HINTS_PER_GAME - this.hintsUsedTotal);
+    }
+    hasHintsRemaining() {
+        return this.hintsUsedTotal < MAX_HINTS_PER_GAME;
+    }
+    attachExistingSession(sessionId, level, playerColor, hintsUsed = 0) {
         this.sessionId = sessionId;
         this.level = level;
         this.playerColor = playerColor;
         this.startPromise = null;
         this.hintUsedForTurn = false;
+        this.hintsUsedTotal = Math.max(0, hintsUsed);
         this.turnStartMs = performance.now();
     }
     detach() {
         this.sessionId = 0;
         this.startPromise = null;
         this.hintUsedForTurn = false;
+        this.hintsUsedTotal = 0;
     }
     async beginNewSession(level, playerColor, abandonPrevious) {
         const prevId = this.sessionId;
@@ -31,6 +44,7 @@ export class ChessSessionTracker {
         this.level = level;
         this.playerColor = playerColor;
         this.hintUsedForTurn = false;
+        this.hintsUsedTotal = 0;
         this.turnStartMs = performance.now();
         if (abandonPrevious && prevId > 0) {
             await this.client.abandonSession(prevId);
@@ -48,8 +62,28 @@ export class ChessSessionTracker {
         this.turnStartMs = performance.now();
         this.hintUsedForTurn = false;
     }
-    markHintUsed() {
+    async logHint(ply, side, advice) {
+        if (this.hintsUsedTotal >= MAX_HINTS_PER_GAME) {
+            return false;
+        }
+        if (this.sessionId <= 0 && this.startPromise) {
+            const started = await this.startPromise;
+            this.sessionId = started.sessionId;
+        }
         this.hintUsedForTurn = true;
+        if (this.sessionId <= 0) {
+            this.hintsUsedTotal += 1;
+            return true;
+        }
+        const res = await this.client.logSessionHint({
+            session_id: this.sessionId,
+            ply,
+            side,
+            advice,
+            max_hints: MAX_HINTS_PER_GAME
+        });
+        this.hintsUsedTotal = res.allowed ? res.hintsUsed : MAX_HINTS_PER_GAME;
+        return res.allowed;
     }
     async recordMove(rules, isAnalysis) {
         const uciList = rules.getUciHistory();

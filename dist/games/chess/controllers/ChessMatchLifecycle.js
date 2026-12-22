@@ -102,7 +102,7 @@ export class ChessMatchLifecycle {
             : Math.min(MAX_CHESS_LEVEL, Math.max(1, session.level));
         this.ctx.setCurrentLevel(level);
         this.ctx.setLastMove(this.ctx.navigator.restoreActiveSession(session, this.ctx.rules, this.ctx.animator));
-        this.ctx.tracker.attachExistingSession(session.id, level, playerColor);
+        this.ctx.tracker.attachExistingSession(session.id, level, playerColor, session.hints_used ?? 0);
         this.ctx.scorer.restore(session.move_score ?? 0, session.move_evals ?? []);
         this.ctx.setFinished(false);
         this.ctx.orientation.setOrientation(this.ctx.isTwoPlayers() ? this.ctx.rules.getTurn() : playerColor);

@@ -267,6 +267,10 @@ export class ChessMatchController {
     return this.puzzleRunner.getPhase();
   }
 
+  public getHintsRemaining(): number {
+    return this.tracker.getHintsRemaining();
+  }
+
   public startPuzzleTraining(phase: PuzzlePhase): void {
     this.lifecycle.startPuzzleTraining(phase);
   }

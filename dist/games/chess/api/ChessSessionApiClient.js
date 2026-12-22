@@ -13,6 +13,17 @@ export class ChessSessionApiClient {
         const res = await this.api.post('/api/chess/session/move', record, true);
         return res.ok;
     }
+    async logSessionHint(record) {
+        const res = await this.api.post('/api/chess/session/hint', record, true);
+        if (res.ok && res.data) {
+            return {
+                allowed: res.data.allowed ?? true,
+                hintsUsed: res.data.hints_used ?? 0,
+                hintsRemaining: res.data.hints_remaining ?? record.max_hints
+            };
+        }
+        return { allowed: true, hintsUsed: 0, hintsRemaining: record.max_hints };
+    }
     async fetchActiveSession() {
         const res = await this.api.get('/api/chess/active', true);
         return {
