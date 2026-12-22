@@ -1,4 +1,5 @@
 import { ChessPuzzleApiClient } from '../api/ChessPuzzleApiClient.js';
+import { ChessHintAdvisor } from '../core/ChessHintAdvisor.js';
 import { ChessRules } from '../core/ChessRules.js';
 import { ChessSessionNavigator } from '../core/ChessSessionNavigator.js';
 import {
@@ -18,12 +19,15 @@ export interface PuzzleRunnerCallbacks {
   onRenderCaptured: () => void;
   onLastMove: (move: ChessMove | null) => void;
   onOrientation: (color: PieceColor) => void;
+  onShowHint: (advice: string) => void;
+  onHideHint: () => void;
   onSummaryUpdated: (summary: ChessPuzzleSummary) => void;
   onRatingsUpdated: (ratings: UserChessRatings, delta?: number) => void;
 }
 
 export class ChessPuzzleRunner {
   private api: ChessPuzzleApiClient;
+  private hintAdvisor: ChessHintAdvisor = new ChessHintAdvisor();
   private active: boolean = false;
   private phase: PuzzlePhase = 'ALL';
   private currentPuzzle: ChessPuzzleItem | null = null;
@@ -69,6 +73,7 @@ export class ChessPuzzleRunner {
     this.solutionTokens = [];
     this.solutionStep = 0;
     this.completedCurrent = false;
+    this.callbacks.onHideHint();
     if (this.replyTimerId !== null) {
       window.clearTimeout(this.replyTimerId);
       this.replyTimerId = null;
@@ -143,6 +148,7 @@ export class ChessPuzzleRunner {
       window.clearTimeout(this.replyTimerId);
       this.replyTimerId = null;
     }
+    this.callbacks.onHideHint();
     this.loading = true;
     this.callbacks.onSyncUi();
     this.callbacks.onStatus('Загрузка задачи...');
@@ -177,6 +183,7 @@ export class ChessPuzzleRunner {
   }
 
   public showSolutionHint(rules: ChessRules, analysis: ChessAnalysisController): boolean {
+    void analysis;
     if (!this.active || !this.currentPuzzle || this.completedCurrent) {
       return false;
     }
@@ -184,11 +191,8 @@ export class ChessPuzzleRunner {
     if (!expectedUci) {
       return false;
     }
-    const parsed = rules.parseUciToSquares(expectedUci);
-    if (parsed) {
-      analysis.setSingleHint({ from: parsed.from, to: parsed.to, kind: 'BEST' });
-    }
-    this.callbacks.onStatus(`Подсказка: ход ${expectedUci}`);
+    const advice = this.hintAdvisor.buildAdvice(rules, expectedUci);
+    this.callbacks.onShowHint(advice);
     return true;
   }
 
@@ -217,6 +221,7 @@ export class ChessPuzzleRunner {
       return;
     }
     analysis.clearArrows();
+    this.callbacks.onHideHint();
     this.solutionStep += 1;
     if (this.solutionStep >= this.solutionTokens.length) {
       this.finishPuzzleAttempt(true, rules, navigator, analysis);
@@ -265,6 +270,7 @@ export class ChessPuzzleRunner {
     this.solutionTokens = puzzle.solution_uci.trim().split(/\s+/).filter(Boolean);
     this.solutionStep = 0;
     this.completedCurrent = false;
+    this.callbacks.onHideHint();
     analysis.reset();
     animator.reset();
     const initialMoves = puzzle.initial_uci_moves.trim().split(/\s+/).filter(Boolean);
@@ -290,6 +296,7 @@ export class ChessPuzzleRunner {
     analysis: ChessAnalysisController
   ): void {
     this.completedCurrent = true;
+    this.callbacks.onHideHint();
     analysis.clearArrows();
     this.callbacks.onSyncUi();
     const puzzle = this.currentPuzzle;

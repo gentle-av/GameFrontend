@@ -1,7 +1,9 @@
+import { ChessHintAdvisor } from '../core/ChessHintAdvisor.js';
 import { ChessStatusFormatter } from '../core/ChessStatusFormatter.js';
 export class ChessMoveExecutor {
     constructor(ctx) {
         this.statusFormatter = new ChessStatusFormatter();
+        this.hintAdvisor = new ChessHintAdvisor();
         this.ctx = ctx;
     }
     handleBoardClick(clientX, clientY, playerColor, selectedLevel, unlockedLevel) {
@@ -88,15 +90,12 @@ export class ChessMoveExecutor {
         if (res.cancelled) {
             return;
         }
+        this.ctx.onStatus(prevStatus);
         if (!res.move) {
-            this.ctx.onStatus(prevStatus);
             return;
         }
-        const parsed = this.ctx.rules.parseUciToSquares(res.move);
-        if (parsed) {
-            this.ctx.analysis.setSingleHint({ from: parsed.from, to: parsed.to, kind: 'BEST' });
-        }
-        this.ctx.onStatus(`Подсказка: ${res.move}`);
+        const advice = this.hintAdvisor.buildAdvice(this.ctx.rules, res.move);
+        this.ctx.onShowHint(advice);
     }
     executeMove(move, playerColor, selectedLevel, unlockedLevel) {
         const movingPiece = this.ctx.rules.getPiece(move.from.file, move.from.rank);
@@ -113,6 +112,7 @@ export class ChessMoveExecutor {
         const outcome = this.ctx.rules.getOutcome();
         this.ctx.selection.clear();
         this.ctx.analysis.clearArrows();
+        this.ctx.onHideHint();
         this.ctx.setLastMove(move);
         this.ctx.animator.animateMove(movingPiece, move, 170);
         this.ctx.onSyncUi();

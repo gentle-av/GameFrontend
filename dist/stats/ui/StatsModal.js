@@ -1,12 +1,14 @@
 import { HistoryTable } from './HistoryTable.js';
 import { LeaderboardTable } from './LeaderboardTable.js';
 export class StatsModal {
-    constructor(statsApi, authStore) {
+    constructor(statsApi, authStore, chessSessionApi) {
         this.viewMode = 'leaderboard';
         this.selectedGameId = 'snake';
         this.cachedData = null;
+        this.chessRatings = null;
         this.statsApi = statsApi;
         this.authStore = authStore;
+        this.chessSessionApi = chessSessionApi;
         this.backdrop = document.createElement('div');
         this.backdrop.className = 'stats-modal-backdrop hidden';
         this.backdrop.addEventListener('click', (event) => {
@@ -45,7 +47,12 @@ export class StatsModal {
         loading.textContent = 'Загрузка...';
         this.contentContainer.appendChild(loading);
         this.backdrop.classList.remove('hidden');
-        this.cachedData = await this.statsApi.fetchAllStats();
+        const [allStats, chessHistory] = await Promise.all([
+            this.statsApi.fetchAllStats(),
+            this.chessSessionApi.fetchHistoryAndStats()
+        ]);
+        this.cachedData = allStats;
+        this.chessRatings = chessHistory.ratings ?? null;
         this.render();
     }
     close() {
@@ -78,6 +85,9 @@ export class StatsModal {
             box.append(title, scoreRow, levelRow, gamesRow);
             if (game.game_id === 'tetris') {
                 box.appendChild(this.createStatLine('Макс. линий', game.best_lines.toString()));
+            }
+            if (game.game_id === 'chess' && this.chessRatings) {
+                box.append(this.createStatLine('Рейтинг (Бот)', this.chessRatings.bot_elo.toString()), this.createStatLine('Рейтинг (PvP)', this.chessRatings.pvp_elo.toString()), this.createStatLine('Рейтинг (Задачи)', this.chessRatings.puzzle_elo.toString()));
             }
             summaryGrid.appendChild(box);
         });

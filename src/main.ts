@@ -4,6 +4,7 @@ import { AuthModal } from './auth/ui/AuthModal.js';
 import { ApiClient } from './core/http/ApiClient.js';
 import { ScrollbarAutoHide } from './core/utils/ScrollbarAutoHide.js';
 import { ArrowsModule } from './games/arrows/ArrowsModule.js';
+import { ChessSessionApiClient } from './games/chess/api/ChessSessionApiClient.js';
 import { ChessModule } from './games/chess/ChessModule.js';
 import { ChessPvpService } from './games/chess/pvp/ChessPvpService.js';
 import { ChessPvpBanner } from './games/chess/ui/ChessPvpBanner.js';
@@ -64,7 +65,8 @@ async function bootstrap(): Promise<void> {
     }
   );
   const statsApi = new StatsApiClient(api);
-  const statsModal = new StatsModal(statsApi, authStore);
+  const chessSessionApi = new ChessSessionApiClient(api);
+  const statsModal = new StatsModal(statsApi, authStore, chessSessionApi);
   await authStore.checkSession();
   if (authBar) {
     new AuthBarView(authBar, authStore, () => {

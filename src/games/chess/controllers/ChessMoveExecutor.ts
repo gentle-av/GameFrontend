@@ -1,5 +1,6 @@
 import { ChessBoardOrientation } from '../core/ChessBoardOrientation.js';
 import { ChessBoardSelection } from '../core/ChessBoardSelection.js';
+import { ChessHintAdvisor } from '../core/ChessHintAdvisor.js';
 import { ChessRules } from '../core/ChessRules.js';
 import { ChessSessionNavigator } from '../core/ChessSessionNavigator.js';
 import { ChessStatusFormatter } from '../core/ChessStatusFormatter.js';
@@ -36,6 +37,8 @@ export interface MoveExecutorContext {
   setLastMove: (move: ChessMove | null) => void;
   renderCaptured: () => void;
   onShowPromotion: (show: boolean) => void;
+  onShowHint: (advice: string) => void;
+  onHideHint: () => void;
   onStatus: (text: string) => void;
   onSyncUi: () => void;
 }
@@ -43,6 +46,7 @@ export interface MoveExecutorContext {
 export class ChessMoveExecutor {
   private ctx: MoveExecutorContext;
   private statusFormatter: ChessStatusFormatter = new ChessStatusFormatter();
+  private hintAdvisor: ChessHintAdvisor = new ChessHintAdvisor();
 
   constructor(ctx: MoveExecutorContext) {
     this.ctx = ctx;
@@ -183,15 +187,12 @@ export class ChessMoveExecutor {
     if (res.cancelled) {
       return;
     }
+    this.ctx.onStatus(prevStatus);
     if (!res.move) {
-      this.ctx.onStatus(prevStatus);
       return;
     }
-    const parsed = this.ctx.rules.parseUciToSquares(res.move);
-    if (parsed) {
-      this.ctx.analysis.setSingleHint({ from: parsed.from, to: parsed.to, kind: 'BEST' });
-    }
-    this.ctx.onStatus(`Подсказка: ${res.move}`);
+    const advice = this.hintAdvisor.buildAdvice(this.ctx.rules, res.move);
+    this.ctx.onShowHint(advice);
   }
 
   public executeMove(
@@ -214,6 +215,7 @@ export class ChessMoveExecutor {
     const outcome = this.ctx.rules.getOutcome();
     this.ctx.selection.clear();
     this.ctx.analysis.clearArrows();
+    this.ctx.onHideHint();
     this.ctx.setLastMove(move);
     this.ctx.animator.animateMove(movingPiece, move, 170);
     this.ctx.onSyncUi();

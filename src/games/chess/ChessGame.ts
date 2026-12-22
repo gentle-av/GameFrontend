@@ -32,6 +32,9 @@ export interface ChessUiElements extends ChessToolbarElements {
   historyCloseButton: HTMLButtonElement;
   capturedTopElement: HTMLElement;
   capturedBottomElement: HTMLElement;
+  hintToastElement: HTMLElement;
+  hintToastTextElement: HTMLElement;
+  hintToastCloseButton: HTMLButtonElement;
 }
 
 export class ChessGame {
@@ -53,6 +56,7 @@ export class ChessGame {
   private pvpService: ChessPvpService | null = null;
   private currentUserId: number = 0;
   private pvpUnsubscribe: (() => void) | null = null;
+  private hintHideTimer: number | null = null;
 
   constructor(
     ui: ChessUiElements,
@@ -62,6 +66,22 @@ export class ChessGame {
     this.unlockedLevel = Math.min(MAX_CHESS_LEVEL, Math.max(1, initialUnlockedLevel));
     this.selectedLevel = this.unlockedLevel;
     this.lastBotLevel = this.unlockedLevel;
+    const hideHintPopup = (): void => {
+      if (this.hintHideTimer !== null) {
+        window.clearTimeout(this.hintHideTimer);
+        this.hintHideTimer = null;
+      }
+      ui.hintToastElement.classList.add('hidden');
+    };
+    const showHintPopup = (advice: string): void => {
+      ui.hintToastTextElement.textContent = advice;
+      ui.hintToastElement.classList.remove('hidden');
+      if (this.hintHideTimer !== null) {
+        window.clearTimeout(this.hintHideTimer);
+      }
+      this.hintHideTimer = window.setTimeout(hideHintPopup, 7500);
+    };
+    ui.hintToastCloseButton.addEventListener('click', hideHintPopup);
     const api = new ApiClient();
     const engineApi = new ChessEngineApiClient(api);
     const puzzleApi = new ChessPuzzleApiClient(api);
@@ -104,6 +124,8 @@ export class ChessGame {
         onLevelUnlocked: level => this.setUnlockedLevel(level),
         onMatchFinished,
         onShowPromotion: show => ui.promotionOverlay.classList.toggle('hidden', !show),
+        onShowHint: advice => showHintPopup(advice),
+        onHideHint: () => hideHintPopup(),
         onPuzzleSummaryUpdated: summary =>
           this.toolbar.updatePuzzleSummary(summary, this.puzzlePhase),
         onRatingsUpdated: (ratings, delta) => this.toolbar.setRatings(ratings, delta),
@@ -241,6 +263,10 @@ export class ChessGame {
   }
 
   public destroy(): void {
+    if (this.hintHideTimer !== null) {
+      window.clearTimeout(this.hintHideTimer);
+      this.hintHideTimer = null;
+    }
     this.pvpService?.setActiveBoardMatchId(null);
     if (this.pvpUnsubscribe) {
       this.pvpUnsubscribe();

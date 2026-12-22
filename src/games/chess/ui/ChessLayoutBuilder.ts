@@ -51,7 +51,7 @@ export class ChessLayoutBuilder {
       'Режим обдумывания вариантов',
       'chess-btn chess-btn-toggle'
     );
-    const hintBtn = this.createActionButton('💡', 'Подсказка', 'Показать лучший ход');
+    const hintBtn = this.createActionButton('💡', 'Подсказка', 'Показать тактическую подсказку');
     const resignBtn = this.createActionButton(
       '🏳',
       'Сдаться',
@@ -98,7 +98,8 @@ export class ChessLayoutBuilder {
     canvas.className = 'chess-canvas';
     const promoOverlay = this.buildPromotionOverlay();
     const historyModal = this.buildHistoryOverlay();
-    boardWrap.append(canvas, promoOverlay, historyModal.overlay);
+    const hintToast = this.buildHintToast();
+    boardWrap.append(canvas, promoOverlay, historyModal.overlay, hintToast.box);
     const capturedBottom = document.createElement('div');
     capturedBottom.className = 'chess-captured-bar';
     boardColumn.append(capturedTop, boardWrap, capturedBottom);
@@ -158,7 +159,10 @@ export class ChessLayoutBuilder {
         promotionOverlay: promoOverlay,
         historyOverlay: historyModal.overlay,
         historyListElement: historyModal.list,
-        historyCloseButton: historyModal.closeBtn
+        historyCloseButton: historyModal.closeBtn,
+        hintToastElement: hintToast.box,
+        hintToastTextElement: hintToast.text,
+        hintToastCloseButton: hintToast.closeBtn
       }
     };
   }
@@ -255,5 +259,28 @@ export class ChessLayoutBuilder {
     card.append(header, list);
     overlay.appendChild(card);
     return { overlay, list, closeBtn };
+  }
+
+  private static buildHintToast(): {
+    box: HTMLElement;
+    text: HTMLElement;
+    closeBtn: HTMLButtonElement;
+  } {
+    const box = document.createElement('div');
+    box.className = 'chess-hint-toast hidden';
+    const header = document.createElement('div');
+    header.className = 'chess-hint-toast__header';
+    const title = document.createElement('span');
+    title.className = 'chess-hint-toast__title';
+    title.textContent = '💡 Тактическая подсказка';
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'chess-hint-toast__close';
+    closeBtn.textContent = '✕';
+    header.append(title, closeBtn);
+    const text = document.createElement('div');
+    text.className = 'chess-hint-toast__text';
+    box.append(header, text);
+    return { box, text, closeBtn };
   }
 }

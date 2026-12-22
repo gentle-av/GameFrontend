@@ -1,4 +1,6 @@
 import { AuthSessionStore } from '../../auth/state/AuthSessionStore.js';
+import { ChessSessionApiClient } from '../../games/chess/api/ChessSessionApiClient.js';
+import { UserChessRatings } from '../../games/chess/core/Types.js';
 import { AllStatsBundle, StatsApiClient } from '../api/StatsApiClient.js';
 import { HistoryTable } from './HistoryTable.js';
 import { LeaderboardTable } from './LeaderboardTable.js';
@@ -6,16 +8,23 @@ type StatsViewMode = 'leaderboard' | 'history';
 
 export class StatsModal {
   private statsApi: StatsApiClient;
+  private chessSessionApi: ChessSessionApiClient;
   private authStore: AuthSessionStore;
   private backdrop: HTMLDivElement;
   private contentContainer: HTMLDivElement;
   private viewMode: StatsViewMode = 'leaderboard';
   private selectedGameId: string = 'snake';
   private cachedData: AllStatsBundle | null = null;
+  private chessRatings: UserChessRatings | null = null;
 
-  constructor(statsApi: StatsApiClient, authStore: AuthSessionStore) {
+  constructor(
+    statsApi: StatsApiClient,
+    authStore: AuthSessionStore,
+    chessSessionApi: ChessSessionApiClient
+  ) {
     this.statsApi = statsApi;
     this.authStore = authStore;
+    this.chessSessionApi = chessSessionApi;
     this.backdrop = document.createElement('div');
     this.backdrop.className = 'stats-modal-backdrop hidden';
     this.backdrop.addEventListener('click', (event: MouseEvent) => {
@@ -55,7 +64,12 @@ export class StatsModal {
     loading.textContent = 'Загрузка...';
     this.contentContainer.appendChild(loading);
     this.backdrop.classList.remove('hidden');
-    this.cachedData = await this.statsApi.fetchAllStats();
+    const [allStats, chessHistory] = await Promise.all([
+      this.statsApi.fetchAllStats(),
+      this.chessSessionApi.fetchHistoryAndStats()
+    ]);
+    this.cachedData = allStats;
+    this.chessRatings = chessHistory.ratings ?? null;
     this.render();
   }
 
@@ -90,6 +104,13 @@ export class StatsModal {
       box.append(title, scoreRow, levelRow, gamesRow);
       if (game.game_id === 'tetris') {
         box.appendChild(this.createStatLine('Макс. линий', game.best_lines.toString()));
+      }
+      if (game.game_id === 'chess' && this.chessRatings) {
+        box.append(
+          this.createStatLine('Рейтинг (Бот)', this.chessRatings.bot_elo.toString()),
+          this.createStatLine('Рейтинг (PvP)', this.chessRatings.pvp_elo.toString()),
+          this.createStatLine('Рейтинг (Задачи)', this.chessRatings.puzzle_elo.toString())
+        );
       }
       summaryGrid.appendChild(box);
     });

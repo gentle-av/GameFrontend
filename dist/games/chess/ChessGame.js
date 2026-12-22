@@ -25,9 +25,26 @@ export class ChessGame {
         this.pvpService = null;
         this.currentUserId = 0;
         this.pvpUnsubscribe = null;
+        this.hintHideTimer = null;
         this.unlockedLevel = Math.min(MAX_CHESS_LEVEL, Math.max(1, initialUnlockedLevel));
         this.selectedLevel = this.unlockedLevel;
         this.lastBotLevel = this.unlockedLevel;
+        const hideHintPopup = () => {
+            if (this.hintHideTimer !== null) {
+                window.clearTimeout(this.hintHideTimer);
+                this.hintHideTimer = null;
+            }
+            ui.hintToastElement.classList.add('hidden');
+        };
+        const showHintPopup = (advice) => {
+            ui.hintToastTextElement.textContent = advice;
+            ui.hintToastElement.classList.remove('hidden');
+            if (this.hintHideTimer !== null) {
+                window.clearTimeout(this.hintHideTimer);
+            }
+            this.hintHideTimer = window.setTimeout(hideHintPopup, 7500);
+        };
+        ui.hintToastCloseButton.addEventListener('click', hideHintPopup);
         const api = new ApiClient();
         const engineApi = new ChessEngineApiClient(api);
         const puzzleApi = new ChessPuzzleApiClient(api);
@@ -47,6 +64,8 @@ export class ChessGame {
             onLevelUnlocked: level => this.setUnlockedLevel(level),
             onMatchFinished,
             onShowPromotion: show => ui.promotionOverlay.classList.toggle('hidden', !show),
+            onShowHint: advice => showHintPopup(advice),
+            onHideHint: () => hideHintPopup(),
             onPuzzleSummaryUpdated: summary => this.toolbar.updatePuzzleSummary(summary, this.puzzlePhase),
             onRatingsUpdated: (ratings, delta) => this.toolbar.setRatings(ratings, delta),
             onAnalysisLoading: (historySan, playedSan, playedEval) => this.analysisPanel.setLoading(historySan, playedSan, playedEval),
@@ -141,6 +160,10 @@ export class ChessGame {
         this.match.setPaused(paused);
     }
     destroy() {
+        if (this.hintHideTimer !== null) {
+            window.clearTimeout(this.hintHideTimer);
+            this.hintHideTimer = null;
+        }
         this.pvpService?.setActiveBoardMatchId(null);
         if (this.pvpUnsubscribe) {
             this.pvpUnsubscribe();

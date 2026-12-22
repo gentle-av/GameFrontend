@@ -1,5 +1,7 @@
+import { ChessHintAdvisor } from '../core/ChessHintAdvisor.js';
 export class ChessPuzzleRunner {
     constructor(api, callbacks) {
+        this.hintAdvisor = new ChessHintAdvisor();
         this.active = false;
         this.phase = 'ALL';
         this.currentPuzzle = null;
@@ -35,6 +37,7 @@ export class ChessPuzzleRunner {
         this.solutionTokens = [];
         this.solutionStep = 0;
         this.completedCurrent = false;
+        this.callbacks.onHideHint();
         if (this.replyTimerId !== null) {
             window.clearTimeout(this.replyTimerId);
             this.replyTimerId = null;
@@ -90,6 +93,7 @@ export class ChessPuzzleRunner {
             window.clearTimeout(this.replyTimerId);
             this.replyTimerId = null;
         }
+        this.callbacks.onHideHint();
         this.loading = true;
         this.callbacks.onSyncUi();
         this.callbacks.onStatus('Загрузка задачи...');
@@ -123,6 +127,7 @@ export class ChessPuzzleRunner {
         this.applyPuzzleToBoard(res.puzzle, rules, navigator, animator, analysis);
     }
     showSolutionHint(rules, analysis) {
+        void analysis;
         if (!this.active || !this.currentPuzzle || this.completedCurrent) {
             return false;
         }
@@ -130,11 +135,8 @@ export class ChessPuzzleRunner {
         if (!expectedUci) {
             return false;
         }
-        const parsed = rules.parseUciToSquares(expectedUci);
-        if (parsed) {
-            analysis.setSingleHint({ from: parsed.from, to: parsed.to, kind: 'BEST' });
-        }
-        this.callbacks.onStatus(`Подсказка: ход ${expectedUci}`);
+        const advice = this.hintAdvisor.buildAdvice(rules, expectedUci);
+        this.callbacks.onShowHint(advice);
         return true;
     }
     handlePlayerMove(move, rules, navigator, animator, analysis) {
@@ -155,6 +157,7 @@ export class ChessPuzzleRunner {
             return;
         }
         analysis.clearArrows();
+        this.callbacks.onHideHint();
         this.solutionStep += 1;
         if (this.solutionStep >= this.solutionTokens.length) {
             this.finishPuzzleAttempt(true, rules, navigator, analysis);
@@ -194,6 +197,7 @@ export class ChessPuzzleRunner {
         this.solutionTokens = puzzle.solution_uci.trim().split(/\s+/).filter(Boolean);
         this.solutionStep = 0;
         this.completedCurrent = false;
+        this.callbacks.onHideHint();
         analysis.reset();
         animator.reset();
         const initialMoves = puzzle.initial_uci_moves.trim().split(/\s+/).filter(Boolean);
@@ -213,6 +217,7 @@ export class ChessPuzzleRunner {
     }
     finishPuzzleAttempt(solved, rules, navigator, analysis) {
         this.completedCurrent = true;
+        this.callbacks.onHideHint();
         analysis.clearArrows();
         this.callbacks.onSyncUi();
         const puzzle = this.currentPuzzle;

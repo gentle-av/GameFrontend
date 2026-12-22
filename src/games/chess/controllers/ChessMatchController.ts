@@ -43,6 +43,8 @@ export interface MatchCallbacks {
   onLevelUnlocked: (unlockedLevel: number) => void;
   onMatchFinished?: (score: number, unlockedLevel: number, movesCount: number) => void;
   onShowPromotion: (show: boolean) => void;
+  onShowHint: (advice: string) => void;
+  onHideHint: () => void;
   onPuzzleSummaryUpdated: (summary: ChessPuzzleSummary) => void;
   onRatingsUpdated: (ratings: UserChessRatings, delta?: number) => void;
   onAnalysisLoading: (
@@ -124,6 +126,8 @@ export class ChessMatchController {
         this.lastMove = move;
       },
       onOrientation: color => this.orientation.setOrientation(color),
+      onShowHint: advice => this.callbacks.onShowHint(advice),
+      onHideHint: () => this.callbacks.onHideHint(),
       onSummaryUpdated: summary => this.callbacks.onPuzzleSummaryUpdated(summary),
       onRatingsUpdated: (ratings, delta) => this.callbacks.onRatingsUpdated(ratings, delta)
     });
@@ -203,6 +207,8 @@ export class ChessMatchController {
       },
       renderCaptured: () => this.renderCaptured(),
       onShowPromotion: show => this.callbacks.onShowPromotion(show),
+      onShowHint: advice => this.callbacks.onShowHint(advice),
+      onHideHint: () => this.callbacks.onHideHint(),
       onStatus: text => this.callbacks.onStatus(text),
       onSyncUi: () => this.callbacks.onSyncUi()
     });
@@ -307,6 +313,7 @@ export class ChessMatchController {
   }
 
   public stop(): void {
+    this.callbacks.onHideHint();
     this.puzzleRunner.stop();
     this.orientation.cancelScheduledFlip();
     this.engine.cancelPending();
@@ -319,6 +326,7 @@ export class ChessMatchController {
     this.engine.cancelPending();
     this.selection.clear();
     this.callbacks.onShowPromotion(false);
+    this.callbacks.onHideHint();
     if (keepEngineAnalysis) {
       this.analysis.cancel();
       this.analysis.clearArrows();

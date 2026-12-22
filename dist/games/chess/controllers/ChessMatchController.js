@@ -49,6 +49,8 @@ export class ChessMatchController {
                 this.lastMove = move;
             },
             onOrientation: color => this.orientation.setOrientation(color),
+            onShowHint: advice => this.callbacks.onShowHint(advice),
+            onHideHint: () => this.callbacks.onHideHint(),
             onSummaryUpdated: summary => this.callbacks.onPuzzleSummaryUpdated(summary),
             onRatingsUpdated: (ratings, delta) => this.callbacks.onRatingsUpdated(ratings, delta)
         });
@@ -128,6 +130,8 @@ export class ChessMatchController {
             },
             renderCaptured: () => this.renderCaptured(),
             onShowPromotion: show => this.callbacks.onShowPromotion(show),
+            onShowHint: advice => this.callbacks.onShowHint(advice),
+            onHideHint: () => this.callbacks.onHideHint(),
             onStatus: text => this.callbacks.onStatus(text),
             onSyncUi: () => this.callbacks.onSyncUi()
         });
@@ -209,6 +213,7 @@ export class ChessMatchController {
         this.isPaused = paused;
     }
     stop() {
+        this.callbacks.onHideHint();
         this.puzzleRunner.stop();
         this.orientation.cancelScheduledFlip();
         this.engine.cancelPending();
@@ -220,6 +225,7 @@ export class ChessMatchController {
         this.engine.cancelPending();
         this.selection.clear();
         this.callbacks.onShowPromotion(false);
+        this.callbacks.onHideHint();
         if (keepEngineAnalysis) {
             this.analysis.cancel();
             this.analysis.clearArrows();
