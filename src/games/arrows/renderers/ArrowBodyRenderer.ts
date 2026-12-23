@@ -196,12 +196,12 @@ export class ArrowBodyRenderer {
     const b = pts[Math.min(pts.length - 1, midIdx + 1)];
     const cx = (a.x + b.x) / 2;
     const cy = (a.y + b.y) / 2;
-    const r = cellSize * 0.23;
+    const r = Math.max(7, cellSize * 0.36);
     ctx.save();
     if (arrow.mechanic === 'BONUS') {
       const spin = phase * 1.8;
       const pulse = 1 + Math.sin(phase * 5) * 0.14;
-      const starR = r * 1.25 * pulse;
+      const starR = r * 1.18 * pulse;
       ctx.translate(cx, cy);
       ctx.rotate(spin);
       ctx.fillStyle = '#1d2021';
@@ -210,11 +210,11 @@ export class ArrowBodyRenderer {
       ctx.fill();
       ctx.fillStyle = '#fbf1c7';
       ctx.strokeStyle = '#fe8019';
-      ctx.lineWidth = Math.max(1.1, cellSize * 0.04);
+      ctx.lineWidth = Math.max(1.3, cellSize * 0.05);
       ctx.beginPath();
       for (let i = 0; i < 8; i++) {
         const ang = (Math.PI / 4) * i;
-        const rad = i % 2 === 0 ? starR : starR * 0.36;
+        const rad = i % 2 === 0 ? starR : starR * 0.38;
         const px = Math.cos(ang) * rad;
         const py = Math.sin(ang) * rad;
         if (i === 0) {
@@ -229,29 +229,38 @@ export class ArrowBodyRenderer {
       ctx.restore();
       return;
     }
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
+    ctx.shadowBlur = Math.max(3, cellSize * 0.14);
     ctx.fillStyle = '#1d2021';
     ctx.strokeStyle = arrow.palette.main;
-    ctx.lineWidth = Math.max(1.2, cellSize * 0.045);
+    ctx.lineWidth = Math.max(1.6, cellSize * 0.065);
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+    ctx.shadowBlur = 0;
     if (arrow.mechanic === 'LOCKED') {
-      ctx.strokeStyle = arrow.palette.main;
-      ctx.lineWidth = Math.max(1.2, cellSize * 0.048);
+      ctx.strokeStyle = arrow.palette.light;
+      ctx.lineWidth = Math.max(1.7, cellSize * 0.068);
       ctx.beginPath();
-      ctx.arc(cx, cy - r * 0.18, r * 0.34, Math.PI, 0);
+      ctx.arc(cx, cy - r * 0.14, r * 0.38, Math.PI, 0);
       ctx.stroke();
       ctx.fillStyle = arrow.palette.main;
-      ctx.fillRect(cx - r * 0.42, cy - r * 0.12, r * 0.84, r * 0.62);
-    } else if (arrow.mechanic === 'KEY') {
-      ctx.strokeStyle = arrow.palette.main;
-      ctx.lineWidth = Math.max(1.3, cellSize * 0.052);
+      ctx.fillRect(cx - r * 0.48, cy - r * 0.1, r * 0.96, r * 0.68);
+      ctx.fillStyle = '#1d2021';
       ctx.beginPath();
-      ctx.arc(cx - r * 0.22, cy, r * 0.28, 0, Math.PI * 2);
+      ctx.arc(cx, cy + r * 0.22, r * 0.14, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (arrow.mechanic === 'KEY') {
+      ctx.strokeStyle = arrow.palette.light;
+      ctx.lineWidth = Math.max(1.8, cellSize * 0.072);
+      ctx.beginPath();
+      ctx.arc(cx - r * 0.26, cy, r * 0.32, 0, Math.PI * 2);
       ctx.moveTo(cx + r * 0.06, cy);
-      ctx.lineTo(cx + r * 0.52, cy);
-      ctx.lineTo(cx + r * 0.52, cy + r * 0.26);
+      ctx.lineTo(cx + r * 0.62, cy);
+      ctx.lineTo(cx + r * 0.62, cy + r * 0.34);
+      ctx.moveTo(cx + r * 0.36, cy);
+      ctx.lineTo(cx + r * 0.36, cy + r * 0.26);
       ctx.stroke();
     }
     ctx.restore();
