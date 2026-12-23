@@ -34,7 +34,11 @@ export class SnakeGame {
         this.inputController = new InputController(direction => {
             if (!this.isPaused)
                 this.snake.setDirection(direction);
-        }, canvas);
+        }, canvas, () => {
+            if (!this.isPaused && this.isGameOver) {
+                this.start();
+            }
+        });
         this.restartButton.addEventListener('click', () => this.start());
     }
     setBestScore(best) {

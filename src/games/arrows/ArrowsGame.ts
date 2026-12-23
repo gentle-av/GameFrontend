@@ -50,8 +50,14 @@ export class ArrowsGame {
     this.onGameOverCallback = onGameOver;
     this.world = new ArrowsWorld();
     this.renderer = new ArrowsGameRenderer(canvas);
-    this.inputController = new InputController(canvas, (normX, normY) =>
-      this.handleTap(normX, normY)
+    this.inputController = new InputController(
+      canvas,
+      (normX, normY) => this.handleTap(normX, normY),
+      () => {
+        if (!this.isPaused && this.world.isGameOver()) {
+          this.start();
+        }
+      }
     );
     this.restartButton.addEventListener('click', () => this.start());
   }

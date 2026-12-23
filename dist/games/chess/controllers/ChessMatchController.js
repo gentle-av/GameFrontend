@@ -162,6 +162,9 @@ export class ChessMatchController {
             onSyncUi: () => this.callbacks.onSyncUi()
         });
     }
+    tryPlaySanMove(rawSan, forceCommit, playerColor, selectedLevel, unlockedLevel) {
+        return this.moveExecutor.tryPlaySanMove(rawSan, forceCommit, playerColor, selectedLevel, unlockedLevel);
+    }
     setPvpService(service) {
         this.pvpRunner.setService(service);
     }

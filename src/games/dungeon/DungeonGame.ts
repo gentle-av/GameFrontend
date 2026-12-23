@@ -48,7 +48,12 @@ export class DungeonGame {
     this.inputController = new InputController(
       action => this.handleAction(action),
       canvas,
-      (factor, reset) => this.renderer.adjustZoom(factor, reset)
+      (factor, reset) => this.renderer.adjustZoom(factor, reset),
+      () => {
+        if (!this.isPaused && this.world.isGameOver()) {
+          this.start();
+        }
+      }
     );
     this.restartButton.addEventListener('click', () => this.start());
   }

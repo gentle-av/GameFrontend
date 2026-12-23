@@ -73,6 +73,9 @@ async function bootstrap() {
     registry.register(new ChessModule());
     const lobbyView = new LobbyView(lobby, gameId => {
         void portalRef?.launchGame(gameId);
+    }, () => {
+        const hasOpenOverlay = Boolean(document.querySelector('.auth-modal-backdrop:not(.hidden), .stats-modal-backdrop:not(.hidden)'));
+        return modal.classList.contains('hidden') && !hasOpenOverlay;
     });
     const modalHost = new GameModalHost(modal, modalTitle, stage, closeBtn, () => {
         portalRef?.handleModalClosed();

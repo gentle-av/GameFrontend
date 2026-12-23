@@ -23,7 +23,11 @@ export class DungeonGame {
         this.onGameOverCallback = onGameOver;
         this.world = new DungeonWorld();
         this.renderer = new GameRenderer(canvas, this.world.cols, this.world.rows);
-        this.inputController = new InputController(action => this.handleAction(action), canvas, (factor, reset) => this.renderer.adjustZoom(factor, reset));
+        this.inputController = new InputController(action => this.handleAction(action), canvas, (factor, reset) => this.renderer.adjustZoom(factor, reset), () => {
+            if (!this.isPaused && this.world.isGameOver()) {
+                this.start();
+            }
+        });
         this.restartButton.addEventListener('click', () => this.start());
     }
     setBestScore(best) {

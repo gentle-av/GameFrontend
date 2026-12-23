@@ -132,8 +132,8 @@ export class SnakeModule {
             {
                 section: 'Управление',
                 name: 'Движение змеи',
-                stats: 'Стрелки / WASD • Свайпы на экране',
-                description: 'Меняй направление движения. Разворот на 180° в обратную сторону заблокирован.',
+                stats: 'H J K L • Свайпы на экране',
+                description: 'Меняй направление движения (H — влево, J — вниз, K — вверх, L — вправо). Разворот на 180° заблокирован.',
                 render: (ctx, size) => {
                     const headRenderer = new SnakeHeadRenderer();
                     headRenderer.render(ctx, { x: 0, y: 0 }, 'RIGHT', palette, size, 0.4, 1, false, 8, 0);

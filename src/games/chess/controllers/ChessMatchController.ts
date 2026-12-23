@@ -239,6 +239,22 @@ export class ChessMatchController {
     });
   }
 
+  public tryPlaySanMove(
+    rawSan: string,
+    forceCommit: boolean,
+    playerColor: PieceColor,
+    selectedLevel: number,
+    unlockedLevel: number
+  ): boolean {
+    return this.moveExecutor.tryPlaySanMove(
+      rawSan,
+      forceCommit,
+      playerColor,
+      selectedLevel,
+      unlockedLevel
+    );
+  }
+
   public setPvpService(service: ChessPvpService | null): void {
     this.pvpRunner.setService(service);
   }

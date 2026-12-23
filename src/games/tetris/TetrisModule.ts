@@ -176,10 +176,10 @@ export class TetrisModule implements GameModule {
   private createHelpEntries(): HelpEntry[] {
     return [
       {
-        section: 'Управление на клавиатуре',
+        section: 'Управление на клавиатуре (Vim)',
         name: 'Сдвиг и поворот',
-        stats: '← → / A D • ↑ / W / X / Z',
-        description: 'Перемещение фигуры по горизонтали и вращение по или против часовой стрелки.',
+        stats: 'H / L — сдвиг • K / X / U — поворот',
+        description: 'Перемещение фигуры по горизонтали (H/L) и вращение по (K/X) или против (U/Z) часовой стрелки.',
         render: (ctx, size) => {
           const pieceRenderer = new PieceRenderer();
           const cell = size / 4;
@@ -202,7 +202,7 @@ export class TetrisModule implements GameModule {
       },
       {
         name: 'Ускорение и сброс',
-        stats: '↓ / S — ускорить • Пробел — сброс',
+        stats: 'J — ускорить • Пробел — сброс',
         description: 'Мягкое падение даёт +1 очко за клетку, мгновенный сброс — +2 очка за клетку.'
       },
       {

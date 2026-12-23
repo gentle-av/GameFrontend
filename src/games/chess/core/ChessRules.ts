@@ -35,6 +35,116 @@ export class ChessRules {
     this.reset();
   }
 
+  public hasLongerSanExtension(rawInput: string): boolean {
+    const clean = rawInput.trim().replace(/[+#!?]+$/g, '').toLowerCase();
+    if (!clean) {
+      return false;
+    }
+    const upper = clean.toUpperCase().replace(/0/g, 'O');
+    const legalMoves = this.getAllLegalMoves(this.turn);
+    if (upper === 'O-O' && legalMoves.some(m => m.isCastleQueen)) {
+      return true;
+    }
+    return legalMoves.some(move => {
+      const piece = this.getPiece(move.from.file, move.from.rank);
+      const uci = this.moveToUci(move);
+      const san = this.sanFormatter
+        .formatMove(move, piece, legalMoves, (f, r) => this.getPiece(f, r), uci)
+        .toLowerCase();
+      return san.length > clean.length && san.startsWith(clean);
+    });
+  }
+
+  public makeSanMove(rawInput: string): ChessMove | null {
+    const clean = rawInput.trim().replace(/[+#!?]+$/g, '');
+    if (!clean) {
+      return null;
+    }
+    const legalMoves = this.getAllLegalMoves(this.turn);
+    const upper = clean.toUpperCase().replace(/0/g, 'O');
+    if (upper === 'O-O') {
+      const castle = legalMoves.find(m => m.isCastleKing);
+      if (castle) {
+        this.commitLegalMove(castle);
+        return castle;
+      }
+      return null;
+    }
+    if (upper === 'O-O-O') {
+      const castle = legalMoves.find(m => m.isCastleQueen);
+      if (castle) {
+        this.commitLegalMove(castle);
+        return castle;
+      }
+      return null;
+    }
+    const normalizedInput = clean.replace(/x/gi, '');
+    const exactMatches: ChessMove[] = [];
+    for (const move of legalMoves) {
+      const piece = this.getPiece(move.from.file, move.from.rank);
+      const uci = this.moveToUci(move);
+      const san = this.sanFormatter.formatMove(
+        move,
+        piece,
+        legalMoves,
+        (f, r) => this.getPiece(f, r),
+        uci
+      );
+      const normalizedSan = san.replace(/x/gi, '');
+      if (san === clean || normalizedSan === normalizedInput) {
+        exactMatches.push(move);
+      } else if (
+        san.toLowerCase() === clean.toLowerCase() ||
+        normalizedSan.toLowerCase() === normalizedInput.toLowerCase()
+      ) {
+        if (piece && piece.type !== 'p') {
+          exactMatches.push(move);
+        }
+      }
+    }
+    if (exactMatches.length === 1) {
+      this.commitLegalMove(exactMatches[0]);
+      return exactMatches[0];
+    }
+    const overSpecified = this.matchOverSpecifiedMove(normalizedInput, legalMoves);
+    if (overSpecified) {
+      this.commitLegalMove(overSpecified);
+      return overSpecified;
+    }
+    return null;
+  }
+
+  private matchOverSpecifiedMove(normalizedInput: string, legalMoves: ChessMove[]): ChessMove | null {
+    const pieceMatch = normalizedInput.match(/^([NBRQK])([a-h])?([1-8])?([a-h][1-8])$/i);
+    if (!pieceMatch) {
+      return null;
+    }
+    const pieceType = pieceMatch[1].toLowerCase();
+    const fromFileChar = pieceMatch[2]?.toLowerCase();
+    const fromRankChar = pieceMatch[3];
+    const destSq = this.parseSquare(pieceMatch[4].toLowerCase());
+    if (!destSq) {
+      return null;
+    }
+    const candidates = legalMoves.filter(move => {
+      if (move.to.file !== destSq.file || move.to.rank !== destSq.rank) {
+        return false;
+      }
+      const piece = this.getPiece(move.from.file, move.from.rank);
+      if (!piece || piece.type !== pieceType) {
+        return false;
+      }
+      if (fromFileChar && 'abcdefgh'[move.from.file] !== fromFileChar) {
+        return false;
+      }
+      if (fromRankChar && (move.from.rank + 1).toString() !== fromRankChar) {
+        return false;
+      }
+      return true;
+    });
+    return candidates.length === 1 ? candidates[0] : null;
+  }
+
   public reset(): void {
     this.board = Array.from({ length: 8 }, () => Array<ChessPiece | null>(8).fill(null));
     const backRank: PieceType[] = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];

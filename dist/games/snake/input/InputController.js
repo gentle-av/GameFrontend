@@ -1,14 +1,19 @@
 export class InputController {
-    constructor(onDirectionChange, swipeTarget) {
+    constructor(onDirectionChange, swipeTarget, onRestart) {
         this.swipeStartX = null;
         this.swipeStartY = null;
         this.swipeThreshold = 24;
         this.abortController = new AbortController();
         this.onDirectionChange = onDirectionChange;
         const { signal } = this.abortController;
-        window.addEventListener('keydown', (event) => this.handleKeyDown(event), {
-            signal
-        });
+        window.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' && onRestart) {
+                event.preventDefault();
+                onRestart();
+                return;
+            }
+            this.handleKeyDown(event);
+        }, { signal });
         if (swipeTarget) {
             this.bindSwipe(swipeTarget, signal);
         }
@@ -50,14 +55,10 @@ export class InputController {
     }
     handleKeyDown(event) {
         const keyMap = {
-            ArrowUp: 'UP',
-            KeyW: 'UP',
-            ArrowDown: 'DOWN',
-            KeyS: 'DOWN',
-            ArrowLeft: 'LEFT',
-            KeyA: 'LEFT',
-            ArrowRight: 'RIGHT',
-            KeyD: 'RIGHT'
+            KeyK: 'UP',
+            KeyJ: 'DOWN',
+            KeyH: 'LEFT',
+            KeyL: 'RIGHT'
         };
         const direction = keyMap[event.code];
         if (direction) {

@@ -17,14 +17,24 @@ export class InputController {
   constructor(
     onAction: (action: DungeonAction) => void,
     touchTarget?: HTMLElement | null,
-    onZoomChange?: (scaleFactor: number, reset?: boolean) => void
+    onZoomChange?: (scaleFactor: number, reset?: boolean) => void,
+    onRestart?: () => void
   ) {
     this.onAction = onAction;
     this.onZoomChange = onZoomChange;
     const { signal } = this.abortController;
-    window.addEventListener('keydown', (event: KeyboardEvent) => this.handleKeyDown(event), {
-      signal
-    });
+    window.addEventListener(
+      'keydown',
+      (event: KeyboardEvent) => {
+        if (event.key === 'Enter' && onRestart) {
+          event.preventDefault();
+          onRestart();
+          return;
+        }
+        this.handleKeyDown(event);
+      },
+      { signal }
+    );
     if (touchTarget) {
       this.bindTouchGestures(touchTarget, signal);
     }
@@ -58,14 +68,10 @@ export class InputController {
       return;
     }
     const keyMap: Record<string, DungeonAction> = {
-      ArrowUp: 'UP',
-      KeyW: 'UP',
-      ArrowDown: 'DOWN',
-      KeyS: 'DOWN',
-      ArrowLeft: 'LEFT',
-      KeyA: 'LEFT',
-      ArrowRight: 'RIGHT',
-      KeyD: 'RIGHT',
+      KeyK: 'UP',
+      KeyJ: 'DOWN',
+      KeyH: 'LEFT',
+      KeyL: 'RIGHT',
       Space: 'WAIT',
       Period: 'WAIT'
     };

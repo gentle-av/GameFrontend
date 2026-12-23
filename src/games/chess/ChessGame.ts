@@ -178,21 +178,45 @@ export class ChessGame {
           this.playerColor
         )
     });
+    let baseStatusBeforeTyping = '';
     this.inputController = new ChessInputController(ui.canvas, ui.promotionOverlay, {
       onBoardPointerDown: (x, y) =>
         this.match.handleBoardClick(x, y, this.playerColor, this.selectedLevel, this.unlockedLevel),
       onPromotionSelect: promo =>
         this.match.completePromotion(promo, this.playerColor, this.selectedLevel, this.unlockedLevel),
-      onStepBackward: () =>
-        this.match.navigate(
-          (r, a, l, f, c, two) => this.match.navigator.stepBackward(r, a, l, f, c, two),
-          this.playerColor
+      onSanBufferChange: buffer => {
+        const current = this.toolbar.getStatus();
+        if (!current.startsWith('Ввод:')) {
+          baseStatusBeforeTyping = current;
+        }
+        if (buffer.length > 0) {
+          this.toolbar.setStatus(`Ввод: ${buffer}`);
+        } else if (baseStatusBeforeTyping) {
+          this.toolbar.setStatus(baseStatusBeforeTyping);
+        }
+      },
+      onSanInput: (buffer, forceCommit) =>
+        this.match.tryPlaySanMove(
+          buffer,
+          forceCommit,
+          this.playerColor,
+          this.selectedLevel,
+          this.unlockedLevel
         ),
-      onStepForward: () =>
-        this.match.navigate(
-          (r, a, l, f, c, two) => this.match.navigator.stepForward(r, a, l, f, c, two),
-          this.playerColor
-        ),
+      onRestartRequested: () => {
+        if (this.match.isPvpMode()) {
+          return;
+        }
+        if (this.match.isPuzzleMode()) {
+          if (this.match.isPuzzleCompleted() && !this.match.isPuzzleLoading()) {
+            void this.match.loadNextPuzzle();
+          }
+          return;
+        }
+        if (this.match.isFinished() && !this.match.navigator.isReplayMode()) {
+          this.startNewMatch(false);
+        }
+      },
       canHandleKeyboard: () => !this.isPaused && !this.historyModal.isOpen()
     });
     this.syncLevelSelector();

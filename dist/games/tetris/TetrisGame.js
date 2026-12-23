@@ -200,7 +200,16 @@ export class TetrisGame {
         this.lastDropTime = performance.now();
     }
     handleAction(action) {
-        if (this.isPaused || this.isGameOver || this.clearingLines.length > 0 || !this.activePiece) {
+        if (this.isPaused) {
+            return;
+        }
+        if (this.isGameOver) {
+            if (action === 'HARD_DROP') {
+                this.start();
+            }
+            return;
+        }
+        if (this.clearingLines.length > 0 || !this.activePiece) {
             return;
         }
         if (action === 'LEFT') {

@@ -57,7 +57,12 @@ export class SnakeGame {
         if (!this.isPaused)
           this.snake.setDirection(direction);
       },
-      canvas
+      canvas,
+      () => {
+        if (!this.isPaused && this.isGameOver) {
+          this.start();
+        }
+      }
     );
     this.restartButton.addEventListener('click', () => this.start());
   }

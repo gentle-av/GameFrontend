@@ -5,10 +5,24 @@ export class InputController {
   private downY: number | null = null;
   private abortController: AbortController = new AbortController();
 
-  constructor(canvas: HTMLCanvasElement, onCellTap: (normX: number, normY: number) => void) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    onCellTap: (normX: number, normY: number) => void,
+    onRestart?: () => void
+  ) {
     this.canvas = canvas;
     this.onCellTap = onCellTap;
     const { signal } = this.abortController;
+    window.addEventListener(
+      'keydown',
+      (event: KeyboardEvent) => {
+        if (event.key === 'Enter' && onRestart) {
+          event.preventDefault();
+          onRestart();
+        }
+      },
+      { signal }
+    );
     canvas.addEventListener(
       'pointerdown',
       (event: PointerEvent) => {

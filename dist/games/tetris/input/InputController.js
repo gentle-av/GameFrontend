@@ -25,33 +25,33 @@ export class InputController {
         }
     }
     handleKeyDown(event) {
-        if (event.code === 'ArrowLeft' || event.code === 'KeyA') {
+        if (event.code === 'KeyH') {
             event.preventDefault();
             this.emit('LEFT');
         }
-        else if (event.code === 'ArrowRight' || event.code === 'KeyD') {
+        else if (event.code === 'KeyL') {
             event.preventDefault();
             this.emit('RIGHT');
         }
-        else if (event.code === 'ArrowUp' || event.code === 'KeyW' || event.code === 'KeyX') {
+        else if (event.code === 'KeyK' || event.code === 'KeyX') {
             if (!event.repeat) {
                 event.preventDefault();
                 this.emit('ROTATE_CW', 14);
             }
         }
-        else if (event.code === 'KeyZ' || event.code === 'ControlLeft') {
+        else if (event.code === 'KeyU' || event.code === 'KeyZ' || event.code === 'ControlLeft') {
             if (!event.repeat) {
                 event.preventDefault();
                 this.emit('ROTATE_CCW', 14);
             }
         }
-        else if (event.code === 'ArrowDown' || event.code === 'KeyS') {
+        else if (event.code === 'KeyJ') {
             event.preventDefault();
             if (!event.repeat) {
                 this.emit('SOFT_DROP_START', 0);
             }
         }
-        else if (event.code === 'Space') {
+        else if (event.code === 'Space' || event.code === 'Enter') {
             if (!event.repeat) {
                 event.preventDefault();
                 this.emit('HARD_DROP', 24);
@@ -59,7 +59,7 @@ export class InputController {
         }
     }
     handleKeyUp(event) {
-        if (event.code === 'ArrowDown' || event.code === 'KeyS') {
+        if (event.code === 'KeyJ') {
             this.emit('SOFT_DROP_END', 0);
         }
     }

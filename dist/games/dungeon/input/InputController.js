@@ -1,5 +1,5 @@
 export class InputController {
-    constructor(onAction, touchTarget, onZoomChange) {
+    constructor(onAction, touchTarget, onZoomChange, onRestart) {
         this.swipeStartX = null;
         this.swipeStartY = null;
         this.pointerDownX = null;
@@ -13,9 +13,14 @@ export class InputController {
         this.onAction = onAction;
         this.onZoomChange = onZoomChange;
         const { signal } = this.abortController;
-        window.addEventListener('keydown', (event) => this.handleKeyDown(event), {
-            signal
-        });
+        window.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' && onRestart) {
+                event.preventDefault();
+                onRestart();
+                return;
+            }
+            this.handleKeyDown(event);
+        }, { signal });
         if (touchTarget) {
             this.bindTouchGestures(touchTarget, signal);
         }
@@ -46,14 +51,10 @@ export class InputController {
             return;
         }
         const keyMap = {
-            ArrowUp: 'UP',
-            KeyW: 'UP',
-            ArrowDown: 'DOWN',
-            KeyS: 'DOWN',
-            ArrowLeft: 'LEFT',
-            KeyA: 'LEFT',
-            ArrowRight: 'RIGHT',
-            KeyD: 'RIGHT',
+            KeyK: 'UP',
+            KeyJ: 'DOWN',
+            KeyH: 'LEFT',
+            KeyL: 'RIGHT',
             Space: 'WAIT',
             Period: 'WAIT'
         };

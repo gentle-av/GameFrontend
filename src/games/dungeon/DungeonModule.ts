@@ -222,8 +222,8 @@ export class DungeonModule implements GameModule {
       {
         section: 'Персонаж',
         name: 'Искатель приключений',
-        stats: 'HP 20 • ⚔4 • 🛡1 • Факел 4.6',
-        description: 'Атакует при шаге на врага. Пробел или тап по полю — пропуск хода.',
+        stats: 'HP 20 • ⚔4 • 🛡1 • Факел 4.6 • H J K L',
+        description: 'Движение на H J K L, атака при шаге на врага. Пробел, точка (.) или тап — пропуск хода.',
         render: (ctx, size) => {
           playerRenderer.render(
             ctx,

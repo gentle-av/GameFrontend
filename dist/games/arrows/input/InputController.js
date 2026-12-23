@@ -1,11 +1,17 @@
 export class InputController {
-    constructor(canvas, onCellTap) {
+    constructor(canvas, onCellTap, onRestart) {
         this.downX = null;
         this.downY = null;
         this.abortController = new AbortController();
         this.canvas = canvas;
         this.onCellTap = onCellTap;
         const { signal } = this.abortController;
+        window.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' && onRestart) {
+                event.preventDefault();
+                onRestart();
+            }
+        }, { signal });
         canvas.addEventListener('pointerdown', (event) => {
             this.downX = event.clientX;
             this.downY = event.clientY;
