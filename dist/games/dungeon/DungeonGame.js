@@ -2,7 +2,7 @@ import { DungeonWorld } from './core/DungeonWorld.js';
 import { InputController } from './input/InputController.js';
 import { GameRenderer } from './renderers/GameRenderer.js';
 export class DungeonGame {
-    constructor(canvas, hpElement, statsElement, floorElement, scoreElement, bestScoreElement, restartButton, initialBestScore = 0, onGameOver) {
+    constructor(canvas, hpElement, statsElement, floorElement, scoreElement, bestScoreElement, restartButton, initialBestScore = 0, onGameOver, audio = null) {
         this.bestScore = 0;
         this.inputController = null;
         this.rafId = null;
@@ -13,6 +13,7 @@ export class DungeonGame {
         this.descentStartTime = 0;
         this.descentDurationMs = 360;
         this.isPaused = false;
+        this.audio = null;
         this.hpElement = hpElement;
         this.statsElement = statsElement;
         this.floorElement = floorElement;
@@ -21,7 +22,8 @@ export class DungeonGame {
         this.restartButton = restartButton;
         this.bestScore = initialBestScore;
         this.onGameOverCallback = onGameOver;
-        this.world = new DungeonWorld();
+        this.audio = audio;
+        this.world = new DungeonWorld(audio);
         this.renderer = new GameRenderer(canvas, this.world.cols, this.world.rows);
         this.inputController = new InputController(action => this.handleAction(action), canvas, (factor, reset) => this.renderer.adjustZoom(factor, reset), () => {
             if (!this.isPaused && this.world.isGameOver()) {
@@ -34,8 +36,13 @@ export class DungeonGame {
         this.bestScore = Math.max(this.bestScore, best);
         this.bestScoreElement.textContent = this.bestScore.toString();
     }
+    setAudio(audio) {
+        this.audio = audio;
+        this.world.setAudio(audio);
+    }
     setPaused(paused) {
         this.isPaused = paused;
+        this.audio?.setPaused(paused);
     }
     destroy() {
         if (this.rafId !== null) {
@@ -91,6 +98,7 @@ export class DungeonGame {
         if (this.isPaused || this.world.isGameOver() || this.descentStartTime > 0) {
             return;
         }
+        this.audio?.init();
         const now = performance.now();
         const acted = this.world.performAction(action, now);
         if (!acted) {
@@ -99,6 +107,8 @@ export class DungeonGame {
         this.stepAnimStart = now;
         if (this.world.isReadyToDescend()) {
             this.descentStartTime = now;
+            this.audio?.playSfx('stairs', 0.9);
+            this.audio?.fadeOutMusic(0.5);
             if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
                 navigator.vibrate([15, 25, 20]);
             }
@@ -106,6 +116,7 @@ export class DungeonGame {
         this.updateHud();
         if (this.world.isGameOver()) {
             this.deathStartTime = now;
+            this.audio?.fadeOutMusic(1.8);
             this.restartButton.classList.remove('hidden');
             this.onGameOverCallback?.(this.world.getScore(), this.world.getFloor());
             if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {

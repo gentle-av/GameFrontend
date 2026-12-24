@@ -1,4 +1,5 @@
 import { GameHelpModal } from '../../portal/ui/GameHelpModal.js';
+import { DungeonAudio } from './audio/DungeonAudio.js';
 import { DungeonGame } from './DungeonGame.js';
 import { DungeonBoardRenderer } from './renderers/DungeonBoardRenderer.js';
 import { EnemyRenderer } from './renderers/EnemyRenderer.js';
@@ -11,6 +12,7 @@ export class DungeonModule {
         this.available = true;
         this.game = null;
         this.helpModal = null;
+        this.audio = null;
     }
     renderIcon(container) {
         const canvas = document.createElement('canvas');
@@ -91,6 +93,8 @@ export class DungeonModule {
         restartBtn.textContent = 'Играть снова';
         app.append(hud, gameArea, restartBtn);
         container.appendChild(app);
+        this.audio = new DungeonAudio();
+        this.audio.init();
         this.game = new DungeonGame(canvas, hpEl, statsEl, floorEl, scoreEl, bestEl, restartBtn, initialBest, (score, floor) => {
             if (context) {
                 void context.onGameOver({ score, level: floor }).then(updated => {
@@ -99,6 +103,22 @@ export class DungeonModule {
                     }
                 });
             }
+        }, this.audio);
+        const muteBtn = document.createElement('button');
+        muteBtn.type = 'button';
+        muteBtn.className = 'game-modal-action-btn';
+        const updateMuteBtn = () => {
+            const muted = this.audio?.isMuted() ?? false;
+            muteBtn.textContent = muted ? '🔇' : '🔊';
+            muteBtn.title = muted ? 'Включить звук' : 'Выключить звук';
+            muteBtn.setAttribute('aria-label', muteBtn.title);
+            muteBtn.classList.toggle('active', !muted);
+        };
+        updateMuteBtn();
+        muteBtn.addEventListener('click', () => {
+            this.audio?.init();
+            this.audio?.toggleMute();
+            updateMuteBtn();
         });
         const infoBtn = document.createElement('button');
         infoBtn.type = 'button';
@@ -120,7 +140,7 @@ export class DungeonModule {
         });
         const extraActions = document.getElementById('game-modal-extra-actions');
         if (extraActions) {
-            extraActions.appendChild(infoBtn);
+            extraActions.append(muteBtn, infoBtn);
         }
         this.game.start();
     }
@@ -128,6 +148,10 @@ export class DungeonModule {
         if (this.game) {
             this.game.destroy();
             this.game = null;
+        }
+        if (this.audio) {
+            this.audio.destroy();
+            this.audio = null;
         }
         this.helpModal = null;
     }

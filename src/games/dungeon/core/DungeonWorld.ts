@@ -1,5 +1,6 @@
 import { EnemyAiController } from '../ai/EnemyAiController.js';
 import { VisionCalculator } from '../ai/VisionCalculator.js';
+import { DungeonAudio } from '../audio/DungeonAudio.js';
 import { CombatContext, CombatResolver } from '../combat/CombatResolver.js';
 import { DungeonGenerator } from '../generation/DungeonGenerator.js';
 import {
@@ -45,14 +46,20 @@ export class DungeonWorld {
   ];
   private projectiles: ProjectileEffect[] = [];
   private crates: DungeonCrate[] = [];
+  private audio: DungeonAudio | null = null;
 
-  constructor() {
+  constructor(audio: DungeonAudio | null = null) {
+    this.audio = audio;
     this.generator = new DungeonGenerator(this.cols, this.rows);
     this.vision = new VisionCalculator();
     this.enemyAi = new EnemyAiController(this.vision);
     this.combat = new CombatResolver();
     this.player = this.createInitialPlayer();
     this.reset();
+  }
+
+  public setAudio(audio: DungeonAudio | null): void {
+    this.audio = audio;
   }
 
   private createInitialPlayer(): PlayerState {
@@ -78,6 +85,7 @@ export class DungeonWorld {
     this.floatingTexts = [];
     this.projectiles = [];
     this.player = this.createInitialPlayer();
+    this.audio?.resetMusicHistory();
     this.buildFloor();
   }
 
@@ -96,6 +104,7 @@ export class DungeonWorld {
     this.playerLunge = { x: 0, y: 0 };
     this.visibility = this.vision.createHiddenGrid(this.cols, this.rows);
     this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.visionRadius);
+    void this.audio?.playFloorMusic(this.floor);
   }
 
   public performAction(action: DungeonAction, now: number): boolean {
@@ -208,7 +217,15 @@ export class DungeonWorld {
         this.addFloatingText(x, y, text, color, time),
       onPlayerDied: () => {
         this.isDead = true;
-      }
+      },
+      onPlayerDamaged: () => this.audio?.playSfx('damage', 0.9),
+      onEnemyHit: kind => this.audio?.playEnemyHit(kind),
+      onCrateHit: () => this.audio?.playSfx('hit_crate'),
+      onCrateBroken: () => this.audio?.playSfx('break_crate'),
+      onKeyCollected: () => this.audio?.playSfx('next_floor', 0.35, 950),
+      onHealCollected: () => this.audio?.playSfx('heal', 0.85),
+      onSwordCollected: () => this.audio?.playSfx('sword', 0.9),
+      onShieldCollected: () => this.audio?.playSfx('shield', 0.9)
     };
   }
 

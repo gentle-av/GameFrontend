@@ -3,7 +3,7 @@ import { VisionCalculator } from '../ai/VisionCalculator.js';
 import { CombatResolver } from '../combat/CombatResolver.js';
 import { DungeonGenerator } from '../generation/DungeonGenerator.js';
 export class DungeonWorld {
-    constructor() {
+    constructor(audio = null) {
         this.cols = 28;
         this.rows = 18;
         this.visionRadius = 4.6;
@@ -27,12 +27,17 @@ export class DungeonWorld {
         ];
         this.projectiles = [];
         this.crates = [];
+        this.audio = null;
+        this.audio = audio;
         this.generator = new DungeonGenerator(this.cols, this.rows);
         this.vision = new VisionCalculator();
         this.enemyAi = new EnemyAiController(this.vision);
         this.combat = new CombatResolver();
         this.player = this.createInitialPlayer();
         this.reset();
+    }
+    setAudio(audio) {
+        this.audio = audio;
     }
     createInitialPlayer() {
         return {
@@ -56,6 +61,7 @@ export class DungeonWorld {
         this.floatingTexts = [];
         this.projectiles = [];
         this.player = this.createInitialPlayer();
+        this.audio?.resetMusicHistory();
         this.buildFloor();
     }
     buildFloor() {
@@ -73,6 +79,7 @@ export class DungeonWorld {
         this.playerLunge = { x: 0, y: 0 };
         this.visibility = this.vision.createHiddenGrid(this.cols, this.rows);
         this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.visionRadius);
+        void this.audio?.playFloorMusic(this.floor);
     }
     performAction(action, now) {
         if (this.isDead) {
@@ -178,7 +185,15 @@ export class DungeonWorld {
             onFloatingText: (x, y, text, color, time) => this.addFloatingText(x, y, text, color, time),
             onPlayerDied: () => {
                 this.isDead = true;
-            }
+            },
+            onPlayerDamaged: () => this.audio?.playSfx('damage', 0.9),
+            onEnemyHit: kind => this.audio?.playEnemyHit(kind),
+            onCrateHit: () => this.audio?.playSfx('hit_crate'),
+            onCrateBroken: () => this.audio?.playSfx('break_crate'),
+            onKeyCollected: () => this.audio?.playSfx('next_floor', 0.35, 950),
+            onHealCollected: () => this.audio?.playSfx('heal', 0.85),
+            onSwordCollected: () => this.audio?.playSfx('sword', 0.9),
+            onShieldCollected: () => this.audio?.playSfx('shield', 0.9)
         };
     }
     runEnemyTurns(now) {
