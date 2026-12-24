@@ -32,6 +32,7 @@ export class DungeonWorld {
         this.gates = [];
         this.audio = null;
         this.selectedHeroClass = 'KNIGHT';
+        this.secretRoom = null;
         this.audio = audio;
         this.generator = new DungeonGenerator(this.cols, this.rows);
         this.vision = new VisionCalculator();
@@ -71,6 +72,7 @@ export class DungeonWorld {
         this.isDead = false;
         this.floatingTexts = [];
         this.projectiles = [];
+        this.secretRoom = null;
         this.player = this.createInitialPlayer();
         this.audio?.resetMusicHistory();
         this.buildFloor();
@@ -84,6 +86,7 @@ export class DungeonWorld {
         this.crates = generated.crates;
         this.rubble = generated.rubble;
         this.gates = generated.gates;
+        this.secretRoom = generated.secretRoom;
         this.player.x = generated.playerStart.x;
         this.player.y = generated.playerStart.y;
         this.player.prevX = generated.playerStart.x;
@@ -235,8 +238,30 @@ export class DungeonWorld {
             onKeyCollected: () => this.audio?.playSfx('next_floor', 0.35, 950),
             onHealCollected: () => this.audio?.playSfx('heal', 0.85),
             onSwordCollected: () => this.audio?.playSfx('sword', 0.9),
-            onShieldCollected: () => this.audio?.playSfx('shield', 0.9)
+            onShieldCollected: () => this.audio?.playSfx('shield', 0.9),
+            onFloorBossDefeated: time => this.revealSecretRoom(time)
         };
+    }
+    revealSecretRoom(now) {
+        if (!this.secretRoom || this.secretRoom.isOpen) {
+            return;
+        }
+        this.secretRoom.isOpen = true;
+        const door = this.secretRoom.doorPos;
+        this.tiles[door.y][door.x] = 'FLOOR';
+        this.visibility[door.y][door.x] = 'EXPLORED';
+        for (const cell of this.secretRoom.cells) {
+            this.visibility[cell.y][cell.x] = 'EXPLORED';
+        }
+        this.audio?.playSfx('break_crate', 0.9);
+        this.floatingTexts.push({
+            x: this.player.x,
+            y: this.player.y,
+            text: 'ТАЙНАЯ КОМНАТА ОТКРЫТА!',
+            color: '#d3869b',
+            startTime: now,
+            durationMs: 1200
+        });
     }
     runEnemyTurns(now) {
         const combatCtx = this.createCombatContext();

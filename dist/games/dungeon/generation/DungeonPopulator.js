@@ -2,10 +2,11 @@ export class DungeonPopulator {
     constructor() {
         this.nextEntityId = 1;
     }
-    populate(tiles, rooms, floor, occupied) {
+    populate(tiles, rooms, floor, occupied, secretRoom = null) {
         const items = [];
         const hasBoss = floor >= 6;
-        if (!hasBoss) {
+        const keyInSecret = Boolean(secretRoom && secretRoom.hasLadderKey);
+        if (!hasBoss && !keyInSecret) {
             const keyRoom = rooms[Math.max(1, Math.floor(rooms.length / 2))];
             const keySpot = this.pickFreeCellInRoom(tiles, keyRoom, occupied);
             occupied.add(`${keySpot.x},${keySpot.y}`);
@@ -28,8 +29,44 @@ export class DungeonPopulator {
             y: gearSpot.y
         });
         const crates = this.spawnCrates(tiles, rooms, floor, occupied);
-        const enemies = this.spawnEnemies(tiles, rooms, floor, occupied, hasBoss);
+        if (secretRoom) {
+            this.populateSecretRoom(secretRoom, floor, occupied, items, crates);
+        }
+        const enemies = this.spawnEnemies(tiles, rooms, floor, occupied, hasBoss, keyInSecret);
         return { enemies, items, crates };
+    }
+    populateSecretRoom(secretRoom, floor, occupied, items, crates) {
+        const freeCells = secretRoom.cells.filter(c => !occupied.has(`${c.x},${c.y}`));
+        if (freeCells.length === 0) {
+            return;
+        }
+        const mainSpot = freeCells[0];
+        occupied.add(`${mainSpot.x},${mainSpot.y}`);
+        if (secretRoom.hasLadderKey) {
+            items.push({ id: this.nextEntityId++, kind: 'KEY', x: mainSpot.x, y: mainSpot.y });
+        }
+        else {
+            const rarePool = ['SWORD', 'SHIELD', 'FEAST', 'GATE_KEY'];
+            const kind = rarePool[Math.floor(Math.random() * rarePool.length)];
+            items.push({ id: this.nextEntityId++, kind, x: mainSpot.x, y: mainSpot.y });
+        }
+        if (freeCells.length >= 2) {
+            const secondSpot = freeCells[1];
+            occupied.add(`${secondSpot.x},${secondSpot.y}`);
+            if (Math.random() < 0.55) {
+                const maxHp = 8 + floor * 2;
+                crates.push({
+                    id: this.nextEntityId++,
+                    x: secondSpot.x,
+                    y: secondSpot.y,
+                    hp: maxHp,
+                    maxHp
+                });
+            }
+            else {
+                items.push({ id: this.nextEntityId++, kind: 'POTION', x: secondSpot.x, y: secondSpot.y });
+            }
+        }
     }
     spawnCrates(tiles, rooms, floor, occupied) {
         const crates = [];
@@ -92,14 +129,15 @@ export class DungeonPopulator {
         const cy = Math.floor(room.y + room.h / 2);
         return room.w >= 5 && room.h >= 5 ? { x: cx - 1, y: cy } : { x: cx, y: cy };
     }
-    spawnEnemies(tiles, rooms, floor, occupied, hasBoss) {
+    spawnEnemies(tiles, rooms, floor, occupied, hasBoss, keyInSecret) {
         const enemies = [];
         if (hasBoss) {
             const bossRoom = rooms[rooms.length - 1];
             const bossSpot = this.pickFreeCellInRoom(tiles, bossRoom, occupied);
             occupied.add(`${bossSpot.x},${bossSpot.y}`);
             const boss = this.createEnemy('BOSS', bossSpot, floor);
-            boss.dropsKey = true;
+            boss.dropsKey = !keyInSecret;
+            boss.isFloorBoss = true;
             enemies.push(boss);
         }
         const totalEnemies = Math.min(14, 4 + floor);
@@ -113,6 +151,18 @@ export class DungeonPopulator {
             occupied.add(key);
             const kind = this.pickEnemyKind(floor, i);
             enemies.push(this.createEnemy(kind, spot, floor));
+        }
+        if (!hasBoss && enemies.length > 0) {
+            let chief = enemies[0];
+            for (const candidate of enemies) {
+                if (candidate.scoreValue >= chief.scoreValue) {
+                    chief = candidate;
+                }
+            }
+            chief.isFloorBoss = true;
+            chief.hp += 2;
+            chief.maxHp += 2;
+            chief.scoreValue = Math.round(chief.scoreValue * 1.5);
         }
         return enemies;
     }

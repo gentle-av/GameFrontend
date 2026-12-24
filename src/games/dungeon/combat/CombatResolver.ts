@@ -32,6 +32,7 @@ export interface CombatContext {
   onHealCollected?: () => void;
   onSwordCollected?: () => void;
   onShieldCollected?: () => void;
+  onFloorBossDefeated?: (now: number) => void;
 }
 
 export class CombatResolver {
@@ -48,6 +49,9 @@ export class CombatResolver {
       ctx.onFloatingText(enemy.x, enemy.y, `+${enemy.scoreValue}`, '#b8bb26', now);
       if (enemy.dropsKey) {
         this.dropBossLoot(enemy.x, enemy.y, ctx, now);
+      }
+      if (enemy.isFloorBoss) {
+        ctx.onFloorBossDefeated?.(now);
       }
     }
   }

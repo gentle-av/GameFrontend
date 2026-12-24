@@ -14,6 +14,9 @@ export class CombatResolver {
             if (enemy.dropsKey) {
                 this.dropBossLoot(enemy.x, enemy.y, ctx, now);
             }
+            if (enemy.isFloorBoss) {
+                ctx.onFloorBossDefeated?.(now);
+            }
         }
     }
     hitRubble(rubble, ctx, now) {

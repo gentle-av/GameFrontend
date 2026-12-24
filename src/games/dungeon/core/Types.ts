@@ -41,6 +41,14 @@ export interface EnemyEntity {
   lungeX: number;
   lungeY: number;
   dropsKey?: boolean;
+  isFloorBoss?: boolean;
+}
+
+export interface SecretRoomInfo {
+  doorPos: Point;
+  cells: Point[];
+  isOpen: boolean;
+  hasLadderKey: boolean;
 }
 
 export interface DungeonCrate {

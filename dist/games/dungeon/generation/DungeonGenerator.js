@@ -18,8 +18,9 @@ export class DungeonGenerator {
             `${playerStart.x},${playerStart.y}`,
             `${exitPos.x},${exitPos.y}`
         ]);
+        const secretRoom = this.carveSecretRoom(tiles, rooms, floor, occupied);
         const { rubble, gates, gateKeys } = this.placeCorridorObstacles(tiles, rooms, floor, playerStart, exitPos, occupied);
-        const { enemies, items, crates } = this.populator.populate(tiles, rooms, floor, occupied);
+        const { enemies, items, crates } = this.populator.populate(tiles, rooms, floor, occupied, secretRoom);
         return {
             tiles,
             playerStart,
@@ -28,8 +29,93 @@ export class DungeonGenerator {
             items: [...gateKeys, ...items],
             crates,
             rubble,
-            gates
+            gates,
+            secretRoom
         };
+    }
+    carveSecretRoom(tiles, rooms, floor, occupied) {
+        const dirs = [
+            { x: 1, y: 0 },
+            { x: -1, y: 0 },
+            { x: 0, y: 1 },
+            { x: 0, y: -1 }
+        ];
+        const candidateRooms = rooms.slice(1).sort(() => Math.random() - 0.5);
+        for (const room of candidateRooms) {
+            const shuffledDirs = [...dirs].sort(() => Math.random() - 0.5);
+            for (const dir of shuffledDirs) {
+                const wallAnchors = [];
+                if (dir.x === 1) {
+                    for (let y = room.y; y < room.y + room.h; y++) {
+                        wallAnchors.push({ x: room.x + room.w, y });
+                    }
+                }
+                else if (dir.x === -1) {
+                    for (let y = room.y; y < room.y + room.h; y++) {
+                        wallAnchors.push({ x: room.x - 1, y });
+                    }
+                }
+                else if (dir.y === 1) {
+                    for (let x = room.x; x < room.x + room.w; x++) {
+                        wallAnchors.push({ x, y: room.y + room.h });
+                    }
+                }
+                else {
+                    for (let x = room.x; x < room.x + room.w; x++) {
+                        wallAnchors.push({ x, y: room.y - 1 });
+                    }
+                }
+                for (const door of wallAnchors.sort(() => Math.random() - 0.5)) {
+                    if (door.x <= 1 ||
+                        door.x >= this.cols - 2 ||
+                        door.y <= 1 ||
+                        door.y >= this.rows - 2 ||
+                        tiles[door.y][door.x] !== 'WALL') {
+                        continue;
+                    }
+                    const c1 = { x: door.x + dir.x, y: door.y + dir.y };
+                    const perp = { x: dir.y, y: dir.x };
+                    const c2 = { x: c1.x + perp.x, y: c1.y + perp.y };
+                    const c3 = { x: c1.x + dir.x, y: c1.y + dir.y };
+                    const desiredCells = [c1, c2, c3].filter(pt => pt.x > 0 && pt.x < this.cols - 1 && pt.y > 0 && pt.y < this.rows - 1);
+                    if (desiredCells.length < 2) {
+                        continue;
+                    }
+                    const valid = desiredCells.every(cell => {
+                        if (tiles[cell.y][cell.x] !== 'WALL') {
+                            return false;
+                        }
+                        for (let ny = cell.y - 1; ny <= cell.y + 1; ny++) {
+                            for (let nx = cell.x - 1; nx <= cell.x + 1; nx++) {
+                                if (nx === door.x && ny === door.y) {
+                                    continue;
+                                }
+                                const isSecretSelf = desiredCells.some(sc => sc.x === nx && sc.y === ny);
+                                if (!isSecretSelf && tiles[ny]?.[nx] === 'FLOOR') {
+                                    return false;
+                                }
+                            }
+                        }
+                        return true;
+                    });
+                    if (!valid) {
+                        continue;
+                    }
+                    desiredCells.forEach(cell => {
+                        tiles[cell.y][cell.x] = 'FLOOR';
+                    });
+                    occupied.add(`${door.x},${door.y}`);
+                    const hasLadderKey = floor >= 2 && Math.random() < 0.45;
+                    return {
+                        doorPos: door,
+                        cells: desiredCells,
+                        isOpen: false,
+                        hasLadderKey
+                    };
+                }
+            }
+        }
+        return null;
     }
     carveRooms(tiles) {
         const rooms = [];

@@ -432,6 +432,11 @@ export class DungeonModule extends BaseGameModule {
         render: (ctx, size) => {
           itemRenderer.renderCrate(ctx, { id: 1, x: 0, y: 0, hp: 8, maxHp: 12 }, size, 5, 1.2);
         }
+      },
+      {
+        name: 'Тайные комнаты',
+        stats: 'Открываются после победы над главным врагом этажа',
+        description: 'Замурованы в стенах до гибели босса или стража этажа. Внутри может храниться ключ от лестницы, ключ от решётки или редкая добыча.'
       }
     ];
   }
