@@ -1,3 +1,21 @@
+export type HeroClassId = 'KNIGHT' | 'RANGER' | 'DWARF' | 'MAGE';
+
+export interface PlayerState {
+  x: number;
+  y: number;
+  prevX: number;
+  prevY: number;
+  hp: number;
+  maxHp: number;
+  atk: number;
+  def: number;
+  visionRadius: number;
+  heroClass: HeroClassId;
+  hasKey: boolean;
+  gateKeys: number;
+  facingX: number;
+}
+
 export interface Point {
   x: number;
   y: number;
@@ -6,7 +24,7 @@ export type DungeonAction = 'UP' | 'DOWN' | 'LEFT' | 'RIGHT' | 'WAIT';
 export type TileType = 'WALL' | 'FLOOR';
 export type VisibilityState = 'HIDDEN' | 'EXPLORED' | 'VISIBLE';
 export type EnemyKind = 'SLIME' | 'SKELETON' | 'DEMON' | 'MAGE' | 'GHOST' | 'BOSS';
-export type ItemKind = 'POTION' | 'SWORD' | 'SHIELD' | 'KEY' | 'FEAST';
+export type ItemKind = 'POTION' | 'SWORD' | 'SHIELD' | 'KEY' | 'GATE_KEY' | 'FEAST';
 
 export interface PlayerState {
   x: number;
@@ -18,6 +36,7 @@ export interface PlayerState {
   atk: number;
   def: number;
   hasKey: boolean;
+  gateKeys: number;
   facingX: number;
 }
 
@@ -44,6 +63,21 @@ export interface DungeonCrate {
   y: number;
   hp: number;
   maxHp: number;
+}
+
+export interface DungeonRubble {
+  id: number;
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+}
+
+export interface DungeonGate {
+  id: number;
+  x: number;
+  y: number;
+  isOpen: boolean;
 }
 
 export interface DungeonItem {

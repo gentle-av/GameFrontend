@@ -4,8 +4,8 @@ import { CombatResolver } from '../combat/CombatResolver.js';
 import { DungeonGenerator } from '../generation/DungeonGenerator.js';
 export class DungeonWorld {
     constructor(audio = null) {
-        this.cols = 28;
-        this.rows = 18;
+        this.cols = 40;
+        this.rows = 24;
         this.visionRadius = 4.6;
         this.tiles = [];
         this.visibility = [];
@@ -27,6 +27,8 @@ export class DungeonWorld {
         ];
         this.projectiles = [];
         this.crates = [];
+        this.rubble = [];
+        this.gates = [];
         this.audio = null;
         this.audio = audio;
         this.generator = new DungeonGenerator(this.cols, this.rows);
@@ -50,6 +52,7 @@ export class DungeonWorld {
             atk: 4,
             def: 1,
             hasKey: false,
+            gateKeys: 0,
             facingX: 1
         };
     }
@@ -71,11 +74,14 @@ export class DungeonWorld {
         this.enemies = generated.enemies;
         this.items = generated.items;
         this.crates = generated.crates;
+        this.rubble = generated.rubble;
+        this.gates = generated.gates;
         this.player.x = generated.playerStart.x;
         this.player.y = generated.playerStart.y;
         this.player.prevX = generated.playerStart.x;
         this.player.prevY = generated.playerStart.y;
         this.player.hasKey = false;
+        this.player.gateKeys = 0;
         this.playerLunge = { x: 0, y: 0 };
         this.visibility = this.vision.createHiddenGrid(this.cols, this.rows);
         this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.visionRadius);
@@ -131,6 +137,26 @@ export class DungeonWorld {
             this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.visionRadius);
             return true;
         }
+        const targetRubble = this.rubble.find(r => r.x === targetX && r.y === targetY);
+        if (targetRubble) {
+            this.turnCount += 1;
+            this.playerLunge = { x: delta.x * 0.4, y: delta.y * 0.4 };
+            this.combat.hitRubble(targetRubble, this.createCombatContext(), now);
+            this.runEnemyTurns(now);
+            this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.visionRadius);
+            return true;
+        }
+        const targetGate = this.gates.find(g => g.x === targetX && g.y === targetY);
+        if (targetGate) {
+            const opened = this.combat.interactGate(targetGate, this.createCombatContext(), now);
+            if (!opened) {
+                return false;
+            }
+            this.turnCount += 1;
+            this.runEnemyTurns(now);
+            this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.visionRadius);
+            return true;
+        }
         if (!this.isWalkable(targetX, targetY)) {
             return false;
         }
@@ -169,6 +195,8 @@ export class DungeonWorld {
             enemies: this.enemies,
             items: this.items,
             crates: this.crates,
+            rubble: this.rubble,
+            gates: this.gates,
             floor: this.floor,
             addScore: pts => {
                 this.score += pts;
@@ -181,6 +209,12 @@ export class DungeonWorld {
             },
             setCrates: next => {
                 this.crates = next;
+            },
+            setRubble: next => {
+                this.rubble = next;
+            },
+            setGates: next => {
+                this.gates = next;
             },
             onFloatingText: (x, y, text, color, time) => this.addFloatingText(x, y, text, color, time),
             onPlayerDied: () => {
@@ -203,15 +237,28 @@ export class DungeonWorld {
             visibility: this.visibility,
             player: this.player,
             enemies: this.enemies,
+            items: this.items,
             crates: this.crates,
+            rubble: this.rubble,
+            gates: this.gates,
             exitPos: this.exitPos,
             isPlayerDead: () => this.isDead,
             onDamagePlayer: (rawAtk, time) => this.combat.dealDamageToPlayer(rawAtk, combatCtx, time),
-            onSpawnProjectile: proj => this.projectiles.push(proj)
+            onSpawnProjectile: proj => this.projectiles.push(proj),
+            onEnemyCollectItem: (enemy, item, time) => this.combat.applyArtifactToEnemy(enemy, item, combatCtx, time),
+            onEnemyHitCrate: (enemy, crate, time) => this.combat.enemyHitCrate(enemy, crate, combatCtx, time),
+            onEnemyHitRubble: (enemy, rubble, time) => this.combat.enemyHitRubble(enemy, rubble, combatCtx, time),
+            onEnemyInteractGate: (enemy, gate, time) => this.combat.enemyInteractGate(enemy, gate, combatCtx, time)
         }, now);
     }
     getCrates() {
         return this.crates;
+    }
+    getRubble() {
+        return this.rubble;
+    }
+    getGates() {
+        return this.gates;
     }
     isWalkable(x, y) {
         if (x < 0 || x >= this.cols || y < 0 || y >= this.rows) {
@@ -220,6 +267,9 @@ export class DungeonWorld {
         return this.tiles[y][x] === 'FLOOR';
     }
     addFloatingText(x, y, text, color, now) {
+        if (this.visibility[y]?.[x] !== 'VISIBLE') {
+            return;
+        }
         this.floatingTexts.push({
             x,
             y,

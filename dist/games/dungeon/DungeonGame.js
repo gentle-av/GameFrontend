@@ -130,9 +130,10 @@ export class DungeonGame {
         if (currentScore > this.bestScore) {
             this.bestScore = currentScore;
         }
-        const keyTag = player.hasKey ? ' • 🔑' : '';
+        const exitKeyTag = player.hasKey ? ' • 🔑' : '';
+        const gateKeyTag = player.gateKeys > 0 ? ` • 🗝${player.gateKeys}` : '';
         this.hpElement.textContent = `${player.hp}/${player.maxHp}`;
-        this.statsElement.textContent = `⚔${player.atk} 🛡${player.def}${keyTag}`;
+        this.statsElement.textContent = `⚔${player.atk} 🛡${player.def}${gateKeyTag}${exitKeyTag}`;
         this.floorElement.textContent = this.world.getFloor().toString();
         this.scoreElement.textContent = currentScore.toString();
         this.bestScoreElement.textContent = this.bestScore.toString();

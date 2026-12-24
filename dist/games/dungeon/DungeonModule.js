@@ -65,6 +65,7 @@ export class DungeonModule {
                 atk: 4,
                 def: 1,
                 hasKey: true,
+                gateKeys: 0,
                 facingX: 1
             }, { x: 2, y: 3 }, gridSize, 1.1, 0);
         }
@@ -209,6 +210,7 @@ export class DungeonModule {
                         atk: 4,
                         def: 1,
                         hasKey: false,
+                        gateKeys: 0,
                         facingX: 1
                     }, { x: 0, y: 0 }, size, 1.2, 0);
                 }

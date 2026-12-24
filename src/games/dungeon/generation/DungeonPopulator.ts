@@ -136,7 +136,7 @@ export class DungeonPopulator {
       boss.dropsKey = true;
       enemies.push(boss);
     }
-    const totalEnemies = Math.min(8, 2 + floor);
+    const totalEnemies = Math.min(14, 4 + floor);
     for (let i = 0; i < totalEnemies; i++) {
       const room = rooms[1 + (i % Math.max(1, rooms.length - 1))];
       const spot = this.pickFreeCellInRoom(tiles, room, occupied);

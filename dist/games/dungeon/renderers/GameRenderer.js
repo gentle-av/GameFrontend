@@ -30,7 +30,7 @@ export class GameRenderer {
     }
     getDefaultZoom() {
         const isMobileViewport = window.innerWidth <= 920 || window.innerHeight <= 540;
-        return isMobileViewport ? 1.85 : 1.0;
+        return isMobileViewport ? 2.2 : 1.35;
     }
     adjustZoom(factor, reset = false) {
         if (reset) {
@@ -90,6 +90,7 @@ export class GameRenderer {
         const camera = this.getCameraTransform(playerVisualPos);
         const visibility = world.getVisibility();
         const playerPower = player.atk + player.def;
+        const canOpenGates = player.gateKeys > 0 || playerPower >= 8;
         this.ctx.save();
         this.ctx.fillStyle = '#141617';
         this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
@@ -103,6 +104,16 @@ export class GameRenderer {
         world.getCrates().forEach(crate => {
             if (visibility[crate.y][crate.x] !== 'HIDDEN') {
                 this.itemRenderer.renderCrate(this.ctx, crate, this.gridSize, playerPower, phase);
+            }
+        });
+        world.getRubble().forEach(r => {
+            if (visibility[r.y][r.x] !== 'HIDDEN') {
+                this.itemRenderer.renderRubble(this.ctx, r, this.gridSize, playerPower);
+            }
+        });
+        world.getGates().forEach(g => {
+            if (visibility[g.y][g.x] !== 'HIDDEN') {
+                this.itemRenderer.renderGate(this.ctx, g, this.gridSize, canOpenGates);
             }
         });
         world.getItems().forEach(item => {

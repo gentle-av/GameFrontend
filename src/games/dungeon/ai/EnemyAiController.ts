@@ -1,5 +1,8 @@
 import {
   DungeonCrate,
+  DungeonGate,
+  DungeonItem,
+  DungeonRubble,
   EnemyEntity,
   PlayerState,
   Point,
@@ -14,11 +17,18 @@ export interface EnemyTurnContext {
   visibility: VisibilityState[][];
   player: PlayerState;
   enemies: EnemyEntity[];
+  items: DungeonItem[];
   crates: DungeonCrate[];
+  rubble: DungeonRubble[];
+  gates: DungeonGate[];
   exitPos: Point;
   isPlayerDead: () => boolean;
   onDamagePlayer: (rawAtk: number, now: number) => void;
   onSpawnProjectile: (proj: ProjectileEffect) => void;
+  onEnemyCollectItem: (enemy: EnemyEntity, item: DungeonItem, now: number) => void;
+  onEnemyHitCrate: (enemy: EnemyEntity, crate: DungeonCrate, now: number) => void;
+  onEnemyHitRubble: (enemy: EnemyEntity, rubble: DungeonRubble, now: number) => void;
+  onEnemyInteractGate: (enemy: EnemyEntity, gate: DungeonGate, now: number) => boolean;
 }
 
 export class EnemyAiController {
@@ -35,7 +45,11 @@ export class EnemyAiController {
       if (ctx.isPlayerDead()) {
         break;
       }
-      if (ctx.visibility[enemy.y][enemy.x] !== 'VISIBLE') {
+      const isVisible = ctx.visibility[enemy.y][enemy.x] === 'VISIBLE';
+      if (enemy.kind !== 'SLIME' && this.trySeekAndUseArtifacts(enemy, ctx, now)) {
+        continue;
+      }
+      if (!isVisible) {
         if (enemy.kind === 'SLIME' && Math.random() < 0.35) {
           this.moveRandomly(enemy, ctx);
         }
@@ -64,16 +78,55 @@ export class EnemyAiController {
         }
         continue;
       }
-      const aggroRange = enemy.kind === 'SLIME' ? 3.5 : enemy.kind === 'BOSS' ? 5.2 : 4.4;
+      const aggroRange = enemy.kind === 'SLIME' ? 3.5 : enemy.kind === 'BOSS' ? 6.0 : 5.0;
       if (
         dist <= aggroRange &&
         this.vision.hasLineOfSight(ctx.tiles, enemy.x, enemy.y, ctx.player.x, ctx.player.y)
       ) {
-        this.moveTowardPlayer(enemy, false, ctx);
+        this.moveTowardTarget(enemy, { x: ctx.player.x, y: ctx.player.y }, false, ctx, now);
       } else if (enemy.kind === 'SLIME' && Math.random() < 0.4) {
         this.moveRandomly(enemy, ctx);
       }
     }
+  }
+
+  private trySeekAndUseArtifacts(
+    enemy: EnemyEntity,
+    ctx: EnemyTurnContext,
+    now: number
+  ): boolean {
+    const loot = ctx.items.filter(item => item.kind !== 'KEY' && item.kind !== 'GATE_KEY');
+    let bestTarget: Point | null = null;
+    let bestDist = 5.2;
+    for (const item of loot) {
+      if (item.kind === 'POTION' && enemy.hp >= enemy.maxHp) {
+        continue;
+      }
+      const d = Math.hypot(item.x - enemy.x, item.y - enemy.y);
+      if (
+        d < bestDist &&
+        this.vision.hasLineOfSight(ctx.tiles, enemy.x, enemy.y, item.x, item.y)
+      ) {
+        bestDist = d;
+        bestTarget = { x: item.x, y: item.y };
+      }
+    }
+    if (!bestTarget) {
+      for (const crate of ctx.crates) {
+        const d = Math.hypot(crate.x - enemy.x, crate.y - enemy.y);
+        if (
+          d < bestDist &&
+          this.vision.hasLineOfSight(ctx.tiles, enemy.x, enemy.y, crate.x, crate.y)
+        ) {
+          bestDist = d;
+          bestTarget = { x: crate.x, y: crate.y };
+        }
+      }
+    }
+    if (!bestTarget) {
+      return false;
+    }
+    return this.moveTowardTarget(enemy, bestTarget, enemy.kind === 'GHOST', ctx, now);
   }
 
   private processMageTurn(
@@ -95,7 +148,7 @@ export class EnemyAiController {
     const clearShot =
       aligned &&
       hasSight &&
-      this.isProjectilePathClear(enemy.x, enemy.y, ctx.player.x, ctx.player.y, ctx.enemies);
+      this.isProjectilePathClear(enemy.x, enemy.y, ctx.player.x, ctx.player.y, ctx);
     if (clearShot && manhattan >= 2 && manhattan <= 3) {
       if (!canAttack) {
         return false;
@@ -128,8 +181,7 @@ export class EnemyAiController {
         const ry = enemy.y + dir.y;
         const newDist = Math.abs(rx - ctx.player.x) + Math.abs(ry - ctx.player.y);
         if (newDist > 1 && this.canOccupy(rx, ry, false, ctx)) {
-          enemy.x = rx;
-          enemy.y = ry;
+          this.stepEnemyTo(enemy, rx, ry, ctx, now);
           return false;
         }
       }
@@ -141,8 +193,8 @@ export class EnemyAiController {
       ctx.onDamagePlayer(Math.max(1, enemy.atk - 1), now);
       return true;
     }
-    if (dist <= 4.3 && hasSight) {
-      this.moveTowardPlayer(enemy, false, ctx);
+    if (dist <= 4.6 && hasSight) {
+      this.moveTowardTarget(enemy, { x: ctx.player.x, y: ctx.player.y }, false, ctx, now);
     }
     return false;
   }
@@ -165,8 +217,8 @@ export class EnemyAiController {
       ctx.onDamagePlayer(enemy.atk, now);
       return true;
     }
-    if (dist <= 4.1) {
-      this.moveTowardPlayer(enemy, true, ctx);
+    if (dist <= 4.6) {
+      this.moveTowardTarget(enemy, { x: ctx.player.x, y: ctx.player.y }, true, ctx, now);
     }
     return false;
   }
@@ -176,14 +228,20 @@ export class EnemyAiController {
     y0: number,
     x1: number,
     y1: number,
-    enemies: EnemyEntity[]
+    ctx: EnemyTurnContext
   ): boolean {
     const stepX = Math.sign(x1 - x0);
     const stepY = Math.sign(y1 - y0);
     let cx = x0 + stepX;
     let cy = y0 + stepY;
     while (cx !== x1 || cy !== y1) {
-      if (enemies.some(other => other.x === cx && other.y === cy)) {
+      if (ctx.enemies.some(other => other.x === cx && other.y === cy)) {
+        return false;
+      }
+      if (ctx.rubble.some(r => r.x === cx && r.y === cy)) {
+        return false;
+      }
+      if (ctx.gates.some(g => g.x === cx && g.y === cy && !g.isOpen)) {
         return false;
       }
       cx += stepX;
@@ -192,9 +250,15 @@ export class EnemyAiController {
     return true;
   }
 
-  private moveTowardPlayer(enemy: EnemyEntity, phaseWalls: boolean, ctx: EnemyTurnContext): void {
-    const dx = ctx.player.x - enemy.x;
-    const dy = ctx.player.y - enemy.y;
+  private moveTowardTarget(
+    enemy: EnemyEntity,
+    target: Point,
+    phaseWalls: boolean,
+    ctx: EnemyTurnContext,
+    now: number
+  ): boolean {
+    const dx = target.x - enemy.x;
+    const dy = target.y - enemy.y;
     const candidates: Point[] =
       Math.abs(dx) >= Math.abs(dy)
         ? [
@@ -209,10 +273,49 @@ export class EnemyAiController {
       if (step.x === enemy.x && step.y === enemy.y) {
         continue;
       }
+      const crate = ctx.crates.find(c => c.x === step.x && c.y === step.y);
+      if (crate && enemy.kind !== 'SLIME') {
+        enemy.lungeX = (step.x - enemy.x) * 0.35;
+        enemy.lungeY = (step.y - enemy.y) * 0.35;
+        ctx.onEnemyHitCrate(enemy, crate, now);
+        return true;
+      }
+      const rubble = ctx.rubble.find(r => r.x === step.x && r.y === step.y);
+      if (rubble && enemy.kind !== 'SLIME') {
+        enemy.lungeX = (step.x - enemy.x) * 0.35;
+        enemy.lungeY = (step.y - enemy.y) * 0.35;
+        ctx.onEnemyHitRubble(enemy, rubble, now);
+        return true;
+      }
+      const gate = ctx.gates.find(g => g.x === step.x && g.y === step.y && !g.isOpen);
+      if (gate && enemy.kind !== 'SLIME') {
+        if (ctx.onEnemyInteractGate(enemy, gate, now)) {
+          return true;
+        }
+      }
       if (this.canOccupy(step.x, step.y, phaseWalls, ctx)) {
-        enemy.x = step.x;
-        enemy.y = step.y;
-        return;
+        this.stepEnemyTo(enemy, step.x, step.y, ctx, now);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private stepEnemyTo(
+    enemy: EnemyEntity,
+    nx: number,
+    ny: number,
+    ctx: EnemyTurnContext,
+    now: number
+  ): void {
+    enemy.x = nx;
+    enemy.y = ny;
+    if (enemy.kind !== 'SLIME') {
+      const item = ctx.items.find(
+        it => it.x === nx && it.y === ny && it.kind !== 'KEY' && it.kind !== 'GATE_KEY'
+      );
+      if (item) {
+        ctx.onEnemyCollectItem(enemy, item, now);
       }
     }
   }
@@ -243,6 +346,12 @@ export class EnemyAiController {
       return false;
     }
     if (!phaseWalls && ctx.crates.some(crate => crate.x === x && crate.y === y)) {
+      return false;
+    }
+    if (!phaseWalls && ctx.rubble.some(r => r.x === x && r.y === y)) {
+      return false;
+    }
+    if (!phaseWalls && ctx.gates.some(g => g.x === x && g.y === y && !g.isOpen)) {
       return false;
     }
     if (ctx.player.x === x && ctx.player.y === y) {

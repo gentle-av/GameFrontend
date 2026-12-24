@@ -1,4 +1,4 @@
-import { DungeonCrate, DungeonItem } from '../core/Types.js';
+import { DungeonCrate, DungeonGate, DungeonItem, DungeonRubble } from '../core/Types.js';
 
 export class ItemRenderer {
 
@@ -69,9 +69,9 @@ export class ItemRenderer {
       ctx.beginPath();
       ctx.ellipse(cx - radius * 0.12, cy - radius * 0.14, radius * 0.32, radius * 0.16, -0.65, 0, Math.PI * 2);
       ctx.fill();
-    } else if (item.kind === 'KEY') {
-      ctx.strokeStyle = '#fabd2f';
-      ctx.fillStyle = '#fe8019';
+    } else if (item.kind === 'KEY' || item.kind === 'GATE_KEY') {
+      ctx.strokeStyle = item.kind === 'KEY' ? '#fabd2f' : '#8ec07c';
+      ctx.fillStyle = item.kind === 'KEY' ? '#fe8019' : '#689d6a';
       ctx.lineWidth = Math.max(2, gridSize * 0.1);
       ctx.beginPath();
       ctx.arc(cx - radius * 0.35, cy, radius * 0.42, 0, Math.PI * 2);
@@ -111,6 +111,79 @@ export class ItemRenderer {
       ctx.fill();
       ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  public renderRubble(
+    ctx: CanvasRenderingContext2D,
+    rubble: DungeonRubble,
+    gridSize: number,
+    playerPower: number
+  ): void {
+    const pad = gridSize * 0.1;
+    const x = rubble.x * gridSize + pad;
+    const y = rubble.y * gridSize + pad;
+    const w = gridSize - pad * 2;
+    const h = gridSize - pad * 2;
+    const cx = rubble.x * gridSize + gridSize / 2;
+    ctx.save();
+    ctx.fillStyle = '#3c3836';
+    ctx.beginPath();
+    ctx.arc(cx - w * 0.18, y + h * 0.62, w * 0.28, 0, Math.PI * 2);
+    ctx.arc(cx + w * 0.2, y + h * 0.64, w * 0.26, 0, Math.PI * 2);
+    ctx.arc(cx, y + h * 0.36, w * 0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#1d2021';
+    ctx.lineWidth = Math.max(1.2, gridSize * 0.05);
+    ctx.stroke();
+    ctx.fillStyle = '#665c54';
+    ctx.beginPath();
+    ctx.arc(cx - w * 0.06, y + h * 0.32, w * 0.16, 0, Math.PI * 2);
+    ctx.fill();
+    const font = Math.max(9, Math.round(gridSize * 0.26));
+    ctx.font = `800 ${font}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.strokeStyle = '#1d2021';
+    ctx.lineWidth = Math.max(2, gridSize * 0.07);
+    ctx.strokeText(`${rubble.hp}`, cx, y + h * 0.72);
+    ctx.fillStyle = playerPower >= rubble.hp ? '#b8bb26' : '#ebdbb2';
+    ctx.fillText(`${rubble.hp}`, cx, y + h * 0.72);
+    ctx.restore();
+  }
+
+  public renderGate(
+    ctx: CanvasRenderingContext2D,
+    gate: DungeonGate,
+    gridSize: number,
+    canOpen: boolean
+  ): void {
+    const pad = gridSize * 0.08;
+    const x = gate.x * gridSize + pad;
+    const y = gate.y * gridSize + pad;
+    const w = gridSize - pad * 2;
+    const h = gridSize - pad * 2;
+    ctx.save();
+    ctx.fillStyle = 'rgba(20, 22, 23, 0.55)';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = canOpen ? '#fabd2f' : '#ebdbb2';
+    ctx.lineWidth = Math.max(2.2, gridSize * 0.09);
+    ctx.strokeRect(x, y, w, h);
+    for (let i = 1; i <= 3; i++) {
+      const bx = x + (w * i) / 4;
+      ctx.beginPath();
+      ctx.moveTo(bx, y);
+      ctx.lineTo(bx, y + h);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(x, y + h * 0.5);
+    ctx.lineTo(x + w, y + h * 0.5);
+    ctx.stroke();
+    ctx.fillStyle = canOpen ? '#b8bb26' : '#fb4934';
+    ctx.beginPath();
+    ctx.arc(x + w / 2, y + h / 2, gridSize * 0.14, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 

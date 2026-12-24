@@ -1,15 +1,27 @@
-import { DungeonCrate, DungeonItem, EnemyEntity, EnemyKind, PlayerState } from '../core/Types.js';
+import {
+  DungeonCrate,
+  DungeonGate,
+  DungeonItem,
+  DungeonRubble,
+  EnemyEntity,
+  EnemyKind,
+  PlayerState
+} from '../core/Types.js';
 
 export interface CombatContext {
   player: PlayerState;
   enemies: EnemyEntity[];
   items: DungeonItem[];
   crates: DungeonCrate[];
+  rubble: DungeonRubble[];
+  gates: DungeonGate[];
   floor: number;
   addScore: (points: number) => void;
   setEnemies: (enemies: EnemyEntity[]) => void;
   setItems: (items: DungeonItem[]) => void;
   setCrates: (crates: DungeonCrate[]) => void;
+  setRubble: (rubble: DungeonRubble[]) => void;
+  setGates: (gates: DungeonGate[]) => void;
   onFloatingText: (x: number, y: number, text: string, color: string, now: number) => void;
   onPlayerDied: () => void;
   onPlayerDamaged?: () => void;
@@ -38,6 +50,126 @@ export class CombatResolver {
         this.dropBossLoot(enemy.x, enemy.y, ctx, now);
       }
     }
+  }
+
+  public hitRubble(rubble: DungeonRubble, ctx: CombatContext, now: number): void {
+    const power = Math.max(1, ctx.player.atk + ctx.player.def);
+    rubble.hp = Math.max(0, rubble.hp - power);
+    if (rubble.hp > 0) {
+      ctx.onCrateHit?.();
+      ctx.onFloatingText(
+        rubble.x,
+        rubble.y,
+        `ЗАВАЛ -${power} (${rubble.hp}/${rubble.maxHp})`,
+        '#a89984',
+        now
+      );
+      return;
+    }
+    ctx.onCrateBroken?.();
+    ctx.setRubble(ctx.rubble.filter(item => item.id !== rubble.id));
+    const bonusScore = 25 * ctx.floor;
+    ctx.addScore(bonusScore);
+    ctx.onFloatingText(rubble.x, rubble.y, `РАСЧИЩЕНО! +${bonusScore}`, '#b8bb26', now);
+    if (Math.random() < 0.35) {
+      const kind: DungeonItem['kind'] = Math.random() < 0.65 ? 'POTION' : 'SWORD';
+      const filtered = ctx.items.filter(it => !(it.x === rubble.x && it.y === rubble.y));
+      filtered.push({ id: this.nextDropId++, kind, x: rubble.x, y: rubble.y });
+      ctx.setItems(filtered);
+    }
+  }
+
+  public interactGate(gate: DungeonGate, ctx: CombatContext, now: number): boolean {
+    const power = ctx.player.atk + ctx.player.def;
+    if (ctx.player.gateKeys > 0) {
+      ctx.player.gateKeys -= 1;
+      ctx.setGates(ctx.gates.filter(item => item.id !== gate.id));
+      ctx.onKeyCollected?.();
+      ctx.onFloatingText(gate.x, gate.y, 'РЕШЁТКА ОТКРЫТА', '#8ec07c', now);
+      return true;
+    }
+    if (power >= 8) {
+      ctx.setGates(ctx.gates.filter(item => item.id !== gate.id));
+      ctx.onCrateBroken?.();
+      ctx.onFloatingText(gate.x, gate.y, 'РЕШЁТКА ВЫБИТА!', '#fe8019', now);
+      return true;
+    }
+    ctx.onCrateHit?.();
+    ctx.onFloatingText(gate.x, gate.y, 'НУЖЕН КЛЮЧ ОТ РЕШЁТКИ', '#fb4934', now);
+    return false;
+  }
+
+  public applyArtifactToEnemy(
+    enemy: EnemyEntity,
+    item: DungeonItem,
+    ctx: CombatContext,
+    now: number
+  ): void {
+    const remaining = ctx.items.filter(it => it.id !== item.id);
+    ctx.setItems(remaining);
+    if (item.kind === 'POTION') {
+      const healed = Math.min(enemy.maxHp - enemy.hp, 8);
+      enemy.hp += healed;
+      ctx.onFloatingText(enemy.x, enemy.y, `ВРАГ +${healed} HP`, '#fb4934', now);
+    } else if (item.kind === 'FEAST') {
+      enemy.maxHp += 2;
+      const healed = Math.min(enemy.maxHp - enemy.hp, 12);
+      enemy.hp += healed;
+      ctx.onFloatingText(enemy.x, enemy.y, `ВРАГ +2 MAX HP`, '#fb4934', now);
+    } else if (item.kind === 'SWORD') {
+      enemy.atk += 1;
+      ctx.onFloatingText(enemy.x, enemy.y, 'ВРАГ +1 АТК!', '#fe8019', now);
+    } else if (item.kind === 'SHIELD') {
+      enemy.def += 1;
+      const healed = Math.min(enemy.maxHp - enemy.hp, 4);
+      enemy.hp += healed;
+      ctx.onFloatingText(enemy.x, enemy.y, 'ВРАГ +1 ЗАЩ!', '#83a598', now);
+    }
+  }
+
+  public enemyHitCrate(
+    enemy: EnemyEntity,
+    crate: DungeonCrate,
+    ctx: CombatContext,
+    now: number
+  ): void {
+    const power = Math.max(1, enemy.atk + enemy.def);
+    crate.hp = Math.max(0, crate.hp - power);
+    if (crate.hp > 0) {
+      ctx.onFloatingText(crate.x, crate.y, `-${power}`, '#fe8019', now);
+      return;
+    }
+    ctx.setCrates(ctx.crates.filter(item => item.id !== crate.id));
+    ctx.onFloatingText(crate.x, crate.y, 'ВРАГ ВСКРЫЛ ЛАРЁК!', '#fb4934', now);
+    this.spawnCrateLoot(crate.x, crate.y, ctx);
+  }
+
+  public enemyHitRubble(
+    enemy: EnemyEntity,
+    rubble: DungeonRubble,
+    ctx: CombatContext,
+    now: number
+  ): void {
+    const power = Math.max(1, enemy.atk + enemy.def);
+    rubble.hp = Math.max(0, rubble.hp - power);
+    if (rubble.hp <= 0) {
+      ctx.setRubble(ctx.rubble.filter(item => item.id !== rubble.id));
+      ctx.onFloatingText(rubble.x, rubble.y, 'ВРАГ РАЗОБРАЛ ЗАВАЛ', '#a89984', now);
+    }
+  }
+
+  public enemyInteractGate(
+    enemy: EnemyEntity,
+    gate: DungeonGate,
+    ctx: CombatContext,
+    now: number
+  ): boolean {
+    if (enemy.atk + enemy.def >= 6) {
+      ctx.setGates(ctx.gates.filter(item => item.id !== gate.id));
+      ctx.onFloatingText(gate.x, gate.y, 'ВРАГ ВЫБИЛ РЕШЁТКУ!', '#fb4934', now);
+      return true;
+    }
+    return false;
   }
 
   private spawnCrateLoot(x: number, y: number, ctx: CombatContext): void {
@@ -71,7 +203,12 @@ export class CombatResolver {
       ctx.player.hasKey = true;
       ctx.addScore(50 * ctx.floor);
       ctx.onKeyCollected?.();
-      ctx.onFloatingText(x, y, 'КЛЮЧ!', '#fabd2f', now);
+      ctx.onFloatingText(x, y, 'КЛЮЧ ОТ ЛЕСТНИЦЫ!', '#fabd2f', now);
+    } else if (item.kind === 'GATE_KEY') {
+      ctx.player.gateKeys += 1;
+      ctx.addScore(25 * ctx.floor);
+      ctx.onKeyCollected?.();
+      ctx.onFloatingText(x, y, 'КЛЮЧ ОТ РЕШЁТКИ', '#8ec07c', now);
     } else if (item.kind === 'POTION') {
       const healed = Math.min(ctx.player.maxHp - ctx.player.hp, 8);
       ctx.player.hp += healed;
