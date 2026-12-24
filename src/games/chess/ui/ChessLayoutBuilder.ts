@@ -86,7 +86,6 @@ export class ChessLayoutBuilder {
     hud.className = 'chess-hud';
     const eloEl = this.createStatBox(hud, 'Рейтинг / Движок');
     const statusEl = this.createStatBox(hud, 'Статус');
-    const scoreEl = this.createStatBox(hud, 'Очки партии');
     const bestLevelEl = this.createStatBox(hud, 'Прогресс');
     const mainLayout = document.createElement('div');
     mainLayout.className = 'chess-main-layout';
@@ -151,7 +150,6 @@ export class ChessLayoutBuilder {
         newGameButton: newGameBtn,
         eloElement: eloEl,
         statusElement: statusEl,
-        scoreElement: scoreEl,
         bestLevelElement: bestLevelEl,
         movesListElement: movesList,
         analysisPanelElement: analysisPanel,

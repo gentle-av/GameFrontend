@@ -116,7 +116,7 @@
 
 .chess-hud {
   display: grid;
-  grid-template-columns: 1.05fr 1.45fr 0.85fr 0.75fr;
+  grid-template-columns: 1.05fr 1.6fr 0.85fr;
   gap: 6px;
   width: min(100%, 880px);
 }

@@ -1,5 +1,6 @@
 import { ColorUtils } from '../../../core/utils/ColorUtils.js';
 import { BoardOverlayRenderer } from './BoardOverlayRenderer.js';
+import { ChessGameOverOverlay } from './ChessGameOverOverlay.js';
 import { ChessPieceRenderer } from './ChessPieceRenderer.js';
 export class ChessBoardRenderer {
     constructor(canvas) {
@@ -7,6 +8,7 @@ export class ChessBoardRenderer {
         this.boardOffset = 0;
         this.baseDark = { r: 42, g: 40, b: 39 };
         this.baseLight = { r: 94, g: 85, b: 78 };
+        this.gameOverOverlay = new ChessGameOverOverlay();
         this.canvas = canvas;
         const context = canvas.getContext('2d');
         if (!context) {
@@ -49,13 +51,22 @@ export class ChessBoardRenderer {
             rank: flipped ? row : 7 - row
         };
     }
-    render(rules, selected, legalMoves, lastMove, lastMoveQuality, animation, flipped, theme, hintArrows, isAnalysisOrReplay, now) {
+    render(rules, selected, legalMoves, lastMove, lastMoveQuality, animation, flipped, theme, hintArrows, isAnalysisOrReplay, gameOverBanner, now) {
         const size = this.canvas.width;
         const off = this.boardOffset;
         const cell = this.cellSize;
         const tint = ColorUtils.hexToRgb(theme.boardTint);
         const darkCell = ColorUtils.mixRgb(this.baseDark, tint, 0.14);
         const lightCell = ColorUtils.mixRgb(this.baseLight, tint, 0.22);
+        this.ctx.save();
+        if (gameOverBanner && gameOverBanner.tone === 'LOSS') {
+            const shakeElapsed = now - gameOverBanner.startTime;
+            if (shakeElapsed >= 0 && shakeElapsed < 360) {
+                const decay = 1 - shakeElapsed / 360;
+                const amp = cell * 0.14 * decay;
+                this.ctx.translate(Math.cos(shakeElapsed * 0.08) * amp, Math.sin(shakeElapsed * 0.11) * amp);
+            }
+        }
         this.ctx.clearRect(0, 0, size, size);
         this.ctx.fillStyle = ColorUtils.mixRgb({ r: 24, g: 26, b: 27 }, tint, 0.08);
         this.ctx.fillRect(0, 0, size, size);
@@ -81,8 +92,9 @@ export class ChessBoardRenderer {
                 if (checkKing && checkKing.file === file && checkKing.rank === rank) {
                     const cx = x + cell / 2;
                     const cy = y + cell / 2;
-                    const glow = this.ctx.createRadialGradient(cx, cy, cell * 0.08, cx, cy, cell * 0.52);
-                    glow.addColorStop(0, 'rgba(251, 73, 52, 0.85)');
+                    const pulse = 0.85 + Math.sin(now * 0.01) * 0.15;
+                    const glow = this.ctx.createRadialGradient(cx, cy, cell * 0.06, cx, cy, cell * 0.54 * pulse);
+                    glow.addColorStop(0, 'rgba(251, 73, 52, 0.92)');
                     glow.addColorStop(1, 'rgba(251, 73, 52, 0)');
                     this.ctx.fillStyle = glow;
                     this.ctx.fillRect(x, y, Math.ceil(cell), Math.ceil(cell));
@@ -149,6 +161,8 @@ export class ChessBoardRenderer {
         hintArrows.forEach(arrow => {
             this.overlayRenderer.drawHintArrow(this.ctx, arrow, off, cell, flipped);
         });
+        this.gameOverOverlay.render(this.ctx, size, gameOverBanner, now);
+        this.ctx.restore();
     }
     getMoveQualityHighlight(quality) {
         if (quality === 'BLUNDER') {

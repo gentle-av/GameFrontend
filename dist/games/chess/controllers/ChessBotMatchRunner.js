@@ -60,6 +60,27 @@ export class ChessBotMatchRunner {
         this.callbacks.onSyncUi();
         const uciMoves = rules.getUciHistory();
         const evaluated = this.evaluator.evaluate(outcome, playerColor, selectedLevel, unlockedLevel, uciMoves.length, this.scorer.getScore());
+        const title = outcome.status === 'CHECKMATE'
+            ? selectedLevel === TWO_PLAYERS_LEVEL
+                ? `МАТ! ПОБЕДИЛИ ${outcome.winner === 'w' ? 'БЕЛЫЕ' : 'ЧЁРНЫЕ'}`
+                : evaluated.resultCode === 'WIN'
+                    ? 'МАТ! ВЫ ПОБЕДИЛИ'
+                    : 'МАТ! ВЫ ПРОИГРАЛИ'
+            : outcome.status === 'STALEMATE'
+                ? 'НИЧЬЯ • ПАТ'
+                : 'НИЧЬЯ';
+        const bannerSubtitle = evaluated.nextUnlockedLevel > unlockedLevel
+            ? `ОТКРЫТ УРОВЕНЬ ${evaluated.nextUnlockedLevel}`
+            : `ХОДОВ: ${evaluated.movesCount}`;
+        this.callbacks.onGameOverBanner({
+            title,
+            subtitle: bannerSubtitle,
+            tone: evaluated.resultCode,
+            startTime: performance.now()
+        });
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+            navigator.vibrate(evaluated.resultCode === 'WIN' ? [30, 40, 60] : [55, 35, 90]);
+        }
         if (evaluated.nextUnlockedLevel > unlockedLevel) {
             this.callbacks.onLevelUnlocked(evaluated.nextUnlockedLevel);
         }

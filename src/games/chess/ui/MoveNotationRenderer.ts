@@ -127,9 +127,8 @@ export class MoveNotationRenderer {
     btn.className = classes.join(' ');
     btn.textContent = meta && meta.glyph ? `${node.san}${meta.glyph}` : node.san;
     if (evalEntry && meta) {
-      const sign = evalEntry.points > 0 ? '+' : '';
       const bestHint = evalEntry.best_move ? `, лучший: ${evalEntry.best_move}` : '';
-      btn.title = `${meta.label} (${sign}${evalEntry.points} очк., потеря ${evalEntry.cp_loss} cp${bestHint})`;
+      btn.title = `${meta.label} (потеря ${evalEntry.cp_loss} cp${bestHint})`;
     }
     btn.addEventListener('click', () => this.onSelectNode(node.id));
     return btn;

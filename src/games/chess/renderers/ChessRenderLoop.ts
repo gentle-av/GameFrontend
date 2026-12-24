@@ -8,6 +8,7 @@ import { ChessPalette } from '../core/ChessTheme.js';
 import { ChessMove } from '../core/Types.js';
 import { ChessBoardAnimator } from './ChessBoardAnimator.js';
 import { ChessBoardRenderer } from './ChessBoardRenderer.js';
+import { ChessBannerState } from './ChessGameOverOverlay.js';
 
 export interface RenderLoopStateProvider {
   rules: ChessRules;
@@ -19,6 +20,7 @@ export interface RenderLoopStateProvider {
   analysis: ChessAnalysisController;
   getLastMove: () => ChessMove | null;
   getPalette: () => ChessPalette;
+  getGameOverBanner: () => ChessBannerState | null;
 }
 
 export class ChessRenderLoop {
@@ -43,6 +45,7 @@ export class ChessRenderLoop {
         provider.getPalette(),
         provider.analysis.getHintArrows(),
         provider.navigator.isAnalysisOrReplay(),
+        provider.getGameOverBanner(),
         now
       );
       this.rafId = requestAnimationFrame(tick);

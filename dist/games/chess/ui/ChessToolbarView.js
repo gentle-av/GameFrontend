@@ -153,12 +153,8 @@ export class ChessToolbarView {
         this.elements.colorButton.setAttribute('aria-label', fullTitle);
     }
     updateMoveScore(score, delta) {
-        if (delta === null || delta === 0) {
-            this.elements.scoreElement.textContent = `${score}`;
-            return;
-        }
-        const sign = delta > 0 ? `+${delta}` : `${delta}`;
-        this.elements.scoreElement.textContent = `${score} (${sign})`;
+        void score;
+        void delta;
     }
     setStatus(text) {
         this.elements.statusElement.textContent = text;

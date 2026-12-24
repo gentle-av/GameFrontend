@@ -24,6 +24,7 @@ export class ChessMatchController {
         this.currentLevel = 1;
         this.finished = false;
         this.isPaused = false;
+        this.gameOverBanner = null;
         this.renderLoop = new ChessRenderLoop(renderer);
         this.animator = animator;
         this.orientation = orientation;
@@ -66,6 +67,9 @@ export class ChessMatchController {
             onMatchFinished: callbacks.onMatchFinished,
             onFinishedState: () => {
                 this.finished = true;
+            },
+            onGameOverBanner: banner => {
+                this.gameOverBanner = banner;
             }
         });
         this.lifecycle = new ChessMatchLifecycle({
@@ -311,7 +315,8 @@ export class ChessMatchController {
             orientation: this.orientation,
             analysis: this.analysis,
             getLastMove: () => this.lastMove,
-            getPalette: () => this.palette
+            getPalette: () => this.palette,
+            getGameOverBanner: () => this.gameOverBanner
         });
     }
     getUndosRemaining() {

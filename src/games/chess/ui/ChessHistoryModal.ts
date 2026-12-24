@@ -86,7 +86,6 @@ export class ChessHistoryModal {
     const mistakes = stats.mistakes ?? 0;
     const blunders = stats.blunders ?? 0;
     const avgCpl = stats.avg_cp_loss ?? 0;
-    const movePts = stats.total_move_points ?? 0;
     const cards: { label: string; value: string }[] = [];
     if (ratings) {
       cards.push(
@@ -99,7 +98,7 @@ export class ChessHistoryModal {
         label: 'Партий (В/П/Н)',
         value: `${stats.total_games} (${stats.wins}/${stats.losses}/${stats.draws})`
       },
-      { label: 'Очки за точность', value: `${movePts} (ср. потеря ${avgCpl} cp)` },
+      { label: 'Средняя потеря', value: `${avgCpl} cp` },
       { label: 'Точные / Хорошие', value: `${bestMoves} (!) / ${goodMoves}` },
       { label: 'Неточн. / Ошиб. / Зевки', value: `${inaccuracies} / ${mistakes} / ${blunders}` },
       { label: 'Среднее время хода', value: `${avgSec} с (${stats.total_player_moves} ход.)` },
@@ -130,7 +129,8 @@ export class ChessHistoryModal {
     const top = document.createElement('div');
     top.className = 'chess-history-top';
     const badge = document.createElement('span');
-    const resultLabel = item.result === 'WIN' ? 'Победа' : item.result === 'LOSS' ? 'Поражение' : 'Ничья';
+    const resultLabel =
+      item.result === 'WIN' ? 'Победа' : item.result === 'LOSS' ? 'Поражение' : 'Ничья';
     badge.className = `chess-history-badge chess-res-${item.result.toLowerCase()}`;
     badge.textContent = resultLabel;
     const meta = document.createElement('span');
@@ -141,7 +141,7 @@ export class ChessHistoryModal {
         : item.level === TWO_PLAYERS_LEVEL
           ? 'Вдвоём'
           : `Уровень ${item.level}`;
-    meta.textContent = `${levelLabel} • ${item.moves_count} ход. • ${item.score} очк.`;
+    meta.textContent = `${levelLabel} • ${item.moves_count} ход.`;
     const date = document.createElement('span');
     date.className = 'chess-history-date';
     date.textContent = this.formatDate(item.played_at);

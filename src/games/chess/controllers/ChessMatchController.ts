@@ -22,6 +22,7 @@ import {
 import { ChessPvpService } from '../pvp/ChessPvpService.js';
 import { ChessBoardAnimator } from '../renderers/ChessBoardAnimator.js';
 import { ChessBoardRenderer } from '../renderers/ChessBoardRenderer.js';
+import { ChessBannerState } from '../renderers/ChessGameOverOverlay.js';
 import { ChessRenderLoop } from '../renderers/ChessRenderLoop.js';
 import { ChessCapturedView } from '../ui/ChessCapturedView.js';
 import { ChessAnalysisController } from './ChessAnalysisController.js';
@@ -85,6 +86,7 @@ export class ChessMatchController {
   private finished: boolean = false;
   private isPaused: boolean = false;
   private capturedView: ChessCapturedView;
+  private gameOverBanner: ChessBannerState | null = null;
 
   constructor(
     renderer: ChessBoardRenderer,
@@ -142,6 +144,9 @@ export class ChessMatchController {
       onMatchFinished: callbacks.onMatchFinished,
       onFinishedState: () => {
         this.finished = true;
+      },
+      onGameOverBanner: banner => {
+        this.gameOverBanner = banner;
       }
     });
     this.lifecycle = new ChessMatchLifecycle({
@@ -453,7 +458,8 @@ export class ChessMatchController {
       orientation: this.orientation,
       analysis: this.analysis,
       getLastMove: () => this.lastMove,
-      getPalette: () => this.palette
+      getPalette: () => this.palette,
+      getGameOverBanner: () => this.gameOverBanner
     });
   }
 

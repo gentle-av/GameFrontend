@@ -161,7 +161,7 @@ export class ChessMatchLifecycle {
         }
         const score = Math.round(Math.max(0, this.ctx.scorer.getScore()) * 0.5);
         this.ctx.onScoreChanged(score, null);
-        this.ctx.onStatus(`Вы сдались (за ходы: ${score})`);
+        this.ctx.onStatus('Вы сдались');
         this.ctx.onSyncUi();
         this.ctx.onMatchFinished?.(score, unlockedLevel, movesCount);
         void this.ctx.tracker.completeSession('LOSS', score, movesCount, uciMoves.join(' '), this.ctx.rules.getSanHistory().join(' '));

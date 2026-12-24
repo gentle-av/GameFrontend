@@ -32,8 +32,8 @@ export class ChessMatchEvaluator {
                 const winBonus = info.elo + Math.max(50, 300 - movesCount * 3);
                 const score = winBonus + safeMovePoints;
                 const statusText = unlockedNew
-                    ? `Победа (+${score})! Открыт ур. ${nextUnlockedLevel}`
-                    : `Победа над ур. ${selectedLevel}! Счёт: ${score}`;
+                    ? `Победа! Открыт уровень ${nextUnlockedLevel}`
+                    : `Победа над уровнем ${selectedLevel}`;
                 return { resultCode: 'WIN', score, movesCount, nextUnlockedLevel, statusText };
             }
             const score = Math.round(safeMovePoints * 0.5);
@@ -42,14 +42,12 @@ export class ChessMatchEvaluator {
                 score,
                 movesCount,
                 nextUnlockedLevel: unlockedLevel,
-                statusText: `Мат. Вы проиграли (за ходы: ${score})`
+                statusText: 'Мат. Вы проиграли'
             };
         }
         const drawBonus = Math.round(info.elo * 0.35);
         const score = drawBonus + safeMovePoints;
-        const statusText = outcome.status === 'STALEMATE'
-            ? `Ничья (Пат) • Счёт: ${score}`
-            : `Ничья • Счёт: ${score}`;
+        const statusText = outcome.status === 'STALEMATE' ? 'Ничья (Пат)' : 'Ничья';
         return {
             resultCode: 'DRAW',
             score,
