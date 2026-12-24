@@ -1,18 +1,16 @@
-import { PortalMusicPlayer } from '../../core/audio/PortalMusicPlayer.js';
-import { GameModule, GameRuntimeContext } from '../../portal/core/GameModule.js';
+import { BaseGameModule } from '../../portal/core/BaseGameModule.js';
+import { GameRuntimeContext } from '../../portal/core/GameModule.js';
 import { GameHelpModal, HelpEntry } from '../../portal/ui/GameHelpModal.js';
 import { createMusicMuteButton } from '../../portal/ui/MusicMuteButton.js';
 import { BoardRenderer } from './renderers/BoardRenderer.js';
 import { PieceRenderer } from './renderers/PieceRenderer.js';
 import { TetrisGame } from './TetrisGame.js';
 
-export class TetrisModule implements GameModule {
+export class TetrisModule extends BaseGameModule {
   public readonly id = 'tetris';
   public readonly title = 'Тетрис';
-  public readonly available = true;
   private game: TetrisGame | null = null;
   private helpModal: GameHelpModal | null = null;
-  private music: PortalMusicPlayer | null = null;
 
   public renderIcon(container: HTMLElement): void {
     const canvas = document.createElement('canvas');
@@ -111,7 +109,7 @@ export class TetrisModule implements GameModule {
     restartBtn.textContent = 'Играть снова';
     app.append(layout, restartBtn);
     container.appendChild(app);
-    this.music = new PortalMusicPlayer('dungeon_muted');
+    this.music = this.createMusicPlayer();
     this.music.init();
     this.game = new TetrisGame(
       canvas,
@@ -170,10 +168,7 @@ export class TetrisModule implements GameModule {
       this.game.destroy();
       this.game = null;
     }
-    if (this.music) {
-      this.music.destroy();
-      this.music = null;
-    }
+    super.unmount();
     this.helpModal = null;
   }
 

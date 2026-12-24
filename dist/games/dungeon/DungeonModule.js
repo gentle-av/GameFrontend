@@ -1,3 +1,4 @@
+import { BaseGameModule } from '../../portal/core/BaseGameModule.js';
 import { GameHelpModal } from '../../portal/ui/GameHelpModal.js';
 import { DungeonAudio } from './audio/DungeonAudio.js';
 import { HERO_PRESETS } from './core/HeroPresets.js';
@@ -6,14 +7,22 @@ import { DungeonBoardRenderer } from './renderers/DungeonBoardRenderer.js';
 import { EnemyRenderer } from './renderers/EnemyRenderer.js';
 import { ItemRenderer } from './renderers/ItemRenderer.js';
 import { PlayerRenderer } from './renderers/PlayerRenderer.js';
-export class DungeonModule {
+export class DungeonModule extends BaseGameModule {
     constructor() {
+        super(...arguments);
         this.id = 'dungeon';
         this.title = 'Подземелье';
-        this.available = true;
         this.game = null;
         this.helpModal = null;
         this.audio = null;
+    }
+    createMusicPlayer() {
+        return new DungeonAudio({
+            storageKey: 'dungeon_muted',
+            musicDir: './media/levels',
+            tracksEndpoint: '/api/dungeon/tracks',
+            fallbackPrefix: 'level'
+        });
     }
     renderIcon(container) {
         const canvas = document.createElement('canvas');
@@ -159,7 +168,8 @@ export class DungeonModule {
         restartBtn.textContent = 'Играть снова';
         app.append(hud, gameArea, restartBtn);
         container.appendChild(app);
-        this.audio = new DungeonAudio();
+        this.audio = this.createMusicPlayer();
+        this.music = this.audio;
         this.audio.init();
         this.game = new DungeonGame(canvas, hpEl, statsEl, floorEl, scoreEl, bestEl, restartBtn, initialBest, (score, floor) => {
             if (context) {
@@ -230,10 +240,8 @@ export class DungeonModule {
             this.game.destroy();
             this.game = null;
         }
-        if (this.audio) {
-            this.audio.destroy();
-            this.audio = null;
-        }
+        super.unmount();
+        this.audio = null;
         this.helpModal = null;
     }
     createStatBox(parent, label) {

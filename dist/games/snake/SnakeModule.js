@@ -1,4 +1,4 @@
-import { PortalMusicPlayer } from '../../core/audio/PortalMusicPlayer.js';
+import { BaseGameModule } from '../../portal/core/BaseGameModule.js';
 import { GameHelpModal } from '../../portal/ui/GameHelpModal.js';
 import { createMusicMuteButton } from '../../portal/ui/MusicMuteButton.js';
 import { BoardRenderer } from './renderers/BoardRenderer.js';
@@ -6,14 +6,13 @@ import { FoodRenderer } from './renderers/FoodRenderer.js';
 import { SnakeBodyRenderer } from './renderers/SnakeBodyRenderer.js';
 import { SnakeHeadRenderer } from './renderers/SnakeHeadRenderer.js';
 import { SnakeGame } from './SnakeGame.js';
-export class SnakeModule {
+export class SnakeModule extends BaseGameModule {
     constructor() {
+        super(...arguments);
         this.id = 'snake';
         this.title = 'Змейка';
-        this.available = true;
         this.game = null;
         this.helpModal = null;
-        this.music = null;
     }
     renderIcon(container) {
         const canvas = document.createElement('canvas');
@@ -84,7 +83,7 @@ export class SnakeModule {
         restartBtn.textContent = 'Играть снова';
         app.append(hud, gameArea, restartBtn);
         container.appendChild(app);
-        this.music = new PortalMusicPlayer('dungeon_muted');
+        this.music = this.createMusicPlayer();
         this.music.init();
         this.game = new SnakeGame(canvas, scoreEl, bestEl, levelEl, restartBtn, initialBest, (score, level) => {
             this.music?.fadeOut(1.6);
@@ -132,10 +131,7 @@ export class SnakeModule {
             this.game.destroy();
             this.game = null;
         }
-        if (this.music) {
-            this.music.destroy();
-            this.music = null;
-        }
+        super.unmount();
         this.helpModal = null;
     }
     createHelpEntries() {

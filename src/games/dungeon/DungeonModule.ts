@@ -1,4 +1,5 @@
-import { GameModule, GameRuntimeContext } from '../../portal/core/GameModule.js';
+import { BaseGameModule } from '../../portal/core/BaseGameModule.js';
+import { GameRuntimeContext } from '../../portal/core/GameModule.js';
 import { GameHelpModal, HelpEntry } from '../../portal/ui/GameHelpModal.js';
 import { DungeonAudio } from './audio/DungeonAudio.js';
 import { HERO_PRESETS } from './core/HeroPresets.js';
@@ -9,13 +10,21 @@ import { EnemyRenderer } from './renderers/EnemyRenderer.js';
 import { ItemRenderer } from './renderers/ItemRenderer.js';
 import { PlayerRenderer } from './renderers/PlayerRenderer.js';
 
-export class DungeonModule implements GameModule {
+export class DungeonModule extends BaseGameModule {
   public readonly id = 'dungeon';
   public readonly title = 'Подземелье';
-  public readonly available = true;
   private game: DungeonGame | null = null;
   private helpModal: GameHelpModal | null = null;
   private audio: DungeonAudio | null = null;
+
+  protected override createMusicPlayer(): DungeonAudio {
+    return new DungeonAudio({
+      storageKey: 'dungeon_muted',
+      musicDir: './media/levels',
+      tracksEndpoint: '/api/dungeon/tracks',
+      fallbackPrefix: 'level'
+    });
+  }
 
   public renderIcon(container: HTMLElement): void {
     const canvas = document.createElement('canvas');
@@ -201,7 +210,8 @@ export class DungeonModule implements GameModule {
     restartBtn.textContent = 'Играть снова';
     app.append(hud, gameArea, restartBtn);
     container.appendChild(app);
-    this.audio = new DungeonAudio();
+    this.audio = this.createMusicPlayer();
+    this.music = this.audio;
     this.audio.init();
     this.game = new DungeonGame(
       canvas,
@@ -283,10 +293,8 @@ export class DungeonModule implements GameModule {
       this.game.destroy();
       this.game = null;
     }
-    if (this.audio) {
-      this.audio.destroy();
-      this.audio = null;
-    }
+    super.unmount();
+    this.audio = null;
     this.helpModal = null;
   }
 

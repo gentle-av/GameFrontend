@@ -1,6 +1,16 @@
+export interface PortalMusicOptions {
+  storageKey?: string;
+  musicDir?: string;
+  tracksEndpoint?: string;
+  fallbackPrefix?: string;
+  customTracks?: string[];
+}
+
 export class PortalMusicPlayer {
   private readonly storageKey: string;
-  private readonly musicDir: string = './media/levels';
+  private readonly musicDir: string;
+  private readonly tracksEndpoint: string;
+  private readonly fallbackPrefix: string;
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private musicGain: GainNode | null = null;
@@ -15,8 +25,16 @@ export class PortalMusicPlayer {
   private destroyed: boolean = false;
   private loadToken: number = 0;
 
-  constructor(storageKey: string = 'portal_music_muted') {
-    this.storageKey = storageKey;
+  constructor(options: string | PortalMusicOptions = {}) {
+    const config: PortalMusicOptions =
+      typeof options === 'string' ? { storageKey: options } : options;
+    this.storageKey = config.storageKey ?? 'dungeon_muted';
+    this.musicDir = config.musicDir ?? './media/levels';
+    this.tracksEndpoint = config.tracksEndpoint ?? '/api/dungeon/tracks';
+    this.fallbackPrefix = config.fallbackPrefix ?? 'level';
+    if (config.customTracks && config.customTracks.length > 0) {
+      this.musicTracks = [...config.customTracks];
+    }
     this.muted = localStorage.getItem(this.storageKey) === '1';
   }
 
@@ -129,32 +147,34 @@ export class PortalMusicPlayer {
       return this.tracksDiscoveryPromise;
     }
     this.tracksDiscoveryPromise = (async () => {
-      try {
-        const token = localStorage.getItem('arcade_session_id');
-        const headers: Record<string, string> = {};
-        if (token) {
-          headers['Authorization'] = `Bearer ${token}`;
-        }
-        const response = await fetch('/api/dungeon/tracks', {
-          headers,
-          cache: 'no-store'
-        });
-        if (response.ok) {
-          const payload = (await response.json()) as {
-            success?: boolean;
-            data?: { tracks?: string[] };
-          };
-          const list = payload.data?.tracks ?? [];
-          if (list.length > 0) {
-            this.musicTracks = list.map(name => `${this.musicDir}/${encodeURIComponent(name)}`);
-            return;
+      if (this.tracksEndpoint) {
+        try {
+          const token = localStorage.getItem('arcade_session_id');
+          const headers: Record<string, string> = {};
+          if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
           }
+          const response = await fetch(this.tracksEndpoint, {
+            headers,
+            cache: 'no-store'
+          });
+          if (response.ok) {
+            const payload = (await response.json()) as {
+              success?: boolean;
+              data?: { tracks?: string[] };
+            };
+            const list = payload.data?.tracks ?? [];
+            if (list.length > 0) {
+              this.musicTracks = list.map(name => `${this.musicDir}/${encodeURIComponent(name)}`);
+              return;
+            }
+          }
+        } catch {
         }
-      } catch {
       }
       const fallback: string[] = [];
       for (let i = 1; i <= 10; i++) {
-        const url = `${this.musicDir}/level${i}.flac`;
+        const url = `${this.musicDir}/${this.fallbackPrefix}${i}.flac`;
         const controller = new AbortController();
         try {
           const res = await fetch(url, { cache: 'no-store', signal: controller.signal });

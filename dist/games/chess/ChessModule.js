@@ -1,4 +1,4 @@
-import { PortalMusicPlayer } from '../../core/audio/PortalMusicPlayer.js';
+import { BaseGameModule } from '../../portal/core/BaseGameModule.js';
 import { GameHelpModal } from '../../portal/ui/GameHelpModal.js';
 import { createMusicMuteButton } from '../../portal/ui/MusicMuteButton.js';
 import { ChessGame } from './ChessGame.js';
@@ -6,14 +6,13 @@ import { MAX_CHESS_LEVEL } from './core/ChessLevels.js';
 import { CHESS_PALETTES } from './core/ChessTheme.js';
 import { ChessPieceRenderer } from './renderers/ChessPieceRenderer.js';
 import { ChessLayoutBuilder } from './ui/ChessLayoutBuilder.js';
-export class ChessModule {
+export class ChessModule extends BaseGameModule {
     constructor() {
+        super(...arguments);
         this.id = 'chess';
         this.title = 'Шахматы';
-        this.available = true;
         this.game = null;
         this.helpModal = null;
-        this.music = null;
     }
     renderIcon(container) {
         const canvas = document.createElement('canvas');
@@ -46,7 +45,7 @@ export class ChessModule {
     mount(container, context) {
         const initialUnlocked = Math.min(MAX_CHESS_LEVEL, Math.max(1, context?.stats?.user.best_level ?? 1));
         const { root, ui } = ChessLayoutBuilder.build(container);
-        this.music = new PortalMusicPlayer('dungeon_muted');
+        this.music = this.createMusicPlayer();
         this.music.init();
         this.game = new ChessGame(ui, initialUnlocked, (score, unlockedLevel, movesCount) => {
             if (context) {
@@ -94,10 +93,7 @@ export class ChessModule {
             this.game.destroy();
             this.game = null;
         }
-        if (this.music) {
-            this.music.destroy();
-            this.music = null;
-        }
+        super.unmount();
         this.helpModal = null;
     }
     createHelpEntries() {

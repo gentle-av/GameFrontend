@@ -1,5 +1,5 @@
-import { PortalMusicPlayer } from '../../core/audio/PortalMusicPlayer.js';
-import { GameModule, GameRuntimeContext } from '../../portal/core/GameModule.js';
+import { BaseGameModule } from '../../portal/core/BaseGameModule.js';
+import { GameRuntimeContext } from '../../portal/core/GameModule.js';
 import { GameHelpModal, HelpEntry } from '../../portal/ui/GameHelpModal.js';
 import { createMusicMuteButton } from '../../portal/ui/MusicMuteButton.js';
 import { ChessGame } from './ChessGame.js';
@@ -8,13 +8,11 @@ import { CHESS_PALETTES } from './core/ChessTheme.js';
 import { ChessPieceRenderer } from './renderers/ChessPieceRenderer.js';
 import { ChessLayoutBuilder } from './ui/ChessLayoutBuilder.js';
 
-export class ChessModule implements GameModule {
+export class ChessModule extends BaseGameModule {
   public readonly id = 'chess';
   public readonly title = 'Шахматы';
-  public readonly available = true;
   private game: ChessGame | null = null;
   private helpModal: GameHelpModal | null = null;
-  private music: PortalMusicPlayer | null = null;
 
   public renderIcon(container: HTMLElement): void {
     const canvas = document.createElement('canvas');
@@ -66,7 +64,7 @@ export class ChessModule implements GameModule {
       Math.max(1, context?.stats?.user.best_level ?? 1)
     );
     const { root, ui } = ChessLayoutBuilder.build(container);
-    this.music = new PortalMusicPlayer('dungeon_muted');
+    this.music = this.createMusicPlayer();
     this.music.init();
     this.game = new ChessGame(
       ui,
@@ -118,10 +116,7 @@ export class ChessModule implements GameModule {
       this.game.destroy();
       this.game = null;
     }
-    if (this.music) {
-      this.music.destroy();
-      this.music = null;
-    }
+    super.unmount();
     this.helpModal = null;
   }
 

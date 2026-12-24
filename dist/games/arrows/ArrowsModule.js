@@ -1,4 +1,4 @@
-import { PortalMusicPlayer } from '../../core/audio/PortalMusicPlayer.js';
+import { BaseGameModule } from '../../portal/core/BaseGameModule.js';
 import { GameHelpModal } from '../../portal/ui/GameHelpModal.js';
 import { createMusicMuteButton } from '../../portal/ui/MusicMuteButton.js';
 import { ArrowsGame } from './ArrowsGame.js';
@@ -6,14 +6,13 @@ import { ARROW_PALETTES } from './generation/ArrowsGenerator.js';
 import { ArrowBodyRenderer } from './renderers/ArrowBodyRenderer.js';
 import { ArrowsBoardRenderer } from './renderers/ArrowsBoardRenderer.js';
 import { PortalRenderer } from './renderers/PortalRenderer.js';
-export class ArrowsModule {
+export class ArrowsModule extends BaseGameModule {
     constructor() {
+        super(...arguments);
         this.id = 'arrows';
         this.title = 'Стрелки';
-        this.available = true;
         this.game = null;
         this.helpModal = null;
-        this.music = null;
     }
     renderIcon(container) {
         const canvas = document.createElement('canvas');
@@ -104,7 +103,7 @@ export class ArrowsModule {
         restartBtn.textContent = 'Играть снова';
         app.append(hud, gameArea, restartBtn);
         container.appendChild(app);
-        this.music = new PortalMusicPlayer('dungeon_muted');
+        this.music = this.createMusicPlayer();
         this.music.init();
         this.game = new ArrowsGame(canvas, hud, timerStat.box, timerStat.value, livesEl, levelEl, scoreEl, bestEl, restartBtn, initialBest, (score, level, lines) => {
             this.music?.fadeOut(1.6);
@@ -152,10 +151,7 @@ export class ArrowsModule {
             this.game.destroy();
             this.game = null;
         }
-        if (this.music) {
-            this.music.destroy();
-            this.music = null;
-        }
+        super.unmount();
         this.helpModal = null;
     }
     createStatBox(parent, label) {
