@@ -2,7 +2,7 @@ import { ArrowsWorld } from './core/ArrowsWorld.js';
 import { InputController } from './input/InputController.js';
 import { ArrowsGameRenderer } from './renderers/ArrowsGameRenderer.js';
 export class ArrowsGame {
-    constructor(canvas, hudElement, timerBoxElement, timerElement, livesElement, levelElement, scoreElement, bestScoreElement, restartButton, initialBestScore = 0, onGameOver) {
+    constructor(canvas, hudElement, timerBoxElement, timerElement, livesElement, levelElement, scoreElement, bestScoreElement, restartButton, initialBestScore = 0, onGameOver, onLevelStart) {
         this.bestScore = 0;
         this.inputController = null;
         this.rafId = null;
@@ -22,6 +22,7 @@ export class ArrowsGame {
         this.restartButton = restartButton;
         this.bestScore = initialBestScore;
         this.onGameOverCallback = onGameOver;
+        this.onLevelStartCallback = onLevelStart;
         this.world = new ArrowsWorld();
         this.renderer = new ArrowsGameRenderer(canvas);
         this.inputController = new InputController(canvas, (normX, normY) => this.handleTap(normX, normY), () => {
@@ -54,6 +55,7 @@ export class ArrowsGame {
         this.deathStartTime = 0;
         this.restartButton.classList.add('hidden');
         this.updateHud();
+        this.onLevelStartCallback?.(true);
         this.startLoop();
     }
     startLoop() {
@@ -80,6 +82,7 @@ export class ArrowsGame {
             }
             else if (status.leveledUp) {
                 this.updateHud();
+                this.onLevelStartCallback?.(false);
             }
             else if (this.world.isTimedLevel()) {
                 const sec = this.world.getTimeLeftSeconds();

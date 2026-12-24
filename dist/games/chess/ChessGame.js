@@ -16,6 +16,7 @@ import { ChessHistoryModal } from './ui/ChessHistoryModal.js';
 import { ChessToolbarView } from './ui/ChessToolbarView.js';
 import { MoveNotationRenderer } from './ui/MoveNotationRenderer.js';
 export class ChessGame {
+    setOnTrackChange(cb) { this.onTrackChange = cb; }
     constructor(ui, initialUnlockedLevel = 1, onMatchFinished) {
         this.playerColor = 'w';
         this.selectedLevel = 1;
@@ -78,7 +79,10 @@ export class ChessGame {
             onPuzzleToggle: () => this.togglePuzzleMode(),
             onPuzzlePhaseChange: phase => this.changePuzzlePhase(phase),
             onPuzzleRetry: () => this.match.retryCurrentPuzzle(),
-            onPuzzleNext: () => void this.match.loadNextPuzzle(),
+            onPuzzleNext: () => {
+                this.onTrackChange?.();
+                void this.match.loadNextPuzzle();
+            },
             onPvpSwitch: () => this.handlePvpSwitch(),
             onTwoPlayersToggle: () => this.toggleTwoPlayersMode(),
             onColorToggle: () => this.togglePlayerColor(),
@@ -226,6 +230,7 @@ export class ChessGame {
     }
     startNewMatch(abandonPrevious = true) {
         this.historyModal.close();
+        this.onTrackChange?.();
         if (this.selectedLevel === PUZZLE_TRAINING_LEVEL) {
             this.startPuzzleMode();
             return;

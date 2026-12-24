@@ -4,7 +4,7 @@ import { Tetromino } from './core/Tetromino.js';
 import { InputController } from './input/InputController.js';
 import { GameRenderer } from './renderers/GameRenderer.js';
 export class TetrisGame {
-    constructor(canvas, nextCanvas, scoreElement, bestScoreElement, levelElement, linesElement, restartButton, initialBestScore = 0, onGameOver) {
+    constructor(canvas, nextCanvas, scoreElement, bestScoreElement, levelElement, linesElement, restartButton, initialBestScore = 0, onGameOver, onLevelStart) {
         this.bestScore = 0;
         this.inputController = null;
         this.activePiece = null;
@@ -33,6 +33,7 @@ export class TetrisGame {
         this.restartButton = restartButton;
         this.bestScore = initialBestScore;
         this.onGameOverCallback = onGameOver;
+        this.onLevelStartCallback = onLevelStart;
         this.board = new Board();
         this.levelManager = new LevelManager();
         this.renderer = new GameRenderer(canvas, nextCanvas);
@@ -81,6 +82,7 @@ export class TetrisGame {
         this.nextType = this.levelManager.nextPieceType();
         this.spawnNextPiece();
         this.updateHud();
+        this.onLevelStartCallback?.(true);
         this.startLoop();
     }
     startLoop() {
@@ -178,12 +180,16 @@ export class TetrisGame {
         this.spawnNextPiece();
     }
     finishLineClear(now) {
+        const prevLevel = this.levelManager.getLevel();
         const count = this.clearingLines.length;
         this.board.removeLines(this.clearingLines.map(line => line.y));
         this.addScore(this.levelManager.addClearedLines(count));
         this.clearingLines = [];
         this.lastDropTime = now;
         this.updateHud();
+        if (this.levelManager.getLevel() > prevLevel) {
+            this.onLevelStartCallback?.(false);
+        }
         this.spawnNextPiece();
     }
     spawnNextPiece() {

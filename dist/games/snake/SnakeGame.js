@@ -5,7 +5,7 @@ import { InputController } from './input/InputController.js';
 import { LevelManager } from './core/LevelManager.js';
 import { Snake } from './core/Snake.js';
 export class SnakeGame {
-    constructor(canvas, scoreElement, bestScoreElement, levelElement, restartButton, initialBestScore = 0, onGameOver) {
+    constructor(canvas, scoreElement, bestScoreElement, levelElement, restartButton, initialBestScore = 0, onGameOver, onLevelStart) {
         this.tileCount = 20;
         this.gridSize = 20;
         this.bestScore = 0;
@@ -26,6 +26,7 @@ export class SnakeGame {
         this.restartButton = restartButton;
         this.bestScore = initialBestScore;
         this.onGameOverCallback = onGameOver;
+        this.onLevelStartCallback = onLevelStart;
         this.snake = new Snake();
         this.food = new Food(this.tileCount);
         this.levelManager = new LevelManager();
@@ -74,6 +75,7 @@ export class SnakeGame {
         this.restartButton.classList.add('hidden');
         this.food.spawn(this.snake, this.obstacles);
         this.updateHud();
+        this.onLevelStartCallback?.(true);
         this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), this.lastProgress, 0, this.levelManager.getLevel(), this.obstacles, null, this.score);
         this.startLoop();
     }
@@ -142,6 +144,7 @@ export class SnakeGame {
         if (this.snake.getLength() + 1 > this.levelManager.getMaxSnakeLength()) {
             this.snake.trimToInitialLength();
             this.levelManager.nextLevel();
+            this.onLevelStartCallback?.(false);
         }
         this.food.spawn(this.snake, this.obstacles);
         this.updateHud();

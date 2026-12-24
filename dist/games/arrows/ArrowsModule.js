@@ -1,4 +1,6 @@
+import { PortalMusicPlayer } from '../../core/audio/PortalMusicPlayer.js';
 import { GameHelpModal } from '../../portal/ui/GameHelpModal.js';
+import { createMusicMuteButton } from '../../portal/ui/MusicMuteButton.js';
 import { ArrowsGame } from './ArrowsGame.js';
 import { ARROW_PALETTES } from './generation/ArrowsGenerator.js';
 import { ArrowBodyRenderer } from './renderers/ArrowBodyRenderer.js';
@@ -11,6 +13,7 @@ export class ArrowsModule {
         this.available = true;
         this.game = null;
         this.helpModal = null;
+        this.music = null;
     }
     renderIcon(container) {
         const canvas = document.createElement('canvas');
@@ -101,7 +104,10 @@ export class ArrowsModule {
         restartBtn.textContent = 'Играть снова';
         app.append(hud, gameArea, restartBtn);
         container.appendChild(app);
+        this.music = new PortalMusicPlayer('dungeon_muted');
+        this.music.init();
         this.game = new ArrowsGame(canvas, hud, timerStat.box, timerStat.value, livesEl, levelEl, scoreEl, bestEl, restartBtn, initialBest, (score, level, lines) => {
+            this.music?.fadeOut(1.6);
             if (context) {
                 void context.onGameOver({ score, level, lines }).then(updated => {
                     if (updated && this.game) {
@@ -109,7 +115,13 @@ export class ArrowsModule {
                     }
                 });
             }
+        }, isNewRun => {
+            if (isNewRun) {
+                this.music?.resetHistory();
+            }
+            void this.music?.playNextTrack(1.0);
         });
+        const muteBtn = createMusicMuteButton(this.music);
         const infoBtn = document.createElement('button');
         infoBtn.type = 'button';
         infoBtn.className = 'game-modal-action-btn';
@@ -118,6 +130,7 @@ export class ArrowsModule {
         infoBtn.textContent = '?';
         this.helpModal = new GameHelpModal(app, 'Правила: Стрелки', this.createHelpEntries(), isOpen => {
             this.game?.setPaused(isOpen);
+            this.music?.setPaused(isOpen);
             infoBtn.classList.toggle('active', isOpen);
         });
         infoBtn.addEventListener('click', () => {
@@ -130,7 +143,7 @@ export class ArrowsModule {
         });
         const extraActions = document.getElementById('game-modal-extra-actions');
         if (extraActions) {
-            extraActions.appendChild(infoBtn);
+            extraActions.append(muteBtn, infoBtn);
         }
         this.game.start();
     }
@@ -138,6 +151,10 @@ export class ArrowsModule {
         if (this.game) {
             this.game.destroy();
             this.game = null;
+        }
+        if (this.music) {
+            this.music.destroy();
+            this.music = null;
         }
         this.helpModal = null;
     }

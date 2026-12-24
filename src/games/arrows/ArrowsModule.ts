@@ -1,5 +1,7 @@
+import { PortalMusicPlayer } from '../../core/audio/PortalMusicPlayer.js';
 import { GameModule, GameRuntimeContext } from '../../portal/core/GameModule.js';
 import { GameHelpModal, HelpEntry } from '../../portal/ui/GameHelpModal.js';
+import { createMusicMuteButton } from '../../portal/ui/MusicMuteButton.js';
 import { ArrowsGame } from './ArrowsGame.js';
 import { ArrowEntity } from './core/Types.js';
 import { ARROW_PALETTES } from './generation/ArrowsGenerator.js';
@@ -13,6 +15,7 @@ export class ArrowsModule implements GameModule {
   public readonly available = true;
   private game: ArrowsGame | null = null;
   private helpModal: GameHelpModal | null = null;
+  private music: PortalMusicPlayer | null = null;
 
   public renderIcon(container: HTMLElement): void {
     const canvas = document.createElement('canvas');
@@ -104,6 +107,8 @@ export class ArrowsModule implements GameModule {
     restartBtn.textContent = 'Играть снова';
     app.append(hud, gameArea, restartBtn);
     container.appendChild(app);
+    this.music = new PortalMusicPlayer('dungeon_muted');
+    this.music.init();
     this.game = new ArrowsGame(
       canvas,
       hud,
@@ -116,6 +121,7 @@ export class ArrowsModule implements GameModule {
       restartBtn,
       initialBest,
       (score, level, lines) => {
+        this.music?.fadeOut(1.6);
         if (context) {
           void context.onGameOver({ score, level, lines }).then(updated => {
             if (updated && this.game) {
@@ -123,8 +129,15 @@ export class ArrowsModule implements GameModule {
             }
           });
         }
+      },
+      isNewRun => {
+        if (isNewRun) {
+          this.music?.resetHistory();
+        }
+        void this.music?.playNextTrack(1.0);
       }
     );
+    const muteBtn = createMusicMuteButton(this.music);
     const infoBtn = document.createElement('button');
     infoBtn.type = 'button';
     infoBtn.className = 'game-modal-action-btn';
@@ -133,6 +146,7 @@ export class ArrowsModule implements GameModule {
     infoBtn.textContent = '?';
     this.helpModal = new GameHelpModal(app, 'Правила: Стрелки', this.createHelpEntries(), isOpen => {
       this.game?.setPaused(isOpen);
+      this.music?.setPaused(isOpen);
       infoBtn.classList.toggle('active', isOpen);
     });
     infoBtn.addEventListener('click', () => {
@@ -144,7 +158,7 @@ export class ArrowsModule implements GameModule {
     });
     const extraActions = document.getElementById('game-modal-extra-actions');
     if (extraActions) {
-      extraActions.appendChild(infoBtn);
+      extraActions.append(muteBtn, infoBtn);
     }
     this.game.start();
   }
@@ -153,6 +167,10 @@ export class ArrowsModule implements GameModule {
     if (this.game) {
       this.game.destroy();
       this.game = null;
+    }
+    if (this.music) {
+      this.music.destroy();
+      this.music = null;
     }
     this.helpModal = null;
   }

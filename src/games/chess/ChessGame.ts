@@ -58,6 +58,8 @@ export class ChessGame {
   private currentUserId: number = 0;
   private pvpUnsubscribe: (() => void) | null = null;
   private hintHideTimer: number | null = null;
+  private onTrackChange?: () => void;
+  public setOnTrackChange(cb: () => void): void { this.onTrackChange = cb; }
 
   constructor(
     ui: ChessUiElements,
@@ -142,7 +144,10 @@ export class ChessGame {
       onPuzzleToggle: () => this.togglePuzzleMode(),
       onPuzzlePhaseChange: phase => this.changePuzzlePhase(phase),
       onPuzzleRetry: () => this.match.retryCurrentPuzzle(),
-      onPuzzleNext: () => void this.match.loadNextPuzzle(),
+      onPuzzleNext: () => {
+        this.onTrackChange?.();
+        void this.match.loadNextPuzzle();
+      },
       onPvpSwitch: () => this.handlePvpSwitch(),
       onTwoPlayersToggle: () => this.toggleTwoPlayersMode(),
       onColorToggle: () => this.togglePlayerColor(),
@@ -328,6 +333,7 @@ export class ChessGame {
 
   public startNewMatch(abandonPrevious: boolean = true): void {
     this.historyModal.close();
+    this.onTrackChange?.();
     if (this.selectedLevel === PUZZLE_TRAINING_LEVEL) {
       this.startPuzzleMode();
       return;

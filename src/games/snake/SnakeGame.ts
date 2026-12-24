@@ -18,7 +18,6 @@ export class SnakeGame {
   private bestScoreElement: HTMLElement;
   private levelElement: HTMLElement;
   private restartButton: HTMLButtonElement;
-  private onGameOverCallback?: (score: number, level: number) => void;
   private bestScore: number = 0;
   private obstacles: Point[] = [];
   private score: number = 0;
@@ -31,6 +30,8 @@ export class SnakeGame {
   private readonly deathDurationMs: number = 5000;
   private inputController: InputController | null = null;
   private isPaused: boolean = false;
+  private onGameOverCallback?: (score: number, level: number) => void;
+  private onLevelStartCallback?: (isNewRun: boolean) => void;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -39,7 +40,8 @@ export class SnakeGame {
     levelElement: HTMLElement,
     restartButton: HTMLButtonElement,
     initialBestScore: number = 0,
-    onGameOver?: (score: number, level: number) => void
+    onGameOver?: (score: number, level: number) => void,
+    onLevelStart?: (isNewRun: boolean) => void
   ) {
     this.scoreElement = scoreElement;
     this.bestScoreElement = bestScoreElement;
@@ -47,6 +49,7 @@ export class SnakeGame {
     this.restartButton = restartButton;
     this.bestScore = initialBestScore;
     this.onGameOverCallback = onGameOver;
+    this.onLevelStartCallback = onLevelStart;
     this.snake = new Snake();
     this.food = new Food(this.tileCount);
     this.levelManager = new LevelManager();
@@ -103,6 +106,7 @@ export class SnakeGame {
     this.restartButton.classList.add('hidden');
     this.food.spawn(this.snake, this.obstacles);
     this.updateHud();
+    this.onLevelStartCallback?.(true);
     this.renderer.render(
       this.snake,
       this.food,
@@ -207,6 +211,7 @@ export class SnakeGame {
     if (this.snake.getLength() + 1 > this.levelManager.getMaxSnakeLength()) {
       this.snake.trimToInitialLength();
       this.levelManager.nextLevel();
+      this.onLevelStartCallback?.(false);
     }
     this.food.spawn(this.snake, this.obstacles);
     this.updateHud();

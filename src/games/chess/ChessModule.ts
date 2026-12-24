@@ -1,5 +1,7 @@
+import { PortalMusicPlayer } from '../../core/audio/PortalMusicPlayer.js';
 import { GameModule, GameRuntimeContext } from '../../portal/core/GameModule.js';
 import { GameHelpModal, HelpEntry } from '../../portal/ui/GameHelpModal.js';
+import { createMusicMuteButton } from '../../portal/ui/MusicMuteButton.js';
 import { ChessGame } from './ChessGame.js';
 import { MAX_CHESS_LEVEL } from './core/ChessLevels.js';
 import { CHESS_PALETTES } from './core/ChessTheme.js';
@@ -12,6 +14,7 @@ export class ChessModule implements GameModule {
   public readonly available = true;
   private game: ChessGame | null = null;
   private helpModal: GameHelpModal | null = null;
+  private music: PortalMusicPlayer | null = null;
 
   public renderIcon(container: HTMLElement): void {
     const canvas = document.createElement('canvas');
@@ -63,6 +66,8 @@ export class ChessModule implements GameModule {
       Math.max(1, context?.stats?.user.best_level ?? 1)
     );
     const { root, ui } = ChessLayoutBuilder.build(container);
+    this.music = new PortalMusicPlayer('dungeon_muted');
+    this.music.init();
     this.game = new ChessGame(
       ui,
       initialUnlocked,
@@ -78,6 +83,10 @@ export class ChessModule implements GameModule {
         }
       }
     );
+    this.game.setOnTrackChange(() => {
+      void this.music?.playNextTrack(1.0);
+    });
+    const muteBtn = createMusicMuteButton(this.music);
     const infoBtn = document.createElement('button');
     infoBtn.type = 'button';
     infoBtn.className = 'game-modal-action-btn';
@@ -86,6 +95,7 @@ export class ChessModule implements GameModule {
     infoBtn.textContent = '?';
     this.helpModal = new GameHelpModal(root, 'Шахматы: Прокачка', this.createHelpEntries(), isOpen => {
       this.game?.setPaused(isOpen);
+      this.music?.setPaused(isOpen);
       infoBtn.classList.toggle('active', isOpen);
     });
     infoBtn.addEventListener('click', () => {
@@ -97,8 +107,9 @@ export class ChessModule implements GameModule {
     });
     const extraActions = document.getElementById('game-modal-extra-actions');
     if (extraActions) {
-      extraActions.appendChild(infoBtn);
+      extraActions.append(muteBtn, infoBtn);
     }
+    void this.music.playNextTrack(1.0);
     this.game.bindPvp(context?.pvpService, context?.currentUserId, context?.pendingPvpMatchId);
   }
 
@@ -106,6 +117,10 @@ export class ChessModule implements GameModule {
     if (this.game) {
       this.game.destroy();
       this.game = null;
+    }
+    if (this.music) {
+      this.music.destroy();
+      this.music = null;
     }
     this.helpModal = null;
   }

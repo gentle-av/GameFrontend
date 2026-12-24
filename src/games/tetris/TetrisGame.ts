@@ -14,7 +14,6 @@ export class TetrisGame {
   private levelElement: HTMLElement;
   private linesElement: HTMLElement;
   private restartButton: HTMLButtonElement;
-  private onGameOverCallback?: (score: number, level: number, lines: number) => void;
   private bestScore: number = 0;
   private inputController: InputController | null = null;
   private activePiece: Tetromino | null = null;
@@ -36,6 +35,8 @@ export class TetrisGame {
   private rotationAnimFrom: number = 0;
   private readonly rotationAnimDurationMs: number = 140;
   private isPaused: boolean = false;
+  private onGameOverCallback?: (score: number, level: number, lines: number) => void;
+  private onLevelStartCallback?: (isNewRun: boolean) => void;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -46,7 +47,8 @@ export class TetrisGame {
     linesElement: HTMLElement,
     restartButton: HTMLButtonElement,
     initialBestScore: number = 0,
-    onGameOver?: (score: number, level: number, lines: number) => void
+    onGameOver?: (score: number, level: number, lines: number) => void,
+    onLevelStart?: (isNewRun: boolean) => void
   ) {
     this.scoreElement = scoreElement;
     this.bestScoreElement = bestScoreElement;
@@ -55,6 +57,7 @@ export class TetrisGame {
     this.restartButton = restartButton;
     this.bestScore = initialBestScore;
     this.onGameOverCallback = onGameOver;
+    this.onLevelStartCallback = onLevelStart;
     this.board = new Board();
     this.levelManager = new LevelManager();
     this.renderer = new GameRenderer(canvas, nextCanvas);
@@ -107,6 +110,7 @@ export class TetrisGame {
     this.nextType = this.levelManager.nextPieceType();
     this.spawnNextPiece();
     this.updateHud();
+    this.onLevelStartCallback?.(true);
     this.startLoop();
   }
 
@@ -245,12 +249,16 @@ export class TetrisGame {
   }
 
   private finishLineClear(now: number): void {
+    const prevLevel = this.levelManager.getLevel();
     const count = this.clearingLines.length;
     this.board.removeLines(this.clearingLines.map(line => line.y));
     this.addScore(this.levelManager.addClearedLines(count));
     this.clearingLines = [];
     this.lastDropTime = now;
     this.updateHud();
+    if (this.levelManager.getLevel() > prevLevel) {
+      this.onLevelStartCallback?.(false);
+    }
     this.spawnNextPiece();
   }
 

@@ -23,6 +23,7 @@ export class ArrowsGame {
   private deathStartTime: number = 0;
   private readonly deathDurationMs: number = 4200;
   private isPaused: boolean = false;
+  private onLevelStartCallback?: (isNewRun: boolean) => void;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -35,7 +36,8 @@ export class ArrowsGame {
     bestScoreElement: HTMLElement,
     restartButton: HTMLButtonElement,
     initialBestScore: number = 0,
-    onGameOver?: (score: number, level: number, lines: number) => void
+    onGameOver?: (score: number, level: number, lines: number) => void,
+    onLevelStart?: (isNewRun: boolean) => void
   ) {
     this.canvas = canvas;
     this.hudElement = hudElement;
@@ -48,6 +50,7 @@ export class ArrowsGame {
     this.restartButton = restartButton;
     this.bestScore = initialBestScore;
     this.onGameOverCallback = onGameOver;
+    this.onLevelStartCallback = onLevelStart;
     this.world = new ArrowsWorld();
     this.renderer = new ArrowsGameRenderer(canvas);
     this.inputController = new InputController(
@@ -88,6 +91,7 @@ export class ArrowsGame {
     this.deathStartTime = 0;
     this.restartButton.classList.add('hidden');
     this.updateHud();
+    this.onLevelStartCallback?.(true);
     this.startLoop();
   }
 
@@ -119,6 +123,7 @@ export class ArrowsGame {
         this.updateHud();
       } else if (status.leveledUp) {
         this.updateHud();
+        this.onLevelStartCallback?.(false);
       } else if (this.world.isTimedLevel()) {
         const sec = this.world.getTimeLeftSeconds();
         if (sec !== this.lastShownSecond) {

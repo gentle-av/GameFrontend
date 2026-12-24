@@ -1,5 +1,7 @@
-import { GameHelpModal, HelpEntry } from '../../portal/ui/GameHelpModal.js';
+import { PortalMusicPlayer } from '../../core/audio/PortalMusicPlayer.js';
 import { GameModule, GameRuntimeContext } from '../../portal/core/GameModule.js';
+import { GameHelpModal, HelpEntry } from '../../portal/ui/GameHelpModal.js';
+import { createMusicMuteButton } from '../../portal/ui/MusicMuteButton.js';
 import { LevelPalette, Point } from './core/Types.js';
 import { BoardRenderer } from './renderers/BoardRenderer.js';
 import { FoodRenderer } from './renderers/FoodRenderer.js';
@@ -13,6 +15,7 @@ export class SnakeModule implements GameModule {
   public readonly available = true;
   private game: SnakeGame | null = null;
   private helpModal: GameHelpModal | null = null;
+  private music: PortalMusicPlayer | null = null;
 
   public renderIcon(container: HTMLElement): void {
     const canvas = document.createElement('canvas');
@@ -95,6 +98,8 @@ export class SnakeModule implements GameModule {
     restartBtn.textContent = 'Играть снова';
     app.append(hud, gameArea, restartBtn);
     container.appendChild(app);
+    this.music = new PortalMusicPlayer('dungeon_muted');
+    this.music.init();
     this.game = new SnakeGame(
       canvas,
       scoreEl,
@@ -103,6 +108,7 @@ export class SnakeModule implements GameModule {
       restartBtn,
       initialBest,
       (score, level) => {
+        this.music?.fadeOut(1.6);
         if (context) {
           void context.onGameOver({ score, level }).then(updated => {
             if (updated && this.game) {
@@ -110,8 +116,15 @@ export class SnakeModule implements GameModule {
             }
           });
         }
+      },
+      isNewRun => {
+        if (isNewRun) {
+          this.music?.resetHistory();
+        }
+        void this.music?.playNextTrack(1.0);
       }
     );
+    const muteBtn = createMusicMuteButton(this.music);
     const infoBtn = document.createElement('button');
     infoBtn.type = 'button';
     infoBtn.className = 'game-modal-action-btn';
@@ -120,6 +133,7 @@ export class SnakeModule implements GameModule {
     infoBtn.textContent = '?';
     this.helpModal = new GameHelpModal(app, 'Правила: Змейка', this.createHelpEntries(), isOpen => {
       this.game?.setPaused(isOpen);
+      this.music?.setPaused(isOpen);
       infoBtn.classList.toggle('active', isOpen);
     });
     infoBtn.addEventListener('click', () => {
@@ -131,7 +145,7 @@ export class SnakeModule implements GameModule {
     });
     const extraActions = document.getElementById('game-modal-extra-actions');
     if (extraActions) {
-      extraActions.appendChild(infoBtn);
+      extraActions.append(muteBtn, infoBtn);
     }
     this.game.start();
   }
@@ -140,6 +154,10 @@ export class SnakeModule implements GameModule {
     if (this.game) {
       this.game.destroy();
       this.game = null;
+    }
+    if (this.music) {
+      this.music.destroy();
+      this.music = null;
     }
     this.helpModal = null;
   }
