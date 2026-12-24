@@ -1,7 +1,8 @@
 import { GameModule, GameRuntimeContext } from '../../portal/core/GameModule.js';
 import { GameHelpModal, HelpEntry } from '../../portal/ui/GameHelpModal.js';
 import { DungeonAudio } from './audio/DungeonAudio.js';
-import { EnemyKind, ItemKind, TileType, VisibilityState } from './core/Types.js';
+import { HERO_PRESETS } from './core/HeroPresets.js';
+import { EnemyKind, HeroClassId, ItemKind, TileType, VisibilityState } from './core/Types.js';
 import { DungeonGame } from './DungeonGame.js';
 import { DungeonBoardRenderer } from './renderers/DungeonBoardRenderer.js';
 import { EnemyRenderer } from './renderers/EnemyRenderer.js';
@@ -89,7 +90,9 @@ export class DungeonModule implements GameModule {
           hp: 20,
           maxHp: 20,
           atk: 4,
-          def: 1,
+          def: 2,
+          visionRadius: 4.6,
+          heroClass: 'KNIGHT',
           hasKey: true,
           gateKeys: 0,
           facingX: 1
@@ -101,6 +104,78 @@ export class DungeonModule implements GameModule {
       );
     }
     container.appendChild(canvas);
+  }
+
+  private buildHeroSelectOverlay(
+    onSelect: (heroId: HeroClassId) => void
+  ): HTMLElement {
+    const overlay = document.createElement('div');
+    overlay.className = 'dungeon-hero-overlay';
+    const card = document.createElement('div');
+    card.className = 'dungeon-hero-card';
+    const title = document.createElement('h3');
+    title.className = 'dungeon-hero-title';
+    title.textContent = 'Выберите героя для спуска';
+    const grid = document.createElement('div');
+    grid.className = 'dungeon-hero-grid';
+    const playerRenderer = new PlayerRenderer();
+    const dpr = window.devicePixelRatio || 1;
+    const iconSize = Math.round(56 * dpr);
+    HERO_PRESETS.forEach(preset => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'dungeon-hero-option';
+      const canvas = document.createElement('canvas');
+      canvas.className = 'dungeon-hero-preview';
+      canvas.width = iconSize;
+      canvas.height = iconSize;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        playerRenderer.render(
+          ctx,
+          {
+            x: 0,
+            y: 0,
+            prevX: 0,
+            prevY: 0,
+            hp: preset.hp,
+            maxHp: preset.hp,
+            atk: preset.atk,
+            def: preset.def,
+            visionRadius: preset.visionRadius,
+            heroClass: preset.id,
+            hasKey: false,
+            gateKeys: 0,
+            facingX: 1
+          },
+          { x: 0, y: 0 },
+          iconSize,
+          1.2,
+          0
+        );
+      }
+      const info = document.createElement('div');
+      info.className = 'dungeon-hero-info';
+      const name = document.createElement('strong');
+      name.className = 'dungeon-hero-name';
+      name.textContent = `${preset.name} • ${preset.role}`;
+      const stats = document.createElement('span');
+      stats.className = 'dungeon-hero-stats';
+      stats.textContent = `❤ ${preset.hp} • ⚔ ${preset.atk} • 🛡 ${preset.def} • 🔦 ${preset.visionRadius}`;
+      const perk = document.createElement('span');
+      perk.className = 'dungeon-hero-perk';
+      perk.textContent = preset.perk;
+      info.append(name, stats, perk);
+      btn.append(canvas, info);
+      btn.addEventListener('click', () => {
+        overlay.classList.add('hidden');
+        onSelect(preset.id);
+      });
+      grid.appendChild(btn);
+    });
+    card.append(title, grid);
+    overlay.appendChild(card);
+    return overlay;
   }
 
   public mount(container: HTMLElement, context?: GameRuntimeContext): void {
@@ -148,6 +223,22 @@ export class DungeonModule implements GameModule {
       },
       this.audio
     );
+    this.game.setPaused(true);
+    const heroOverlay = this.buildHeroSelectOverlay(heroId => {
+      this.game?.setPaused(false);
+      this.game?.start(heroId);
+    });
+    app.appendChild(heroOverlay);
+    const heroBtn = document.createElement('button');
+    heroBtn.type = 'button';
+    heroBtn.className = 'game-modal-action-btn';
+    heroBtn.title = 'Сменить героя';
+    heroBtn.setAttribute('aria-label', 'Сменить героя');
+    heroBtn.textContent = '🧙';
+    heroBtn.addEventListener('click', () => {
+      this.game?.setPaused(true);
+      heroOverlay.classList.remove('hidden');
+    });
     const muteBtn = document.createElement('button');
     muteBtn.type = 'button';
     muteBtn.className = 'game-modal-action-btn';
@@ -171,7 +262,7 @@ export class DungeonModule implements GameModule {
     infoBtn.setAttribute('aria-label', 'Герой и противники');
     infoBtn.textContent = '?';
     this.helpModal = new GameHelpModal(app, 'Герой и бестиарий', this.createHelpEntries(), isOpen => {
-      this.game?.setPaused(isOpen);
+      this.game?.setPaused(isOpen || !heroOverlay.classList.contains('hidden'));
       infoBtn.classList.toggle('active', isOpen);
     });
     infoBtn.addEventListener('click', () => {
@@ -183,9 +274,8 @@ export class DungeonModule implements GameModule {
     });
     const extraActions = document.getElementById('game-modal-extra-actions');
     if (extraActions) {
-      extraActions.append(muteBtn, infoBtn);
+      extraActions.append(heroBtn, muteBtn, infoBtn);
     }
-    this.game.start();
   }
 
   public unmount(): void {
@@ -246,10 +336,10 @@ export class DungeonModule implements GameModule {
     };
     return [
       {
-        section: 'Персонаж',
-        name: 'Искатель приключений',
-        stats: 'HP 20 • ⚔4 • 🛡1 • Факел 4.6 • H J K L',
-        description: 'Движение на H J K L, атака при шаге на врага. Пробел, точка (.) или тап — пропуск хода.',
+        section: 'Герои на выбор',
+        name: '4 класса искателей',
+        stats: 'Рыцарь • Следопыт • Дварф • Боевой маг • H J K L',
+        description: 'У каждого героя свои стартовые здоровье, атака, защита и радиус света факела. Сменить героя можно кнопкой 🧙 вверху.',
         render: (ctx, size) => {
           playerRenderer.render(
             ctx,
@@ -261,7 +351,9 @@ export class DungeonModule implements GameModule {
               hp: 20,
               maxHp: 20,
               atk: 4,
-              def: 1,
+              def: 2,
+              visionRadius: 4.6,
+              heroClass: 'KNIGHT',
               hasKey: false,
               gateKeys: 0,
               facingX: 1
@@ -311,11 +403,19 @@ export class DungeonModule implements GameModule {
         render: (ctx, size) => drawEnemy(ctx, size, 'BOSS')
       },
       {
-        section: 'Предметы и прогресс',
-        name: 'Ключ и снаряжение',
-        stats: '🔑 Выход • 🧪 +8 HP • ⚔ +1 • 🛡 +1 (+4 HP)',
-        description: 'Собери ключ, чтобы открыть лестницу вниз. Спуск даёт +2 макс. HP и лечит +4 HP.',
+        section: 'Предметы и препятствия',
+        name: 'Ключи и снаряжение',
+        stats: '🔑 Лестница • 🗝 Решётка • 🧪 +8 HP • ⚔ +1 • 🛡 +1 (+4 HP)',
+        description: 'Зелёный ключ открывает решётки в переходах, золотой — спуск вниз. Спуск даёт +2 макс. HP и +4 HP.',
         render: (ctx, size) => drawItem(ctx, size, 'KEY')
+      },
+      {
+        name: 'Завалы и решётки',
+        stats: 'Завал: ломается за ⚔+🛡 • Решётка: 🗝 или сила ⚔+🛡 ≥ 8',
+        description: 'Перегораживают коридоры. Умные враги тоже умеют подбирать зелья/оружие, вскрывать ларьки и ломать завалы.',
+        render: (ctx, size) => {
+          itemRenderer.renderGate(ctx, { id: 1, x: 0, y: 0, isOpen: false }, size, true);
+        }
       },
       {
         name: 'Ларьки с припасами',
@@ -324,13 +424,6 @@ export class DungeonModule implements GameModule {
         render: (ctx, size) => {
           itemRenderer.renderCrate(ctx, { id: 1, x: 0, y: 0, hp: 8, maxHp: 12 }, size, 5, 1.2);
         }
-      },
-      {
-        section: 'Предметы и прогресс',
-        name: 'Ключ и снаряжение',
-        stats: '🔑 Выход • 🧪 +8 HP • ⚔ +1 • 🛡 +1 (+4 HP)',
-        description: 'Собери ключ, чтобы открыть лестницу вниз. Спуск даёт +2 макс. HP и лечит +4 HP.',
-        render: (ctx, size) => drawItem(ctx, size, 'KEY')
       }
     ];
   }

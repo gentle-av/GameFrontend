@@ -3,6 +3,7 @@ import { VisionCalculator } from '../ai/VisionCalculator.js';
 import { DungeonAudio } from '../audio/DungeonAudio.js';
 import { CombatContext, CombatResolver } from '../combat/CombatResolver.js';
 import { DungeonGenerator } from '../generation/DungeonGenerator.js';
+import { getHeroPreset } from './HeroPresets.js';
 import {
   DungeonAction,
   DungeonCrate,
@@ -12,6 +13,7 @@ import {
   EnemyEntity,
   FloatingText,
   FloorPalette,
+  HeroClassId,
   PlayerState,
   Point,
   ProjectileEffect,
@@ -51,6 +53,7 @@ export class DungeonWorld {
   private rubble: DungeonRubble[] = [];
   private gates: DungeonGate[] = [];
   private audio: DungeonAudio | null = null;
+  private selectedHeroClass: HeroClassId = 'KNIGHT';
 
   constructor(audio: DungeonAudio | null = null) {
     this.audio = audio;
@@ -62,24 +65,31 @@ export class DungeonWorld {
     this.reset();
   }
 
-  public setAudio(audio: DungeonAudio | null): void {
-    this.audio = audio;
+  public setHeroClass(heroClass: HeroClassId): void {
+    this.selectedHeroClass = heroClass;
   }
 
   private createInitialPlayer(): PlayerState {
+    const preset = getHeroPreset(this.selectedHeroClass);
     return {
       x: 1,
       y: 1,
       prevX: 1,
       prevY: 1,
-      hp: 20,
-      maxHp: 20,
-      atk: 4,
-      def: 1,
+      hp: preset.hp,
+      maxHp: preset.hp,
+      atk: preset.atk,
+      def: preset.def,
+      visionRadius: preset.visionRadius,
+      heroClass: preset.id,
       hasKey: false,
       gateKeys: 0,
       facingX: 1
     };
+  }
+
+  public setAudio(audio: DungeonAudio | null): void {
+    this.audio = audio;
   }
 
   public reset(): void {

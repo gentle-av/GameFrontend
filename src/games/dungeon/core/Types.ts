@@ -26,20 +26,6 @@ export type VisibilityState = 'HIDDEN' | 'EXPLORED' | 'VISIBLE';
 export type EnemyKind = 'SLIME' | 'SKELETON' | 'DEMON' | 'MAGE' | 'GHOST' | 'BOSS';
 export type ItemKind = 'POTION' | 'SWORD' | 'SHIELD' | 'KEY' | 'GATE_KEY' | 'FEAST';
 
-export interface PlayerState {
-  x: number;
-  y: number;
-  prevX: number;
-  prevY: number;
-  hp: number;
-  maxHp: number;
-  atk: number;
-  def: number;
-  hasKey: boolean;
-  gateKeys: number;
-  facingX: number;
-}
-
 export interface EnemyEntity {
   id: number;
   kind: EnemyKind;

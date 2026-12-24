@@ -51,7 +51,10 @@ export class DungeonGame {
         }
         this.inputController?.destroy();
     }
-    start() {
+    start(heroClass) {
+        if (heroClass) {
+            this.world.setHeroClass(heroClass);
+        }
         this.world.reset();
         this.stepAnimStart = 0;
         this.deathStartTime = 0;

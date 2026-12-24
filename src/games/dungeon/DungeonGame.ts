@@ -1,6 +1,6 @@
 import { DungeonAudio } from './audio/DungeonAudio.js';
 import { DungeonWorld } from './core/DungeonWorld.js';
-import { DungeonAction } from './core/Types.js';
+import { DungeonAction, HeroClassId } from './core/Types.js';
 import { InputController } from './input/InputController.js';
 import { GameRenderer } from './renderers/GameRenderer.js';
 
@@ -85,7 +85,10 @@ export class DungeonGame {
     this.inputController?.destroy();
   }
 
-  public start(): void {
+  public start(heroClass?: HeroClassId): void {
+    if (heroClass) {
+      this.world.setHeroClass(heroClass);
+    }
     this.world.reset();
     this.stepAnimStart = 0;
     this.deathStartTime = 0;

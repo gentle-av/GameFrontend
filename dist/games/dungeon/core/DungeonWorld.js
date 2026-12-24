@@ -2,6 +2,7 @@ import { EnemyAiController } from '../ai/EnemyAiController.js';
 import { VisionCalculator } from '../ai/VisionCalculator.js';
 import { CombatResolver } from '../combat/CombatResolver.js';
 import { DungeonGenerator } from '../generation/DungeonGenerator.js';
+import { getHeroPreset } from './HeroPresets.js';
 export class DungeonWorld {
     constructor(audio = null) {
         this.cols = 40;
@@ -30,6 +31,7 @@ export class DungeonWorld {
         this.rubble = [];
         this.gates = [];
         this.audio = null;
+        this.selectedHeroClass = 'KNIGHT';
         this.audio = audio;
         this.generator = new DungeonGenerator(this.cols, this.rows);
         this.vision = new VisionCalculator();
@@ -38,23 +40,29 @@ export class DungeonWorld {
         this.player = this.createInitialPlayer();
         this.reset();
     }
-    setAudio(audio) {
-        this.audio = audio;
+    setHeroClass(heroClass) {
+        this.selectedHeroClass = heroClass;
     }
     createInitialPlayer() {
+        const preset = getHeroPreset(this.selectedHeroClass);
         return {
             x: 1,
             y: 1,
             prevX: 1,
             prevY: 1,
-            hp: 20,
-            maxHp: 20,
-            atk: 4,
-            def: 1,
+            hp: preset.hp,
+            maxHp: preset.hp,
+            atk: preset.atk,
+            def: preset.def,
+            visionRadius: preset.visionRadius,
+            heroClass: preset.id,
             hasKey: false,
             gateKeys: 0,
             facingX: 1
         };
+    }
+    setAudio(audio) {
+        this.audio = audio;
     }
     reset() {
         this.floor = 1;
