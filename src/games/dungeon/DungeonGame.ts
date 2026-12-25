@@ -1,8 +1,23 @@
 import { DungeonAudio } from './audio/DungeonAudio.js';
 import { DungeonWorld } from './core/DungeonWorld.js';
+import { getHeroPreset } from './core/HeroPresets.js';
 import { DungeonAction, HeroClassId } from './core/Types.js';
 import { InputController } from './input/InputController.js';
 import { GameRenderer } from './renderers/GameRenderer.js';
+import { PlayerRenderer } from './renderers/PlayerRenderer.js';
+
+export interface DungeonDeathModalElements {
+  overlay: HTMLElement;
+  canvas: HTMLCanvasElement;
+  titleElement: HTMLElement;
+  subtitleElement: HTMLElement;
+  floorsElement: HTMLElement;
+  killsElement: HTMLElement;
+  trapsElement: HTMLElement;
+  scoreElement: HTMLElement;
+  restartButton: HTMLButtonElement;
+  changeHeroButton: HTMLButtonElement;
+}
 
 export class DungeonGame {
   private world: DungeonWorld;
@@ -15,8 +30,10 @@ export class DungeonGame {
   private timerElement: HTMLElement;
   private scoreElement: HTMLElement;
   private bestScoreElement: HTMLElement;
-  private restartButton: HTMLButtonElement;
+  private deathModal: DungeonDeathModalElements;
+  private portraitRenderer: PlayerRenderer = new PlayerRenderer();
   private onGameOverCallback?: (score: number, floor: number) => void;
+  private onChangeHeroRequested?: () => void;
   private bestScore: number = 0;
   private inputController: InputController | null = null;
   private rafId: number | null = null;
@@ -25,11 +42,12 @@ export class DungeonGame {
   private stepAnimStart: number = 0;
   private readonly stepAnimDurationMs: number = 135;
   private deathStartTime: number = 0;
-  private readonly deathDurationMs: number = 4500;
+  private readonly deathDurationMs: number = 1200;
   private descentStartTime: number = 0;
   private readonly descentDurationMs: number = 360;
   private isPaused: boolean = false;
   private audio: DungeonAudio | null = null;
+
   constructor(
     canvas: HTMLCanvasElement,
     hudElement: HTMLElement,
@@ -40,9 +58,10 @@ export class DungeonGame {
     timerElement: HTMLElement,
     scoreElement: HTMLElement,
     bestScoreElement: HTMLElement,
-    restartButton: HTMLButtonElement,
+    deathModal: DungeonDeathModalElements,
     initialBestScore: number = 0,
     onGameOver?: (score: number, floor: number) => void,
+    onChangeHero?: () => void,
     audio: DungeonAudio | null = null
   ) {
     this.hudElement = hudElement;
@@ -53,9 +72,10 @@ export class DungeonGame {
     this.timerElement = timerElement;
     this.scoreElement = scoreElement;
     this.bestScoreElement = bestScoreElement;
-    this.restartButton = restartButton;
+    this.deathModal = deathModal;
     this.bestScore = initialBestScore;
     this.onGameOverCallback = onGameOver;
+    this.onChangeHeroRequested = onChangeHero;
     this.audio = audio;
     this.world = new DungeonWorld(audio);
     this.renderer = new GameRenderer(canvas, this.world.cols, this.world.rows);
@@ -69,7 +89,11 @@ export class DungeonGame {
         }
       }
     );
-    this.restartButton.addEventListener('click', () => this.start());
+    this.deathModal.restartButton.addEventListener('click', () => this.start());
+    this.deathModal.changeHeroButton.addEventListener('click', () => {
+      this.deathModal.overlay.classList.add('hidden');
+      this.onChangeHeroRequested?.();
+    });
   }
 
   public setBestScore(best: number): void {
@@ -106,7 +130,7 @@ export class DungeonGame {
     this.stepAnimStart = 0;
     this.deathStartTime = 0;
     this.descentStartTime = 0;
-    this.restartButton.classList.add('hidden');
+    this.deathModal.overlay.classList.add('hidden');
     this.updateHud();
     this.startLoop();
   }
@@ -194,10 +218,36 @@ export class DungeonGame {
     this.updateHud();
     this.audio?.fadeOutMusic(1.2);
     this.audio?.playSfx('hero_death', 0.95);
-    this.restartButton.classList.remove('hidden');
+    this.showDeathSummaryModal();
     this.onGameOverCallback?.(this.world.getScore(), this.world.getFloor());
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
       navigator.vibrate([45, 30, 85]);
+    }
+  }
+
+  private showDeathSummaryModal(): void {
+    const summary = this.world.getRunSummary();
+    const preset = getHeroPreset(summary.heroClass);
+    const causeText =
+      summary.deathReason === 'TIME'
+        ? 'Время истекло на ' + summary.currentFloor + '-м этаже'
+        : preset.name + ' пал в бою на ' + summary.currentFloor + '-м этаже';
+    this.deathModal.titleElement.textContent = 'Герой повержен';
+    this.deathModal.subtitleElement.textContent = causeText;
+    this.deathModal.floorsElement.textContent = summary.floorsCleared.toString();
+    this.deathModal.killsElement.textContent = summary.enemiesKilled.toString();
+    this.deathModal.trapsElement.textContent = summary.trapsPassed.toString();
+    this.deathModal.scoreElement.textContent = summary.score.toString();
+    this.deathModal.overlay.classList.remove('hidden');
+    const rect = this.deathModal.canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const width = Math.round((rect.width > 0 ? rect.width : 280) * dpr);
+    const height = Math.round((rect.height > 0 ? rect.height : 140) * dpr);
+    this.deathModal.canvas.width = width;
+    this.deathModal.canvas.height = height;
+    const ctx = this.deathModal.canvas.getContext('2d');
+    if (ctx) {
+      this.portraitRenderer.renderDeathPortrait(ctx, summary.heroClass, width, height);
     }
   }
 

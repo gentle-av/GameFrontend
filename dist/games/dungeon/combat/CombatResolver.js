@@ -6,11 +6,12 @@ export class CombatResolver {
         const damage = Math.max(1, ctx.player.atk - enemy.def);
         enemy.hp -= damage;
         ctx.onEnemyHit?.(enemy.kind);
-        ctx.onFloatingText(enemy.x, enemy.y, `-${damage}`, '#fabd2f', now);
+        ctx.onFloatingText(enemy.x, enemy.y, '-' + damage, '#fabd2f', now);
         if (enemy.hp <= 0) {
             ctx.addScore(enemy.scoreValue);
             ctx.setEnemies(ctx.enemies.filter(item => item.id !== enemy.id));
-            ctx.onFloatingText(enemy.x, enemy.y, `+${enemy.scoreValue}`, '#b8bb26', now);
+            ctx.onEnemyKilled?.();
+            ctx.onFloatingText(enemy.x, enemy.y, '+' + enemy.scoreValue, '#b8bb26', now);
             this.dropEnemyLoot(enemy, ctx, now);
             if (enemy.isFloorBoss) {
                 ctx.onFloorBossDefeated?.(now);

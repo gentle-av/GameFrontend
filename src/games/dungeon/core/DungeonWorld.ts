@@ -61,6 +61,9 @@ export class DungeonWorld {
   private floorTimeLimitMs: number | null = null;
   private floorTimeLeftMs: number = 0;
   private deathReason: 'HP' | 'TIME' | null = null;
+  private enemiesKilled: number = 0;
+  private trapsGenerated: number = 0;
+  private trapsTriggered: number = 0;
 
   constructor(audio: DungeonAudio | null = null) {
     this.audio = audio;
@@ -103,6 +106,9 @@ export class DungeonWorld {
     this.floor = 1;
     this.score = 0;
     this.turnCount = 0;
+    this.enemiesKilled = 0;
+    this.trapsGenerated = 0;
+    this.trapsTriggered = 0;
     this.isDead = false;
     this.deathReason = null;
     this.floatingTexts = [];
@@ -123,6 +129,7 @@ export class DungeonWorld {
     this.rubble = generated.rubble;
     this.gates = generated.gates;
     this.traps = generated.traps;
+    this.trapsGenerated += generated.traps.length;
     this.secretRoom = generated.secretRoom;
     this.player.x = generated.playerStart.x;
     this.player.y = generated.playerStart.y;
@@ -333,6 +340,9 @@ export class DungeonWorld {
       },
       onPlayerDamaged: () => this.audio?.playSfx('damage', 0.9),
       onEnemyHit: kind => this.audio?.playEnemyHit(kind),
+      onEnemyKilled: () => {
+        this.enemiesKilled += 1;
+      },
       onCrateHit: () => this.audio?.playSfx('hit_crate'),
       onCrateBroken: () => this.audio?.playSfx('break_crate'),
       onRubbleHit: () => this.audio?.playSfx('rockfall', 0.9),
@@ -363,6 +373,7 @@ export class DungeonWorld {
       return;
     }
     trap.triggered = true;
+    this.trapsTriggered += 1;
     this.audio?.playSfx('trying_door', 0.95);
     const openedGate = this.gates.find(
       g => g.isOpen && !(g.x === this.player.x && g.y === this.player.y)
@@ -386,6 +397,30 @@ export class DungeonWorld {
       return;
     }
     this.addFloatingText(x, y, 'ЩЕЛЧОК МЕХАНИЗМА!', '#fabd2f', now);
+  }
+
+  public getRunSummary(): {
+    heroClass: HeroClassId;
+    deathReason: 'HP' | 'TIME' | null;
+    floorsCleared: number;
+    currentFloor: number;
+    enemiesKilled: number;
+    trapsPassed: number;
+    trapsTriggered: number;
+    score: number;
+  } {
+    const activeFloorTraps = this.traps.length;
+    const passedBeforeCurrent = Math.max(0, this.trapsGenerated - activeFloorTraps);
+    return {
+      heroClass: this.player.heroClass,
+      deathReason: this.deathReason,
+      floorsCleared: Math.max(0, this.floor - 1),
+      currentFloor: this.floor,
+      enemiesKilled: this.enemiesKilled,
+      trapsPassed: passedBeforeCurrent + this.trapsTriggered,
+      trapsTriggered: this.trapsTriggered,
+      score: this.score
+    };
   }
 
   private spawnRelocatedKey(kind: 'KEY' | 'GATE_KEY'): void {

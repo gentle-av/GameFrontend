@@ -204,19 +204,6 @@ export class GameRenderer {
       now
     );
     this.ctx.restore();
-    if (deathProgress > 0) {
-      const uiScale = Math.min(this.canvas.width / this.cols, this.canvas.height / this.rows);
-      this.gameOverRenderer.render(
-        this.ctx,
-        this.canvas.width,
-        this.canvas.height,
-        uiScale,
-        world.getFloor(),
-        world.getScore(),
-        world.getDeathReason(),
-        deathProgress
-      );
-    }
     this.ctx.restore();
   }
 }

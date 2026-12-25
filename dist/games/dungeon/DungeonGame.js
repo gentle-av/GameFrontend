@@ -1,8 +1,11 @@
 import { DungeonWorld } from './core/DungeonWorld.js';
+import { getHeroPreset } from './core/HeroPresets.js';
 import { InputController } from './input/InputController.js';
 import { GameRenderer } from './renderers/GameRenderer.js';
+import { PlayerRenderer } from './renderers/PlayerRenderer.js';
 export class DungeonGame {
-    constructor(canvas, hudElement, hpElement, statsElement, floorElement, timerBoxElement, timerElement, scoreElement, bestScoreElement, restartButton, initialBestScore = 0, onGameOver, audio = null) {
+    constructor(canvas, hudElement, hpElement, statsElement, floorElement, timerBoxElement, timerElement, scoreElement, bestScoreElement, deathModal, initialBestScore = 0, onGameOver, onChangeHero, audio = null) {
+        this.portraitRenderer = new PlayerRenderer();
         this.bestScore = 0;
         this.inputController = null;
         this.rafId = null;
@@ -11,7 +14,7 @@ export class DungeonGame {
         this.stepAnimStart = 0;
         this.stepAnimDurationMs = 135;
         this.deathStartTime = 0;
-        this.deathDurationMs = 4500;
+        this.deathDurationMs = 1200;
         this.descentStartTime = 0;
         this.descentDurationMs = 360;
         this.isPaused = false;
@@ -24,9 +27,10 @@ export class DungeonGame {
         this.timerElement = timerElement;
         this.scoreElement = scoreElement;
         this.bestScoreElement = bestScoreElement;
-        this.restartButton = restartButton;
+        this.deathModal = deathModal;
         this.bestScore = initialBestScore;
         this.onGameOverCallback = onGameOver;
+        this.onChangeHeroRequested = onChangeHero;
         this.audio = audio;
         this.world = new DungeonWorld(audio);
         this.renderer = new GameRenderer(canvas, this.world.cols, this.world.rows);
@@ -35,7 +39,11 @@ export class DungeonGame {
                 this.start();
             }
         });
-        this.restartButton.addEventListener('click', () => this.start());
+        this.deathModal.restartButton.addEventListener('click', () => this.start());
+        this.deathModal.changeHeroButton.addEventListener('click', () => {
+            this.deathModal.overlay.classList.add('hidden');
+            this.onChangeHeroRequested?.();
+        });
     }
     setBestScore(best) {
         this.bestScore = Math.max(this.bestScore, best);
@@ -67,7 +75,7 @@ export class DungeonGame {
         this.stepAnimStart = 0;
         this.deathStartTime = 0;
         this.descentStartTime = 0;
-        this.restartButton.classList.add('hidden');
+        this.deathModal.overlay.classList.add('hidden');
         this.updateHud();
         this.startLoop();
     }
@@ -151,10 +159,34 @@ export class DungeonGame {
         this.updateHud();
         this.audio?.fadeOutMusic(1.2);
         this.audio?.playSfx('hero_death', 0.95);
-        this.restartButton.classList.remove('hidden');
+        this.showDeathSummaryModal();
         this.onGameOverCallback?.(this.world.getScore(), this.world.getFloor());
         if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
             navigator.vibrate([45, 30, 85]);
+        }
+    }
+    showDeathSummaryModal() {
+        const summary = this.world.getRunSummary();
+        const preset = getHeroPreset(summary.heroClass);
+        const causeText = summary.deathReason === 'TIME'
+            ? 'Время истекло на ' + summary.currentFloor + '-м этаже'
+            : preset.name + ' пал в бою на ' + summary.currentFloor + '-м этаже';
+        this.deathModal.titleElement.textContent = 'Герой повержен';
+        this.deathModal.subtitleElement.textContent = causeText;
+        this.deathModal.floorsElement.textContent = summary.floorsCleared.toString();
+        this.deathModal.killsElement.textContent = summary.enemiesKilled.toString();
+        this.deathModal.trapsElement.textContent = summary.trapsPassed.toString();
+        this.deathModal.scoreElement.textContent = summary.score.toString();
+        this.deathModal.overlay.classList.remove('hidden');
+        const rect = this.deathModal.canvas.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        const width = Math.round((rect.width > 0 ? rect.width : 280) * dpr);
+        const height = Math.round((rect.height > 0 ? rect.height : 140) * dpr);
+        this.deathModal.canvas.width = width;
+        this.deathModal.canvas.height = height;
+        const ctx = this.deathModal.canvas.getContext('2d');
+        if (ctx) {
+            this.portraitRenderer.renderDeathPortrait(ctx, summary.heroClass, width, height);
         }
     }
     updateHud() {

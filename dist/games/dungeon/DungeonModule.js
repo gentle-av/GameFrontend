@@ -24,6 +24,63 @@ export class DungeonModule extends BaseGameModule {
             fallbackPrefix: 'level'
         });
     }
+    buildDeathModalOverlay() {
+        const overlay = document.createElement('div');
+        overlay.className = 'dungeon-death-overlay hidden';
+        const card = document.createElement('div');
+        card.className = 'dungeon-death-card';
+        const titleElement = document.createElement('h3');
+        titleElement.className = 'dungeon-death-title';
+        titleElement.textContent = 'Герой повержен';
+        const subtitleElement = document.createElement('p');
+        subtitleElement.className = 'dungeon-death-subtitle';
+        const canvas = document.createElement('canvas');
+        canvas.className = 'dungeon-death-portrait';
+        const grid = document.createElement('div');
+        grid.className = 'dungeon-death-stats';
+        const floorsElement = this.createDeathStatCell(grid, 'Пройдено уровней');
+        const killsElement = this.createDeathStatCell(grid, 'Убито врагов');
+        const trapsElement = this.createDeathStatCell(grid, 'Пройдено ловушек');
+        const scoreElement = this.createDeathStatCell(grid, 'Итоговый счёт');
+        const actions = document.createElement('div');
+        actions.className = 'dungeon-death-actions';
+        const restartButton = document.createElement('button');
+        restartButton.type = 'button';
+        restartButton.className = 'dungeon-restart-btn';
+        restartButton.textContent = 'Играть снова';
+        const changeHeroButton = document.createElement('button');
+        changeHeroButton.type = 'button';
+        changeHeroButton.className = 'dungeon-hero-switch-btn';
+        changeHeroButton.textContent = 'Сменить героя';
+        actions.append(restartButton, changeHeroButton);
+        card.append(titleElement, subtitleElement, canvas, grid, actions);
+        overlay.appendChild(card);
+        return {
+            overlay,
+            canvas,
+            titleElement,
+            subtitleElement,
+            floorsElement,
+            killsElement,
+            trapsElement,
+            scoreElement,
+            restartButton,
+            changeHeroButton
+        };
+    }
+    createDeathStatCell(parent, label) {
+        const cell = document.createElement('div');
+        cell.className = 'dungeon-death-stat';
+        const lbl = document.createElement('span');
+        lbl.className = 'dungeon-death-stat-label';
+        lbl.textContent = label;
+        const val = document.createElement('strong');
+        val.className = 'dungeon-death-stat-value';
+        val.textContent = '0';
+        cell.append(lbl, val);
+        parent.appendChild(cell);
+        return val;
+    }
     renderIcon(container) {
         const canvas = document.createElement('canvas');
         canvas.className = 'game-card-icon-canvas';
@@ -172,16 +229,17 @@ export class DungeonModule extends BaseGameModule {
         const canvas = document.createElement('canvas');
         canvas.className = 'dungeon-canvas';
         gameArea.appendChild(canvas);
-        const restartBtn = document.createElement('button');
-        restartBtn.type = 'button';
-        restartBtn.className = 'dungeon-restart-btn hidden';
-        restartBtn.textContent = 'Играть снова';
-        app.append(hud, gameArea, restartBtn);
+        const deathModal = this.buildDeathModalOverlay();
+        app.append(hud, gameArea, deathModal.overlay);
         container.appendChild(app);
         this.audio = this.createMusicPlayer();
         this.music = this.audio;
         this.audio.init();
-        this.game = new DungeonGame(canvas, hud, hpEl, statsEl, floorEl, timerStat.box, timerStat.value, scoreEl, bestEl, restartBtn, initialBest, (score, floor) => {
+        const heroOverlay = this.buildHeroSelectOverlay(heroId => {
+            this.game?.setPaused(false);
+            this.game?.start(heroId);
+        });
+        this.game = new DungeonGame(canvas, hud, hpEl, statsEl, floorEl, timerStat.box, timerStat.value, scoreEl, bestEl, deathModal, initialBest, (score, floor) => {
             if (context) {
                 void context.onGameOver({ score, level: floor }).then(updated => {
                     if (updated && this.game) {
@@ -189,12 +247,11 @@ export class DungeonModule extends BaseGameModule {
                     }
                 });
             }
+        }, () => {
+            this.game?.setPaused(true);
+            heroOverlay.classList.remove('hidden');
         }, this.audio);
         this.game.setPaused(true);
-        const heroOverlay = this.buildHeroSelectOverlay(heroId => {
-            this.game?.setPaused(false);
-            this.game?.start(heroId);
-        });
         app.appendChild(heroOverlay);
         const heroBtn = document.createElement('button');
         heroBtn.type = 'button';

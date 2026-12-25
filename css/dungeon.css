@@ -321,3 +321,212 @@
     box-shadow: 0 0 16px rgba(251, 73, 52, 0.85);
   }
 }
+
+.dungeon-death-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 22;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 12px;
+  background-color: rgba(12, 13, 14, 0.84);
+  backdrop-filter: blur(4px);
+  border-radius: 8px;
+  animation: dungeon-death-fade 0.35s ease-out;
+}
+
+.dungeon-death-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 460px;
+  max-height: 100%;
+  padding: 16px;
+  background-color: #1d2021;
+  border: 2px solid #cc241d;
+  border-radius: 12px;
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.9),
+    0 0 24px rgba(251, 73, 52, 0.25);
+  overflow-y: auto;
+}
+
+.dungeon-death-title {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.45rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #fb4934;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+}
+
+.dungeon-death-subtitle {
+  margin: -4px 0 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #d5c4a1;
+  text-align: center;
+}
+
+.dungeon-death-portrait {
+  display: block;
+  width: 100%;
+  max-width: 280px;
+  height: 140px;
+  background-color: #141617;
+  border: 2px solid #3c3836;
+  border-radius: 10px;
+}
+
+.dungeon-death-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.dungeon-death-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 10px;
+  background-color: #282828;
+  border: 1px solid #3c3836;
+  border-radius: 8px;
+}
+
+.dungeon-death-stat-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #a89984;
+  text-align: center;
+}
+
+.dungeon-death-stat-value {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #fabd2f;
+}
+
+.dungeon-death-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 2px;
+}
+
+.dungeon-hero-switch-btn {
+  padding: 10px 18px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #ebdbb2;
+  background-color: #3c3836;
+  border: 2px solid #504945;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.dungeon-hero-switch-btn:hover {
+  border-color: #fe8019;
+  color: #fabd2f;
+}
+
+@keyframes dungeon-death-fade {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (max-width: 768px) and (orientation: portrait) {
+  .game-modal-dialog:has(.dungeon-app) {
+    height: 98dvh;
+    max-height: 98dvh;
+  }
+  .game-modal-dialog:has(.dungeon-app) .game-modal-body,
+  .dungeon-app {
+    flex: 1 1 auto;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .dungeon-game-area {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .dungeon-canvas {
+    height: 100%;
+    max-height: 100%;
+    aspect-ratio: auto;
+  }
+
+  .dungeon-death-overlay {
+    padding: 0;
+  }
+
+  .dungeon-death-card {
+    justify-content: flex-start;
+    height: 100%;
+    max-height: 100%;
+    max-width: none;
+    padding: 12px 10px;
+    gap: 8px;
+  }
+
+  .dungeon-death-title {
+    font-size: 1.55rem;
+  }
+
+  .dungeon-death-subtitle {
+    margin: -4px 0 0;
+    font-size: 0.92rem;
+  }
+
+  .dungeon-death-portrait {
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: none;
+    min-height: 140px;
+    max-height: none;
+    height: auto;
+  }
+
+  .dungeon-death-stats {
+    gap: 8px;
+  }
+
+  .dungeon-death-stat {
+    padding: 10px 8px;
+  }
+
+  .dungeon-death-stat-value {
+    font-size: 1.3rem;
+  }
+
+  .dungeon-death-actions {
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 0;
+  }
+  .dungeon-death-actions .dungeon-restart-btn,
+  .dungeon-death-actions .dungeon-hero-switch-btn {
+    width: 100%;
+    padding: 12px 16px;
+  }
+}

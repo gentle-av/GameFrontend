@@ -37,6 +37,9 @@ export class DungeonWorld {
         this.floorTimeLimitMs = null;
         this.floorTimeLeftMs = 0;
         this.deathReason = null;
+        this.enemiesKilled = 0;
+        this.trapsGenerated = 0;
+        this.trapsTriggered = 0;
         this.audio = audio;
         this.generator = new DungeonGenerator(this.cols, this.rows);
         this.vision = new VisionCalculator();
@@ -73,6 +76,9 @@ export class DungeonWorld {
         this.floor = 1;
         this.score = 0;
         this.turnCount = 0;
+        this.enemiesKilled = 0;
+        this.trapsGenerated = 0;
+        this.trapsTriggered = 0;
         this.isDead = false;
         this.deathReason = null;
         this.floatingTexts = [];
@@ -92,6 +98,7 @@ export class DungeonWorld {
         this.rubble = generated.rubble;
         this.gates = generated.gates;
         this.traps = generated.traps;
+        this.trapsGenerated += generated.traps.length;
         this.secretRoom = generated.secretRoom;
         this.player.x = generated.playerStart.x;
         this.player.y = generated.playerStart.y;
@@ -291,6 +298,9 @@ export class DungeonWorld {
             },
             onPlayerDamaged: () => this.audio?.playSfx('damage', 0.9),
             onEnemyHit: kind => this.audio?.playEnemyHit(kind),
+            onEnemyKilled: () => {
+                this.enemiesKilled += 1;
+            },
             onCrateHit: () => this.audio?.playSfx('hit_crate'),
             onCrateBroken: () => this.audio?.playSfx('break_crate'),
             onRubbleHit: () => this.audio?.playSfx('rockfall', 0.9),
@@ -320,6 +330,7 @@ export class DungeonWorld {
             return;
         }
         trap.triggered = true;
+        this.trapsTriggered += 1;
         this.audio?.playSfx('trying_door', 0.95);
         const openedGate = this.gates.find(g => g.isOpen && !(g.x === this.player.x && g.y === this.player.y));
         if (openedGate) {
@@ -341,6 +352,20 @@ export class DungeonWorld {
             return;
         }
         this.addFloatingText(x, y, 'ЩЕЛЧОК МЕХАНИЗМА!', '#fabd2f', now);
+    }
+    getRunSummary() {
+        const activeFloorTraps = this.traps.length;
+        const passedBeforeCurrent = Math.max(0, this.trapsGenerated - activeFloorTraps);
+        return {
+            heroClass: this.player.heroClass,
+            deathReason: this.deathReason,
+            floorsCleared: Math.max(0, this.floor - 1),
+            currentFloor: this.floor,
+            enemiesKilled: this.enemiesKilled,
+            trapsPassed: passedBeforeCurrent + this.trapsTriggered,
+            trapsTriggered: this.trapsTriggered,
+            score: this.score
+        };
     }
     spawnRelocatedKey(kind) {
         const candidates = [];
