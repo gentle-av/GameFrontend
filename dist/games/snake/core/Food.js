@@ -3,15 +3,18 @@ export class Food {
         this.position = { x: 0, y: 0 };
         this.tileCount = tileCount;
     }
-    spawn(snake, obstacles = []) {
+    spawn(snake, blocked = []) {
         let candidate;
+        let guard = 0;
         do {
             candidate = {
                 x: Math.floor(Math.random() * this.tileCount),
                 y: Math.floor(Math.random() * this.tileCount)
             };
-        } while (snake.occupies(candidate) ||
-            obstacles.some(wall => wall.x === candidate.x && wall.y === candidate.y));
+            guard += 1;
+        } while (guard < 500 &&
+            (snake.occupies(candidate) ||
+                blocked.some(cell => cell.x === candidate.x && cell.y === candidate.y)));
         this.position = candidate;
     }
     getPosition() {

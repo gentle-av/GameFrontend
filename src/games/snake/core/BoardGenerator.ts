@@ -1,4 +1,4 @@
-import { Point } from './Types.js';
+import { Point, SnakePortalPair } from './Types.js';
 
 export class BoardGenerator {
   private tileCount: number;
@@ -18,6 +18,118 @@ export class BoardGenerator {
     const rawWalls = this.buildLayout(layoutIndex);
     const filtered = rawWalls.filter(wall => !this.isNearSpawn(wall, safeSpawn));
     return this.ensureConnected(filtered, safeSpawn[0]);
+  }
+
+  public generateFeatures(
+    level: number,
+    safeSpawn: Point[],
+    obstacles: Point[]
+  ): { iceTiles: Point[]; portals: SnakePortalPair[] } {
+    const blocked = new Set<string>([
+      ...safeSpawn.map(p => `${p.x},${p.y}`),
+      ...obstacles.map(p => `${p.x},${p.y}`)
+    ]);
+    safeSpawn.forEach(s => {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -2; dx <= 2; dx++) {
+          blocked.add(`${s.x + dx},${s.y + dy}`);
+        }
+      }
+    });
+    const iceTiles = level >= 3 ? this.generateIcePatches(level, blocked) : [];
+    iceTiles.forEach(p => blocked.add(`${p.x},${p.y}`));
+    const portals = level >= 2 ? this.generatePortals(level, blocked, obstacles) : [];
+    return { iceTiles, portals };
+  }
+
+  private generateIcePatches(level: number, blocked: Set<string>): Point[] {
+    const patches: Point[] = [];
+    const patchCount = Math.min(4, 1 + Math.floor((level - 2) / 2));
+    for (let i = 0; i < patchCount; i++) {
+      for (let attempt = 0; attempt < 40; attempt++) {
+        const horiz = Math.random() < 0.5;
+        const len = 3 + Math.floor(Math.random() * 2);
+        const sx = 2 + Math.floor(Math.random() * (this.tileCount - 4 - (horiz ? len : 0)));
+        const sy = 2 + Math.floor(Math.random() * (this.tileCount - 4 - (horiz ? 0 : len)));
+        const strip: Point[] = [];
+        for (let k = 0; k < len; k++) {
+          strip.push({ x: sx + (horiz ? k : 0), y: sy + (horiz ? 0 : k) });
+        }
+        const ok = strip.every(
+          pt =>
+            pt.x >= 1 &&
+            pt.x < this.tileCount - 1 &&
+            pt.y >= 1 &&
+            pt.y < this.tileCount - 1 &&
+            !blocked.has(`${pt.x},${pt.y}`)
+        );
+        if (ok) {
+          strip.forEach(pt => {
+            blocked.add(`${pt.x},${pt.y}`);
+            patches.push(pt);
+          });
+          break;
+        }
+      }
+    }
+    return patches;
+  }
+
+  private generatePortals(
+    level: number,
+    blocked: Set<string>,
+    obstacles: Point[]
+  ): SnakePortalPair[] {
+    const pairCount = level >= 5 ? 2 : 1;
+    const colors = ['#83a598', '#d3869b'];
+    const obstacleSet = new Set(obstacles.map(o => `${o.x},${o.y}`));
+    const pairs: SnakePortalPair[] = [];
+    const pickFreeSpot = (): Point | null => {
+      for (let attempt = 0; attempt < 80; attempt++) {
+        const x = 2 + Math.floor(Math.random() * (this.tileCount - 4));
+        const y = 2 + Math.floor(Math.random() * (this.tileCount - 4));
+        if (blocked.has(`${x},${y}`)) {
+          continue;
+        }
+        const openNeighbors = [
+          { x: x + 1, y },
+          { x: x - 1, y },
+          { x, y: y + 1 },
+          { x, y: y - 1 }
+        ].filter(
+          n =>
+            n.x >= 1 &&
+            n.x < this.tileCount - 1 &&
+            n.y >= 1 &&
+            n.y < this.tileCount - 1 &&
+            !obstacleSet.has(`${n.x},${n.y}`)
+        );
+        if (openNeighbors.length >= 3) {
+          return { x, y };
+        }
+      }
+      return null;
+    };
+    for (let i = 0; i < pairCount; i++) {
+      const entry = pickFreeSpot();
+      if (!entry) {
+        break;
+      }
+      blocked.add(`${entry.x},${entry.y}`);
+      const exit = pickFreeSpot();
+      if (!exit || Math.hypot(entry.x - exit.x, entry.y - exit.y) < 5) {
+        blocked.delete(`${entry.x},${entry.y}`);
+        continue;
+      }
+      blocked.add(`${exit.x},${exit.y}`);
+      pairs.push({
+        id: i + 1,
+        entry,
+        exit,
+        color: colors[i % colors.length]
+      });
+    }
+    return pairs;
   }
 
   private isNearSpawn(point: Point, safeSpawn: Point[]): boolean {

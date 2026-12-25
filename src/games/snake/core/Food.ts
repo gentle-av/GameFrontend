@@ -9,16 +9,19 @@ export class Food {
     this.tileCount = tileCount;
   }
 
-  public spawn(snake: Snake, obstacles: Point[] = []): void {
+  public spawn(snake: Snake, blocked: Point[] = []): void {
     let candidate: Point;
+    let guard = 0;
     do {
       candidate = {
         x: Math.floor(Math.random() * this.tileCount),
         y: Math.floor(Math.random() * this.tileCount)
       };
+      guard += 1;
     } while (
-      snake.occupies(candidate) ||
-      obstacles.some(wall => wall.x === candidate.x && wall.y === candidate.y)
+      guard < 500 &&
+      (snake.occupies(candidate) ||
+        blocked.some(cell => cell.x === candidate.x && cell.y === candidate.y))
     );
     this.position = candidate;
   }

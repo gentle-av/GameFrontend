@@ -3,6 +3,29 @@ export interface Point {
   y: number;
 }
 export type Direction = 'UP' | 'DOWN' | 'LEFT' | 'RIGHT';
+export type ArtifactKind = 'POISON' | 'SPEED';
+
+export interface SnakeArtifact {
+  kind: ArtifactKind;
+  position: Point;
+  expiresAt: number;
+}
+
+export interface SnakePortalPair {
+  id: number;
+  entry: Point;
+  exit: Point;
+  color: string;
+}
+
+export interface FloatingPopup {
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  startTime: number;
+  durationMs: number;
+}
 
 export interface LevelPalette {
   head: string;

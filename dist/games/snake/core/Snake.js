@@ -22,6 +22,13 @@ export class Snake {
         this.growingThisTick = false;
         this.stepCount = 0;
     }
+    shrink(amount) {
+        const targetLen = Math.max(2, this.segments.length - amount);
+        this.segments = this.segments.slice(0, targetLen);
+        this.growPending = false;
+        this.growingThisTick = false;
+        this.trimPathHistory();
+    }
     rebuildPathHistory() {
         this.pathHistory = this.segments.map(segment => ({ ...segment }));
         const tail = this.segments[this.segments.length - 1];
@@ -44,14 +51,18 @@ export class Snake {
         }
     }
     setDirection(requested) {
+        if (requested === this.direction || requested === this.nextDirection) {
+            return 'IGNORED';
+        }
         const isOpposite = (requested === 'UP' && this.direction === 'DOWN') ||
             (requested === 'DOWN' && this.direction === 'UP') ||
             (requested === 'LEFT' && this.direction === 'RIGHT') ||
             (requested === 'RIGHT' && this.direction === 'LEFT');
         if (isOpposite) {
-            return;
+            return 'REVERSE_PENALTY';
         }
         this.nextDirection = requested;
+        return 'ACCEPTED';
     }
     getNextHead() {
         const head = { ...this.segments[0] };
@@ -65,9 +76,9 @@ export class Snake {
             head.x += 1;
         return head;
     }
-    move() {
+    move(overrideHead) {
         this.direction = this.nextDirection;
-        const head = this.getNextHead();
+        const head = overrideHead ? { ...overrideHead } : this.getNextHead();
         this.segments.unshift(head);
         this.pathHistory.unshift({ ...head });
         this.stepCount += 1;
@@ -110,10 +121,13 @@ export class Snake {
         }
         const currentHead = this.pathHistory[0];
         const prevHead = this.pathHistory[1];
-        const animatedHead = {
-            x: prevHead.x + (currentHead.x - prevHead.x) * t,
-            y: prevHead.y + (currentHead.y - prevHead.y) * t
-        };
+        const headJumped = Math.hypot(currentHead.x - prevHead.x, currentHead.y - prevHead.y) > 1.5;
+        const animatedHead = headJumped
+            ? { ...currentHead }
+            : {
+                x: prevHead.x + (currentHead.x - prevHead.x) * t,
+                y: prevHead.y + (currentHead.y - prevHead.y) * t
+            };
         const track = [animatedHead, ...this.pathHistory.slice(1)];
         const result = [animatedHead];
         let targetDistance = 1;
@@ -123,6 +137,14 @@ export class Snake {
             const end = track[i + 1];
             const segLen = Math.hypot(end.x - start.x, end.y - start.y);
             if (segLen === 0) {
+                continue;
+            }
+            if (segLen > 1.5) {
+                while (accumulated + 1 >= targetDistance && result.length < this.segments.length) {
+                    result.push({ ...end });
+                    targetDistance += 1;
+                }
+                accumulated += 1;
                 continue;
             }
             while (accumulated + segLen >= targetDistance && result.length < this.segments.length) {

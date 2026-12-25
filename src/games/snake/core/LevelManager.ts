@@ -50,10 +50,11 @@ export class LevelManager {
     return this.maxSnakeLength;
   }
 
-  public getTickInterval(): number {
+  public getTickInterval(bonusLevels: number = 0): number {
+    const effectiveLevel = this.level + Math.max(0, bonusLevels);
     const currentSpeed = Math.min(
       this.maxSpeedTilesPerSec,
-      this.baseSpeedTilesPerSec + (this.level - 1) * this.speedStepTilesPerSec
+      this.baseSpeedTilesPerSec + (effectiveLevel - 1) * this.speedStepTilesPerSec
     );
     return 1000 / currentSpeed;
   }

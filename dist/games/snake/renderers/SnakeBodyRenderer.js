@@ -35,6 +35,9 @@ export class SnakeBodyRenderer {
         for (let i = total - 1; i >= 1; i--) {
             const current = points[i];
             const next = points[i - 1];
+            if (Math.hypot(next.x - current.x, next.y - current.y) > 1.5) {
+                continue;
+            }
             const r1 = this.getSegmentRadius(i, visualLength, gridSize, phase, deathProgress) + gridSize * 0.05;
             const r2 = this.getSegmentRadius(i - 1, visualLength, gridSize, phase, deathProgress) + gridSize * 0.05;
             this.drawTaperedCapsule(ctx, current.x * gridSize + half, current.y * gridSize + half, r1, next.x * gridSize + half, next.y * gridSize + half, r2);
@@ -42,6 +45,9 @@ export class SnakeBodyRenderer {
         for (let i = total - 1; i >= 1; i--) {
             const current = points[i];
             const next = points[i - 1];
+            if (Math.hypot(next.x - current.x, next.y - current.y) > 1.5) {
+                continue;
+            }
             const r1 = this.getSegmentRadius(i, visualLength, gridSize, phase, deathProgress);
             const r2 = this.getSegmentRadius(i - 1, visualLength, gridSize, phase, deathProgress);
             const rawColor = this.getSegmentColor(i, visualLength, palette, phase);
@@ -54,6 +60,9 @@ export class SnakeBodyRenderer {
         for (let i = total - 1; i >= 1; i--) {
             const current = points[i];
             const next = points[i - 1];
+            if (Math.hypot(next.x - current.x, next.y - current.y) > 1.5) {
+                continue;
+            }
             const r1 = this.getSegmentRadius(i, visualLength, gridSize, phase, deathProgress) * 0.88;
             const r2 = this.getSegmentRadius(i - 1, visualLength, gridSize, phase, deathProgress) * 0.88;
             this.drawTaperedCapsule(ctx, current.x * gridSize + half + bellyShift, current.y * gridSize + half + bellyShift, r1, next.x * gridSize + half + bellyShift, next.y * gridSize + half + bellyShift, r2);
@@ -62,6 +71,9 @@ export class SnakeBodyRenderer {
         for (let i = total - 1; i >= 1; i--) {
             const current = points[i];
             const next = points[i - 1];
+            if (Math.hypot(next.x - current.x, next.y - current.y) > 1.5) {
+                continue;
+            }
             const r1 = this.getSegmentRadius(i, visualLength, gridSize, phase, deathProgress) * 0.4;
             const r2 = this.getSegmentRadius(i - 1, visualLength, gridSize, phase, deathProgress) * 0.4;
             const ridgeBase = visualLength >= 16 ? '#fbf1c7' : palette.head;
@@ -110,6 +122,9 @@ export class SnakeBodyRenderer {
         for (let i = total - 1; i >= 1; i--) {
             const current = points[i];
             const next = points[i - 1];
+            if (Math.hypot(next.x - current.x, next.y - current.y) > 1.5) {
+                continue;
+            }
             const r1 = this.getSegmentRadius(i, visualLength, gridSize, phase, deathProgress);
             const r2 = this.getSegmentRadius(i - 1, visualLength, gridSize, phase, deathProgress);
             const lift1 = (r1 / gridSize) * gridSize * 0.1 * flatten;
@@ -126,6 +141,9 @@ export class SnakeBodyRenderer {
         for (let i = total - 1; i >= 1; i--) {
             const current = points[i];
             const next = points[i - 1];
+            if (Math.hypot(next.x - current.x, next.y - current.y) > 1.5) {
+                continue;
+            }
             const r1 = this.getSegmentRadius(i, visualLength, gridSize, phase, deathProgress) * 0.95;
             const r2 = this.getSegmentRadius(i - 1, visualLength, gridSize, phase, deathProgress) * 0.95;
             this.drawTaperedCapsule(ctx, current.x * gridSize + half, current.y * gridSize + half, r1, next.x * gridSize + half, next.y * gridSize + half, r2);

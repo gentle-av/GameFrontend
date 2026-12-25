@@ -1,3 +1,4 @@
+import { ArtifactRenderer } from './ArtifactRenderer.js';
 import { BoardRenderer } from './BoardRenderer.js';
 import { FoodRenderer } from './FoodRenderer.js';
 import { GameOverRenderer } from './GameOverRenderer.js';
@@ -16,6 +17,7 @@ export class GameRenderer {
         this.gridSize = gridSize;
         this.tileCount = Math.round(this.logicalSize / gridSize);
         this.boardRenderer = new BoardRenderer();
+        this.artifactRenderer = new ArtifactRenderer();
         this.foodRenderer = new FoodRenderer();
         this.bodyRenderer = new SnakeBodyRenderer();
         this.headRenderer = new SnakeHeadRenderer();
@@ -37,7 +39,7 @@ export class GameRenderer {
     triggerBite() {
         this.biteTimer = 1;
     }
-    render(snake, food, palette, progress = 1, deathProgress = 0, level = 1, obstacles = [], impactPoint = null, score = 0) {
+    render(snake, food, palette, progress = 1, deathProgress = 0, level = 1, obstacles = [], impactPoint = null, score = 0, iceTiles = [], portals = [], artifact = null, popups = [], now = performance.now()) {
         const isDead = deathProgress > 0 || impactPoint !== null;
         const visualLength = snake.getVisualLength(progress);
         this.ctx.save();
@@ -46,7 +48,12 @@ export class GameRenderer {
         const foodPos = food.getPosition();
         const pulseDecay = isDead ? Math.max(0, 1 - deathProgress * 4) : 1;
         const phase = snake.getStepCount() + progress * pulseDecay;
+        this.artifactRenderer.renderIce(this.ctx, iceTiles, this.gridSize, phase);
+        this.artifactRenderer.renderPortals(this.ctx, portals, this.gridSize, phase);
         this.foodRenderer.render(this.ctx, foodPos, this.gridSize, phase);
+        if (artifact) {
+            this.artifactRenderer.renderArtifact(this.ctx, artifact, this.gridSize, phase, now);
+        }
         const points = snake.getInterpolatedSegments(progress);
         this.bodyRenderer.render(this.ctx, points, palette, this.gridSize, phase, visualLength, deathProgress);
         if (points.length > 0) {
@@ -55,6 +62,7 @@ export class GameRenderer {
                 : this.calculateMouthOpenness(points[0], foodPos);
             this.headRenderer.render(this.ctx, points[0], snake.getDirection(), palette, this.gridSize, mouthOpen, phase, isDead, visualLength, deathProgress);
         }
+        this.artifactRenderer.renderPopups(this.ctx, popups, this.gridSize, now);
         if (impactPoint && deathProgress < 0.24) {
             this.drawImpactEffect(impactPoint, deathProgress / 0.24);
         }
