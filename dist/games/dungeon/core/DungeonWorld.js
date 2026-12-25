@@ -189,10 +189,11 @@ export class DungeonWorld {
     completeFloorDescent(now) {
         this.score += 120 * this.floor;
         this.floor += 1;
-        this.player.maxHp += 2;
-        this.player.hp = Math.min(this.player.maxHp, this.player.hp + 4);
+        const healAmount = Math.max(0, 4 - Math.floor((this.floor - 1) / 2));
+        this.player.hp = Math.min(this.player.maxHp, this.player.hp + healAmount);
         this.buildFloor();
-        this.addFloatingText(this.player.x, this.player.y, `ЭТАЖ ${this.floor}`, '#d3869b', now);
+        const label = healAmount > 0 ? `ЭТАЖ ${this.floor} (+${healAmount} HP)` : `ЭТАЖ ${this.floor}`;
+        this.addFloatingText(this.player.x, this.player.y, label, '#d3869b', now);
     }
     isReadyToDescend() {
         return (!this.isDead &&
@@ -235,7 +236,9 @@ export class DungeonWorld {
             onEnemyHit: kind => this.audio?.playEnemyHit(kind),
             onCrateHit: () => this.audio?.playSfx('hit_crate'),
             onCrateBroken: () => this.audio?.playSfx('break_crate'),
-            onKeyCollected: () => this.audio?.playSfx('next_floor', 0.35, 950),
+            onKeyCollected: () => this.audio?.playSfx('key_floor', 0.9),
+            onGateKeyCollected: () => this.audio?.playSfx('key_inner_door', 0.9),
+            onGateOpened: () => this.audio?.playSfx('open_inner_door', 0.9),
             onHealCollected: () => this.audio?.playSfx('heal', 0.85),
             onSwordCollected: () => this.audio?.playSfx('sword', 0.9),
             onShieldCollected: () => this.audio?.playSfx('shield', 0.9),

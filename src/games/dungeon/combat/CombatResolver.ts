@@ -29,6 +29,8 @@ export interface CombatContext {
   onCrateHit?: () => void;
   onCrateBroken?: () => void;
   onKeyCollected?: () => void;
+  onGateKeyCollected?: () => void;
+  onGateOpened?: () => void;
   onHealCollected?: () => void;
   onSwordCollected?: () => void;
   onShieldCollected?: () => void;
@@ -88,7 +90,7 @@ export class CombatResolver {
     if (ctx.player.gateKeys > 0) {
       ctx.player.gateKeys -= 1;
       ctx.setGates(ctx.gates.filter(item => item.id !== gate.id));
-      ctx.onKeyCollected?.();
+      ctx.onGateOpened?.();
       ctx.onFloatingText(gate.x, gate.y, 'РЕШЁТКА ОТКРЫТА', '#8ec07c', now);
       return true;
     }
@@ -211,21 +213,26 @@ export class CombatResolver {
     } else if (item.kind === 'GATE_KEY') {
       ctx.player.gateKeys += 1;
       ctx.addScore(25 * ctx.floor);
-      ctx.onKeyCollected?.();
+      ctx.onGateKeyCollected?.();
       ctx.onFloatingText(x, y, 'КЛЮЧ ОТ РЕШЁТКИ', '#8ec07c', now);
     } else if (item.kind === 'POTION') {
-      const healed = Math.min(ctx.player.maxHp - ctx.player.hp, 8);
+      const potionPower = Math.max(2, 8 - Math.floor((ctx.floor - 1) / 2));
+      const healed = Math.min(ctx.player.maxHp - ctx.player.hp, potionPower);
       ctx.player.hp += healed;
       ctx.addScore(15);
       ctx.onHealCollected?.();
       ctx.onFloatingText(x, y, healed > 0 ? `+${healed} HP` : 'MAX HP', '#b8bb26', now);
     } else if (item.kind === 'FEAST') {
-      ctx.player.maxHp += 2;
-      const healed = Math.min(ctx.player.maxHp - ctx.player.hp, 12);
+      const maxBonus = ctx.floor <= 3 ? 2 : 0;
+      ctx.player.maxHp += maxBonus;
+      const feastPower = Math.max(3, 12 - (ctx.floor - 1));
+      const healed = Math.min(ctx.player.maxHp - ctx.player.hp, feastPower);
       ctx.player.hp += healed;
       ctx.addScore(45);
       ctx.onHealCollected?.();
-      ctx.onFloatingText(x, y, `+2 MAX • +${healed} HP`, '#b8bb26', now);
+      const text =
+        maxBonus > 0 ? `+${maxBonus} MAX • +${healed} HP` : healed > 0 ? `+${healed} HP` : 'MAX HP';
+      ctx.onFloatingText(x, y, text, '#b8bb26', now);
     } else if (item.kind === 'SWORD') {
       ctx.player.atk += 1;
       ctx.addScore(35);
@@ -233,7 +240,8 @@ export class CombatResolver {
       ctx.onFloatingText(x, y, '+1 АТК', '#fe8019', now);
     } else if (item.kind === 'SHIELD') {
       ctx.player.def += 1;
-      const healed = Math.min(ctx.player.maxHp - ctx.player.hp, 4);
+      const shieldHeal = ctx.floor <= 4 ? 3 : 1;
+      const healed = Math.min(ctx.player.maxHp - ctx.player.hp, shieldHeal);
       ctx.player.hp += healed;
       ctx.addScore(35);
       ctx.onShieldCollected?.();

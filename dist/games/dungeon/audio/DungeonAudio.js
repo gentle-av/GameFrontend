@@ -3,10 +3,16 @@ const SFX_FILES = {
     hit_slug: './media/hit_the_slug.flac',
     hit_skeleton: './media/hit_the_skeleton.flac',
     hit_wizard: './media/hit_the_wizard.flac',
+    hit_ghost: './media/hit_the_ghost.flac',
+    hit_demon: './media/hit_the_demon.flac',
     hit_boss: './media/hit_boss.flac',
     hit_crate: './media/hit_the_chest.flac',
     break_crate: './media/blame_the_chest.flac',
     next_floor: './media/open_the_door_to_next_floor.flac',
+    key_floor: './media/key_from_floor.flac',
+    key_inner_door: './media/key_from_inner_door.flac',
+    open_inner_door: './media/open_inner_door.flac',
+    open_secret_room: './media/open_the_secret_room.flac',
     heal: './media/magical_chime.flac',
     sword: './media/sword.flac',
     shield: './media/shield.flac',
@@ -75,11 +81,14 @@ export class DungeonAudio extends PortalMusicPlayer {
         else if (kind === 'SKELETON') {
             this.playSfx('hit_skeleton');
         }
-        else if (kind === 'MAGE' || kind === 'GHOST') {
+        else if (kind === 'MAGE') {
             this.playSfx('hit_wizard');
         }
+        else if (kind === 'GHOST') {
+            this.playSfx('hit_ghost');
+        }
         else if (kind === 'DEMON') {
-            this.playSfx('break_crate');
+            this.playSfx('hit_demon');
         }
         else {
             this.playSfx('hit_boss');
