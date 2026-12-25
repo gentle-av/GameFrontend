@@ -90,7 +90,7 @@ export class GameRenderer {
         const camera = this.getCameraTransform(playerVisualPos);
         const visibility = world.getVisibility();
         const playerPower = player.atk + player.def;
-        const canOpenGates = player.gateKeys > 0 || playerPower >= 8;
+        const hasGateKey = player.gateKeys > 0;
         this.ctx.save();
         this.ctx.fillStyle = '#141617';
         this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
@@ -113,7 +113,7 @@ export class GameRenderer {
         });
         world.getGates().forEach(g => {
             if (visibility[g.y][g.x] !== 'HIDDEN') {
-                this.itemRenderer.renderGate(this.ctx, g, this.gridSize, canOpenGates);
+                this.itemRenderer.renderGate(this.ctx, g, this.gridSize, hasGateKey);
             }
         });
         world.getItems().forEach(item => {

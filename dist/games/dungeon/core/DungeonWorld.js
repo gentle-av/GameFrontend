@@ -268,7 +268,7 @@ export class DungeonWorld {
         for (const cell of this.secretRoom.cells) {
             this.visibility[cell.y][cell.x] = 'EXPLORED';
         }
-        this.audio?.playSfx('break_crate', 0.9);
+        this.audio?.playSfx('open_secret_room', 0.9);
         this.floatingTexts.push({
             x: this.player.x,
             y: this.player.y,

@@ -68,7 +68,7 @@ export class DungeonPopulator {
     if (secretRoom.hasLadderKey) {
       items.push({ id: this.nextEntityId++, kind: 'KEY', x: mainSpot.x, y: mainSpot.y });
     } else {
-      const rarePool: DungeonItem['kind'][] = ['SWORD', 'SHIELD', 'FEAST', 'GATE_KEY'];
+      const rarePool: DungeonItem['kind'][] = ['SWORD', 'SHIELD', 'FEAST'];
       const kind = rarePool[Math.floor(Math.random() * rarePool.length)];
       items.push({ id: this.nextEntityId++, kind, x: mainSpot.x, y: mainSpot.y });
     }

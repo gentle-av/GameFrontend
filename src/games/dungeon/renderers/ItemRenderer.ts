@@ -159,7 +159,7 @@ export class ItemRenderer {
     ctx: CanvasRenderingContext2D,
     gate: DungeonGate,
     gridSize: number,
-    canOpen: boolean
+    hasGateKey: boolean
   ): void {
     const pad = gridSize * 0.08;
     const x = gate.x * gridSize + pad;
@@ -169,7 +169,7 @@ export class ItemRenderer {
     ctx.save();
     ctx.fillStyle = 'rgba(20, 22, 23, 0.55)';
     ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = canOpen ? '#fabd2f' : '#ebdbb2';
+    ctx.strokeStyle = hasGateKey ? '#fabd2f' : '#ebdbb2';
     ctx.lineWidth = Math.max(2.2, gridSize * 0.09);
     ctx.strokeRect(x, y, w, h);
     for (let i = 1; i <= 3; i++) {
@@ -183,7 +183,7 @@ export class ItemRenderer {
     ctx.moveTo(x, y + h * 0.5);
     ctx.lineTo(x + w, y + h * 0.5);
     ctx.stroke();
-    ctx.fillStyle = canOpen ? '#b8bb26' : '#fb4934';
+    ctx.fillStyle = hasGateKey ? '#b8bb26' : '#fb4934';
     ctx.beginPath();
     ctx.arc(x + w / 2, y + h / 2, gridSize * 0.14, 0, Math.PI * 2);
     ctx.fill();

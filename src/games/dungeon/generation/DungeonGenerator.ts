@@ -308,6 +308,9 @@ export class DungeonGenerator {
       if (occupied.has(key)) {
         continue;
       }
+      if (Math.abs(pt.x - playerStart.x) + Math.abs(pt.y - playerStart.y) < 6) {
+        continue;
+      }
       const tooClose = [...rubble, ...gates].some(
         obs => Math.abs(obs.x - pt.x) + Math.abs(obs.y - pt.y) < 4
       );
@@ -316,8 +319,8 @@ export class DungeonGenerator {
       }
       activeBlockers.add(key);
       const reachableBeforeGate = this.collectReachableCells(tiles, playerStart, activeBlockers);
-      activeBlockers.delete(key);
       if (reachableBeforeGate.has(`${exitPos.x},${exitPos.y}`)) {
+        activeBlockers.delete(key);
         continue;
       }
       const keyCandidates: Point[] = [];
@@ -329,6 +332,7 @@ export class DungeonGenerator {
         keyCandidates.push({ x: cx, y: cy });
       });
       if (keyCandidates.length === 0) {
+        activeBlockers.delete(key);
         continue;
       }
       const keySpot = keyCandidates[Math.floor(Math.random() * keyCandidates.length)];

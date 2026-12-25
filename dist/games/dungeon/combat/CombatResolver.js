@@ -53,18 +53,11 @@ export class CombatResolver {
         }
     }
     interactGate(gate, ctx, now) {
-        const power = ctx.player.atk + ctx.player.def;
         if (ctx.player.gateKeys > 0) {
             ctx.player.gateKeys -= 1;
             ctx.setGates(ctx.gates.filter(item => item.id !== gate.id));
             ctx.onGateOpened?.();
             ctx.onFloatingText(gate.x, gate.y, 'РЕШЁТКА ОТКРЫТА', '#8ec07c', now);
-            return true;
-        }
-        if (power >= 8) {
-            ctx.setGates(ctx.gates.filter(item => item.id !== gate.id));
-            ctx.onGateKicked?.();
-            ctx.onFloatingText(gate.x, gate.y, 'РЕШЁТКА ВЫБИТА!', '#fe8019', now);
             return true;
         }
         ctx.onLockedDoorTried?.();
@@ -136,11 +129,10 @@ export class CombatResolver {
         }
     }
     enemyInteractGate(enemy, gate, ctx, now) {
-        if (enemy.atk + enemy.def >= 6) {
-            ctx.setGates(ctx.gates.filter(item => item.id !== gate.id));
-            ctx.onFloatingText(gate.x, gate.y, 'ВРАГ ВЫБИЛ РЕШЁТКУ!', '#fb4934', now);
-            return true;
-        }
+        void enemy;
+        void gate;
+        void ctx;
+        void now;
         return false;
     }
     spawnCrateLoot(x, y, ctx) {

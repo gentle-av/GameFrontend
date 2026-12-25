@@ -204,12 +204,6 @@ export class EnemyAiController {
                 ctx.onEnemyHitRubble(enemy, rubble, now);
                 return true;
             }
-            const gate = ctx.gates.find(g => g.x === step.x && g.y === step.y && !g.isOpen);
-            if (gate && enemy.kind !== 'SLIME') {
-                if (ctx.onEnemyInteractGate(enemy, gate, now)) {
-                    return true;
-                }
-            }
             if (this.canOccupy(step.x, step.y, phaseWalls, ctx)) {
                 this.stepEnemyTo(enemy, step.x, step.y, ctx, now);
                 return true;

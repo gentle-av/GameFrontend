@@ -107,18 +107,11 @@ export class CombatResolver {
   }
 
   public interactGate(gate: DungeonGate, ctx: CombatContext, now: number): boolean {
-    const power = ctx.player.atk + ctx.player.def;
     if (ctx.player.gateKeys > 0) {
       ctx.player.gateKeys -= 1;
       ctx.setGates(ctx.gates.filter(item => item.id !== gate.id));
       ctx.onGateOpened?.();
       ctx.onFloatingText(gate.x, gate.y, 'РЕШЁТКА ОТКРЫТА', '#8ec07c', now);
-      return true;
-    }
-    if (power >= 8) {
-      ctx.setGates(ctx.gates.filter(item => item.id !== gate.id));
-      ctx.onGateKicked?.();
-      ctx.onFloatingText(gate.x, gate.y, 'РЕШЁТКА ВЫБИТА!', '#fe8019', now);
       return true;
     }
     ctx.onLockedDoorTried?.();
@@ -208,11 +201,10 @@ export class CombatResolver {
     ctx: CombatContext,
     now: number
   ): boolean {
-    if (enemy.atk + enemy.def >= 6) {
-      ctx.setGates(ctx.gates.filter(item => item.id !== gate.id));
-      ctx.onFloatingText(gate.x, gate.y, 'ВРАГ ВЫБИЛ РЕШЁТКУ!', '#fb4934', now);
-      return true;
-    }
+    void enemy;
+    void gate;
+    void ctx;
+    void now;
     return false;
   }
 
