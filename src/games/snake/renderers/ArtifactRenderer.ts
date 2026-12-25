@@ -135,7 +135,7 @@ export class ArtifactRenderer {
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-    } else {
+    } else if (artifact.kind === 'SLOW') {
       const aura = ctx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r * 1.35);
       aura.addColorStop(0, 'rgba(131, 165, 152, 0.46)');
       aura.addColorStop(1, 'rgba(131, 165, 152, 0)');
@@ -162,7 +162,55 @@ export class ArtifactRenderer {
       ctx.arc(cx, cy, r * 0.34, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+    } else {
+      const aura = ctx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r * 1.35);
+      aura.addColorStop(0, 'rgba(184, 187, 38, 0.45)');
+      aura.addColorStop(1, 'rgba(184, 187, 38, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 1.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#b8bb26';
+      ctx.strokeStyle = '#1d2021';
+      ctx.lineWidth = Math.max(1.5, gridSize * 0.065);
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - r * 0.9);
+      ctx.lineTo(cx + r * 0.78, cy - r * 0.5);
+      ctx.lineTo(cx + r * 0.58, cy + r * 0.48);
+      ctx.lineTo(cx, cy + r * 0.94);
+      ctx.lineTo(cx - r * 0.58, cy + r * 0.48);
+      ctx.lineTo(cx - r * 0.78, cy - r * 0.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#fbf1c7';
+      ctx.lineWidth = Math.max(1.2, gridSize * 0.05);
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - r * 0.48);
+      ctx.lineTo(cx, cy + r * 0.45);
+      ctx.moveTo(cx - r * 0.36, cy - r * 0.05);
+      ctx.lineTo(cx + r * 0.36, cy - r * 0.05);
+      ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  public renderWallWarning(
+    ctx: CanvasRenderingContext2D,
+    warning: { from: Point; to: Point },
+    gridSize: number,
+    phase: number
+  ): void {
+    const blink = 0.45 + Math.sin(phase * 14) * 0.4;
+    const pad = gridSize * 0.08;
+    const inner = gridSize - pad * 2;
+    ctx.save();
+    ctx.fillStyle = `rgba(254, 128, 25, ${blink * 0.45})`;
+    ctx.fillRect(warning.from.x * gridSize + pad, warning.from.y * gridSize + pad, inner, inner);
+    ctx.strokeStyle = `rgba(250, 189, 47, ${blink})`;
+    ctx.lineWidth = Math.max(1.8, gridSize * 0.08);
+    ctx.setLineDash([gridSize * 0.25, gridSize * 0.18]);
+    ctx.strokeRect(warning.to.x * gridSize + pad, warning.to.y * gridSize + pad, inner, inner);
     ctx.restore();
   }
 

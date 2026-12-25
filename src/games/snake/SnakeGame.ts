@@ -2,7 +2,14 @@ import { BoardGenerator } from './core/BoardGenerator.js';
 import { Food } from './core/Food.js';
 import { LevelManager } from './core/LevelManager.js';
 import { Snake } from './core/Snake.js';
-import { Direction, FloatingPopup, Point, SnakeArtifact, SnakePortalPair } from './core/Types.js';
+import {
+  Direction,
+  FloatingPopup,
+  MovingWallWarning,
+  Point,
+  SnakeArtifact,
+  SnakePortalPair
+} from './core/Types.js';
 import { InputController } from './input/InputController.js';
 import { GameRenderer } from './renderers/GameRenderer.js';
 
@@ -26,6 +33,9 @@ export class SnakeGame {
   private iceTiles: Point[] = [];
   private portals: SnakePortalPair[] = [];
   private artifact: SnakeArtifact | null = null;
+  private shieldCharges: number = 0;
+  private wallWarning: MovingWallWarning | null = null;
+  private nextWallShiftAt: number = 0;
   private speedBoostUntil: number = 0;
   private speedBoostDurationMs: number = 6500;
   private slowBoostUntil: number = 0;
@@ -129,6 +139,12 @@ export class SnakeGame {
     if (this.slowBoostUntil > 0) {
       this.slowBoostUntil += pausedDelta;
     }
+    if (this.nextWallShiftAt > 0) {
+      this.nextWallShiftAt += pausedDelta;
+    }
+    if (this.wallWarning) {
+      this.wallWarning.triggerAt += pausedDelta;
+    }
     if (this.artifact) {
       this.artifact.expiresAt += pausedDelta;
     }
@@ -159,6 +175,8 @@ export class SnakeGame {
     this.iceTiles = features.iceTiles;
     this.portals = features.portals;
     this.artifact = null;
+    this.shieldCharges = 0;
+    this.wallWarning = null;
     this.speedBoostUntil = 0;
     this.slowBoostUntil = 0;
     this.popups = [];
@@ -170,6 +188,7 @@ export class SnakeGame {
     this.restartButton.classList.add('hidden');
     this.food.spawn(this.snake, this.getBlockedPoints());
     const now = performance.now();
+    this.nextWallShiftAt = now + 15000;
     this.updateHud();
     this.updateEffectIndicator(now);
     this.onLevelStartCallback?.(true);
@@ -187,7 +206,10 @@ export class SnakeGame {
       this.portals,
       this.artifact,
       this.popups,
-      now
+      now,
+      this.isWrapWallsLevel(),
+      this.wallWarning,
+      this.shieldCharges > 0
     );
     this.startLoop();
   }
@@ -201,6 +223,7 @@ export class SnakeGame {
   }
 
   private frame(now: number): void {
+    const wrapWalls = this.isWrapWallsLevel();
     if (this.isGameOver) {
       this.popups = this.popups.filter(p => now - p.startTime < p.durationMs);
       const deathElapsed = now - this.deathStartTime;
@@ -219,7 +242,10 @@ export class SnakeGame {
         this.portals,
         this.artifact,
         this.popups,
-        now
+        now,
+        wrapWalls,
+        null,
+        false
       );
       if (deathProgress < 1) {
         this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
@@ -236,6 +262,7 @@ export class SnakeGame {
     if (this.artifact && now >= this.artifact.expiresAt) {
       this.artifact = null;
     }
+    this.updateDynamicWalls(now);
     this.updateEffectIndicator(now);
     const tickInterval = this.getCurrentTickInterval(now);
     const elapsed = now - this.lastTickTime;
@@ -261,28 +288,112 @@ export class SnakeGame {
       this.portals,
       this.artifact,
       this.popups,
-      now
+      now,
+      wrapWalls,
+      this.wallWarning,
+      this.shieldCharges > 0
     );
     this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
   }
 
-  private tick(now: number): void {
-    const rawNext = this.snake.getNextHead();
-    const portalDest = this.resolvePortalDestination(rawNext);
-    const nextHead = portalDest ?? rawNext;
-    const hitWall =
-      nextHead.x < 0 ||
-      nextHead.x >= this.tileCount ||
-      nextHead.y < 0 ||
-      nextHead.y >= this.tileCount;
-    const hitObstacle = this.obstacles.some(
-      wall => wall.x === nextHead.x && wall.y === nextHead.y
-    );
-    if (hitWall || hitObstacle || this.snake.checkSelfCollision(nextHead)) {
-      this.endGame(rawNext);
+  private updateDynamicWalls(now: number): void {
+    if (this.levelManager.getLevel() < 4) {
+      this.wallWarning = null;
       return;
     }
-    this.snake.move(portalDest ? nextHead : undefined);
+    if (!this.wallWarning && now >= this.nextWallShiftAt) {
+      const blocked = [...this.getBlockedPoints(), this.food.getPosition(), ...this.iceTiles];
+      const plan = this.boardGenerator.pickWallRelocation(
+        this.obstacles,
+        this.snake.getSegments(),
+        blocked
+      );
+      if (plan) {
+        this.wallWarning = {
+          from: plan.from,
+          to: plan.to,
+          triggerAt: now + 3000
+        };
+      } else {
+        this.nextWallShiftAt = now + 8000;
+      }
+      return;
+    }
+    if (this.wallWarning && now >= this.wallWarning.triggerAt) {
+      const { from, to } = this.wallWarning;
+      this.wallWarning = null;
+      this.nextWallShiftAt = now + 15000 + Math.floor(Math.random() * 5000);
+      const stillFree =
+        !this.snake.occupies(to) &&
+        !(this.food.getPosition().x === to.x && this.food.getPosition().y === to.y);
+      if (stillFree) {
+        this.obstacles = this.obstacles.map(w => (w.x === from.x && w.y === from.y ? to : w));
+        this.addPopup(to.x, to.y, 'СДВИГ СТЕНЫ!', '#fe8019');
+      }
+    }
+  }
+
+  private tick(now: number): void {
+    const rawNext = this.snake.getNextHead();
+    let wrapped = false;
+    let candidate = { ...rawNext };
+    const outOfBounds =
+      candidate.x < 0 ||
+      candidate.x >= this.tileCount ||
+      candidate.y < 0 ||
+      candidate.y >= this.tileCount;
+    if (outOfBounds) {
+      if (!this.isWrapWallsLevel()) {
+        this.endGame(rawNext);
+        return;
+      }
+      candidate = {
+        x: (candidate.x + this.tileCount) % this.tileCount,
+        y: (candidate.y + this.tileCount) % this.tileCount
+      };
+      wrapped = true;
+    }
+    const portalDest = this.resolvePortalDestination(candidate);
+    const nextHead = portalDest ?? candidate;
+    const obstacleIndex = this.obstacles.findIndex(
+      wall => wall.x === nextHead.x && wall.y === nextHead.y
+    );
+    const hitSelf = this.snake.checkSelfCollision(nextHead);
+    if (obstacleIndex !== -1) {
+      if (this.shieldCharges > 0) {
+        this.shieldCharges -= 1;
+        this.obstacles.splice(obstacleIndex, 1);
+        if (
+          this.wallWarning &&
+          this.wallWarning.from.x === nextHead.x &&
+          this.wallWarning.from.y === nextHead.y
+        ) {
+          this.wallWarning = null;
+        }
+        const bonus = 20 * this.levelManager.getLevel();
+        this.score += bonus;
+        this.addPopup(nextHead.x, nextHead.y, `ЩИТ РАЗБИЛ СТЕНУ! +${bonus}`, '#b8bb26');
+        this.updateEffectIndicator(now);
+      } else {
+        this.endGame(rawNext);
+        return;
+      }
+    } else if (hitSelf) {
+      if (this.shieldCharges > 0) {
+        this.shieldCharges -= 1;
+        this.addPopup(nextHead.x, nextHead.y, 'ЩИТ: СКВОЗЬ ХВОСТ!', '#b8bb26');
+        this.updateEffectIndicator(now);
+      } else {
+        this.endGame(rawNext);
+        return;
+      }
+    }
+    const jumped = wrapped || Boolean(portalDest);
+    this.snake.move(jumped ? nextHead : undefined);
+    if (wrapped && this.snake.getLength() > 3) {
+      this.snake.shrink(1);
+      this.addPopup(nextHead.x, nextHead.y, 'ПОРТАЛ СТЕНЫ -1', '#83a598');
+    }
     const head = this.snake.getHead();
     const foodPos = this.food.getPosition();
     if (head.x === foodPos.x && head.y === foodPos.y) {
@@ -294,6 +405,7 @@ export class SnakeGame {
     ) {
       this.handleArtifactCollected(this.artifact, now);
     }
+    this.updateHud();
   }
 
   private handleFoodEaten(now: number): void {
@@ -320,9 +432,14 @@ export class SnakeGame {
       this.iceTiles = features.iceTiles;
       this.portals = features.portals;
       this.artifact = null;
-      this.addPopup(head.x, head.y, `УРОВЕНЬ ${this.levelManager.getLevel()}!`, '#b8bb26');
+      this.wallWarning = null;
+      this.nextWallShiftAt = now + 15000;
+      const lvl = this.levelManager.getLevel();
+      const banner =
+        lvl % 3 === 0 ? `УРОВЕНЬ ${lvl} • СТЕНКИ-ПОРТАЛЫ!` : `УРОВЕНЬ ${lvl}!`;
+      this.addPopup(head.x, head.y, banner, '#b8bb26');
       this.onLevelStartCallback?.(false);
-    } else if (!this.artifact && Math.random() < 0.36) {
+    } else if (!this.artifact && Math.random() < 0.38) {
       this.spawnRandomArtifact(now);
     }
     this.food.spawn(this.snake, this.getBlockedPoints());
@@ -351,7 +468,7 @@ export class SnakeGame {
         this.bestScore = this.score;
       }
       this.addPopup(head.x, head.y, 'УСКОРЕНИЕ • ×2 ОЧКИ!', '#fabd2f');
-    } else {
+    } else if (artifact.kind === 'SLOW') {
       this.speedBoostUntil = 0;
       const base = Math.max(this.slowBoostUntil, now);
       this.slowBoostUntil = base + 7000;
@@ -361,6 +478,13 @@ export class SnakeGame {
         this.bestScore = this.score;
       }
       this.addPopup(head.x, head.y, 'ЗАМЕДЛЕНИЕ • 7С', '#83a598');
+    } else {
+      this.shieldCharges = 1;
+      this.score += 15 * this.levelManager.getLevel();
+      if (this.score > this.bestScore) {
+        this.bestScore = this.score;
+      }
+      this.addPopup(head.x, head.y, 'ЩИТ АКТИВЕН!', '#b8bb26');
     }
     this.updateEffectIndicator(now);
     this.updateHud();
@@ -372,7 +496,8 @@ export class SnakeGame {
       const ratio = Math.min(1, Math.max(0, remMs / this.speedBoostDurationMs));
       this.effectBadgeElement.classList.remove('hidden', 'snake-effect-badge--slow');
       this.effectBadgeElement.classList.add('snake-effect-badge--speed');
-      this.effectTextElement.textContent = `⚡ ${(remMs / 1000).toFixed(1)}с`;
+      const shieldTag = this.shieldCharges > 0 ? ' • 🛡' : '';
+      this.effectTextElement.textContent = `⚡ ${(remMs / 1000).toFixed(1)}с${shieldTag}`;
       this.effectBarElement.style.transform = `scaleX(${ratio})`;
       return;
     }
@@ -381,8 +506,19 @@ export class SnakeGame {
       const ratio = Math.min(1, Math.max(0, remMs / this.slowBoostDurationMs));
       this.effectBadgeElement.classList.remove('hidden', 'snake-effect-badge--speed');
       this.effectBadgeElement.classList.add('snake-effect-badge--slow');
-      this.effectTextElement.textContent = `❄️ ${(remMs / 1000).toFixed(1)}с`;
+      const shieldTag = this.shieldCharges > 0 ? ' • 🛡' : '';
+      this.effectTextElement.textContent = `❄️ ${(remMs / 1000).toFixed(1)}с${shieldTag}`;
       this.effectBarElement.style.transform = `scaleX(${ratio})`;
+      return;
+    }
+    if (!this.isGameOver && this.shieldCharges > 0) {
+      this.effectBadgeElement.classList.remove(
+        'hidden',
+        'snake-effect-badge--speed',
+        'snake-effect-badge--slow'
+      );
+      this.effectTextElement.textContent = '🛡 Щит';
+      this.effectBarElement.style.transform = 'scaleX(1)';
       return;
     }
     this.effectBadgeElement.classList.add('hidden');
@@ -409,12 +545,17 @@ export class SnakeGame {
     }
     const spot = candidates[Math.floor(Math.random() * candidates.length)];
     const roll = Math.random();
-    const kind = roll < 0.4 ? 'POISON' : roll < 0.72 ? 'SPEED' : 'SLOW';
+    const kind =
+      roll < 0.34 ? 'POISON' : roll < 0.62 ? 'SPEED' : roll < 0.85 ? 'SLOW' : 'SHIELD';
     this.artifact = {
       kind,
       position: spot,
       expiresAt: now + 11000
     };
+  }
+
+  private isWrapWallsLevel(): boolean {
+    return this.levelManager.getLevel() % 3 === 0;
   }
 
   private resolvePortalDestination(point: Point): Point | null {
@@ -440,6 +581,9 @@ export class SnakeGame {
     }
     if (this.artifact) {
       pts.push(this.artifact.position);
+    }
+    if (this.wallWarning) {
+      pts.push(this.wallWarning.to);
     }
     return pts;
   }
@@ -470,6 +614,8 @@ export class SnakeGame {
     this.isGameOver = true;
     this.speedBoostUntil = 0;
     this.slowBoostUntil = 0;
+    this.shieldCharges = 0;
+    this.wallWarning = null;
     this.effectBadgeElement.classList.add('hidden');
     this.deathStartTime = performance.now();
     const head = this.snake.getHead();

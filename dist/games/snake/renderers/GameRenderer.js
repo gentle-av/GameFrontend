@@ -39,15 +39,18 @@ export class GameRenderer {
     triggerBite() {
         this.biteTimer = 1;
     }
-    render(snake, food, palette, progress = 1, deathProgress = 0, level = 1, obstacles = [], impactPoint = null, score = 0, iceTiles = [], portals = [], artifact = null, popups = [], now = performance.now()) {
+    render(snake, food, palette, progress = 1, deathProgress = 0, level = 1, obstacles = [], impactPoint = null, score = 0, iceTiles = [], portals = [], artifact = null, popups = [], now = performance.now(), wrapWalls = false, wallWarning = null, hasShield = false) {
         const isDead = deathProgress > 0 || impactPoint !== null;
         const visualLength = snake.getVisualLength(progress);
         this.ctx.save();
         this.applyImpactShake(deathProgress, isDead);
-        this.boardRenderer.render(this.ctx, this.canvas.width, this.tileCount, this.gridSize, palette, level, visualLength, obstacles);
+        this.boardRenderer.render(this.ctx, this.canvas.width, this.tileCount, this.gridSize, palette, level, visualLength, obstacles, wrapWalls);
         const foodPos = food.getPosition();
         const pulseDecay = isDead ? Math.max(0, 1 - deathProgress * 4) : 1;
         const phase = snake.getStepCount() + progress * pulseDecay;
+        if (wallWarning) {
+            this.artifactRenderer.renderWallWarning(this.ctx, wallWarning, this.gridSize, phase);
+        }
         this.artifactRenderer.renderIce(this.ctx, iceTiles, this.gridSize, phase);
         this.artifactRenderer.renderPortals(this.ctx, portals, this.gridSize, phase);
         this.foodRenderer.render(this.ctx, foodPos, this.gridSize, phase);
@@ -57,6 +60,18 @@ export class GameRenderer {
         const points = snake.getInterpolatedSegments(progress);
         this.bodyRenderer.render(this.ctx, points, palette, this.gridSize, phase, visualLength, deathProgress);
         if (points.length > 0) {
+            if (hasShield && !isDead) {
+                const hx = (points[0].x + 0.5) * this.gridSize;
+                const hy = (points[0].y + 0.5) * this.gridSize;
+                const shieldR = this.gridSize * (0.72 + Math.sin(phase * 4) * 0.05);
+                this.ctx.save();
+                this.ctx.strokeStyle = 'rgba(184, 187, 38, 0.85)';
+                this.ctx.lineWidth = Math.max(1.8, this.gridSize * 0.08);
+                this.ctx.beginPath();
+                this.ctx.arc(hx, hy, shieldR, 0, Math.PI * 2);
+                this.ctx.stroke();
+                this.ctx.restore();
+            }
             const mouthOpen = isDead
                 ? Math.max(0.18, 0.78 * Math.max(0, 1 - deathProgress * 3.5))
                 : this.calculateMouthOpenness(points[0], foodPos);

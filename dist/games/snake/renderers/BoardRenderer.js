@@ -6,7 +6,7 @@ export class BoardRenderer {
         this.baseLight = { r: 35, g: 38, b: 39 };
         this.obstacleRenderer = new ObstacleRenderer();
     }
-    render(ctx, size, tileCount, gridSize, palette, level, visualLength, obstacles) {
+    render(ctx, size, tileCount, gridSize, palette, level, visualLength, obstacles, wrapWalls = false) {
         const tint = ColorUtils.hexToRgb(palette.body);
         const tintStrength = 0.06 + ((level - 1) % 3) * 0.025;
         const darkCell = ColorUtils.mixRgb(this.baseDark, tint, tintStrength * 0.65);
@@ -38,11 +38,20 @@ export class BoardRenderer {
         const borderInset = gridSize * 0.12;
         const borderAlpha = visualLength >= 16 ? 0.42 : 0.24;
         ctx.save();
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
-        ctx.shadowBlur = gridSize * 0.45;
-        ctx.strokeStyle = ColorUtils.rgba(tint, borderAlpha);
-        ctx.lineWidth = Math.max(1.5, gridSize * 0.08);
-        ctx.strokeRect(borderInset, borderInset, size - borderInset * 2, size - borderInset * 2);
+        if (wrapWalls) {
+            ctx.strokeStyle = 'rgba(131, 165, 152, 0.85)';
+            ctx.lineWidth = Math.max(2, gridSize * 0.11);
+            ctx.setLineDash([gridSize * 0.45, gridSize * 0.3]);
+            ctx.strokeRect(borderInset, borderInset, size - borderInset * 2, size - borderInset * 2);
+            ctx.setLineDash([]);
+        }
+        else {
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+            ctx.shadowBlur = gridSize * 0.45;
+            ctx.strokeStyle = ColorUtils.rgba(tint, borderAlpha);
+            ctx.lineWidth = Math.max(1.5, gridSize * 0.08);
+            ctx.strokeRect(borderInset, borderInset, size - borderInset * 2, size - borderInset * 2);
+        }
         ctx.restore();
     }
     drawCornerMarks(ctx, size, gridSize, tint, level) {

@@ -20,6 +20,44 @@ export class BoardGenerator {
     return this.ensureConnected(filtered, safeSpawn[0]);
   }
 
+  public pickWallRelocation(
+    obstacles: Point[],
+    snakeSegments: Point[],
+    blockedPoints: Point[]
+  ): { from: Point; to: Point } | null {
+    if (obstacles.length === 0 || snakeSegments.length === 0) {
+      return null;
+    }
+    const head = snakeSegments[0];
+    const occupied = new Set<string>([
+      ...obstacles.map(o => `${o.x},${o.y}`),
+      ...snakeSegments.map(s => `${s.x},${s.y}`),
+      ...blockedPoints.map(b => `${b.x},${b.y}`)
+    ]);
+    const freeCells: Point[] = [];
+    for (let y = 1; y < this.tileCount - 1; y++) {
+      for (let x = 1; x < this.tileCount - 1; x++) {
+        if (!occupied.has(`${x},${y}`) && Math.hypot(x - head.x, y - head.y) >= 5) {
+          freeCells.push({ x, y });
+        }
+      }
+    }
+    if (freeCells.length === 0) {
+      return null;
+    }
+    const shuffledSources = [...obstacles].sort(() => Math.random() - 0.5);
+    const shuffledTargets = freeCells.sort(() => Math.random() - 0.5).slice(0, 18);
+    for (const from of shuffledSources) {
+      for (const to of shuffledTargets) {
+        const nextWalls = obstacles.map(w => (w.x === from.x && w.y === from.y ? to : w));
+        if (this.isAllReachable(nextWalls, head)) {
+          return { from: { ...from }, to: { ...to } };
+        }
+      }
+    }
+    return null;
+  }
+
   public generateFeatures(
     level: number,
     safeSpawn: Point[],
@@ -40,6 +78,39 @@ export class BoardGenerator {
     iceTiles.forEach(p => blocked.add(`${p.x},${p.y}`));
     const portals = level >= 2 ? this.generatePortals(level, blocked, obstacles) : [];
     return { iceTiles, portals };
+  }
+
+  private isAllReachable(walls: Point[], start: Point): boolean {
+    const wallSet = new Set(walls.map(w => `${w.x},${w.y}`));
+    const visited = new Set<string>();
+    const queue: Point[] = [start];
+    visited.add(`${start.x},${start.y}`);
+    const dirs: Point[] = [
+      { x: 1, y: 0 },
+      { x: -1, y: 0 },
+      { x: 0, y: 1 },
+      { x: 0, y: -1 }
+    ];
+    while (queue.length > 0) {
+      const current = queue.shift()!;
+      for (const dir of dirs) {
+        const nx = current.x + dir.x;
+        const ny = current.y + dir.y;
+        const key = `${nx},${ny}`;
+        if (
+          nx >= 0 &&
+          nx < this.tileCount &&
+          ny >= 0 &&
+          ny < this.tileCount &&
+          !wallSet.has(key) &&
+          !visited.has(key)
+        ) {
+          visited.add(key);
+          queue.push({ x: nx, y: ny });
+        }
+      }
+    }
+    return visited.size === this.tileCount * this.tileCount - wallSet.size;
   }
 
   private generateIcePatches(level: number, blocked: Set<string>): Point[] {

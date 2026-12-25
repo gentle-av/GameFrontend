@@ -3,12 +3,18 @@ export interface Point {
   y: number;
 }
 export type Direction = 'UP' | 'DOWN' | 'LEFT' | 'RIGHT';
-export type ArtifactKind = 'POISON' | 'SPEED' | 'SLOW';
+export type ArtifactKind = 'POISON' | 'SPEED' | 'SLOW' | 'SHIELD';
 
 export interface SnakeArtifact {
   kind: ArtifactKind;
   position: Point;
   expiresAt: number;
+}
+
+export interface MovingWallWarning {
+  from: Point;
+  to: Point;
+  triggerAt: number;
 }
 
 export interface SnakePortalPair {
