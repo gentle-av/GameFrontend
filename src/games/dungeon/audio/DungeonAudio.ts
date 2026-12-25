@@ -208,8 +208,11 @@ export class DungeonAudio extends PortalMusicPlayer {
     source.start(0);
   }
 
-  public async playFloorMusic(floor: number, fadeInSec: number = 1.0): Promise<void> {
+  public async playFloorMusic(floor: number, fadeInSec: number = 1.0, forceRestart: boolean = false): Promise<void> {
     void floor;
+    if (!forceRestart && this.isPlayingTrack()) {
+      return;
+    }
     await this.playNextTrack(fadeInSec);
   }
 

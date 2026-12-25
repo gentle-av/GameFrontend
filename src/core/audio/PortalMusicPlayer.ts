@@ -38,6 +38,10 @@ export class PortalMusicPlayer {
     this.muted = localStorage.getItem(this.storageKey) === '1';
   }
 
+  public isPlayingTrack(): boolean {
+    return this.currentMusicSource !== null || this.loadToken > 0;
+  }
+
   public init(): void {
     if (!this.ctx) {
       const AudioCtx =

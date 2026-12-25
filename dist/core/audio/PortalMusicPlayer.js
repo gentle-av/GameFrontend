@@ -23,6 +23,9 @@ export class PortalMusicPlayer {
         }
         this.muted = localStorage.getItem(this.storageKey) === '1';
     }
+    isPlayingTrack() {
+        return this.currentMusicSource !== null || this.loadToken > 0;
+    }
     init() {
         if (!this.ctx) {
             const AudioCtx = window.AudioContext ||

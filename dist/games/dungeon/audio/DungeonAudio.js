@@ -173,8 +173,11 @@ export class DungeonAudio extends PortalMusicPlayer {
         gain.connect(this.sfxGain);
         source.start(0);
     }
-    async playFloorMusic(floor, fadeInSec = 1.0) {
+    async playFloorMusic(floor, fadeInSec = 1.0, forceRestart = false) {
         void floor;
+        if (!forceRestart && this.isPlayingTrack()) {
+            return;
+        }
         await this.playNextTrack(fadeInSec);
     }
     fadeOutMusic(durationSec = 0.7) {

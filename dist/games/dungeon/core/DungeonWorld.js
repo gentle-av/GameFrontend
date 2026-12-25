@@ -40,6 +40,7 @@ export class DungeonWorld {
         this.enemiesKilled = 0;
         this.trapsGenerated = 0;
         this.trapsTriggered = 0;
+        this.suppressInitialMusic = false;
         this.audio = audio;
         this.generator = new DungeonGenerator(this.cols, this.rows);
         this.vision = new VisionCalculator();

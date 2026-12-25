@@ -252,6 +252,7 @@ export class DungeonModule extends BaseGameModule {
             heroOverlay.classList.remove('hidden');
         }, this.audio);
         this.game.setPaused(true);
+        this.audio.setPaused(false);
         app.appendChild(heroOverlay);
         const heroBtn = document.createElement('button');
         heroBtn.type = 'button';

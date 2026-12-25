@@ -64,6 +64,7 @@ export class DungeonWorld {
   private enemiesKilled: number = 0;
   private trapsGenerated: number = 0;
   private trapsTriggered: number = 0;
+  private suppressInitialMusic: boolean = false;
 
   constructor(audio: DungeonAudio | null = null) {
     this.audio = audio;
