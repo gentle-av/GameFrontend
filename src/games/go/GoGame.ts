@@ -1,6 +1,7 @@
 import { ApiClient } from '../../core/http/ApiClient.js';
 import { GoApiClient } from './api/GoApiClient.js';
 import { GoSessionApiClient, GoSessionDetail, SavedGoMove } from './api/GoSessionApiClient.js';
+import { GoHintAdvisor } from './core/GoHintAdvisor.js';
 import { GoRules } from './core/GoRules.js';
 import { BoardSize, GoPoint, StoneColor } from './core/GoTypes.js';
 import { GoBoardRenderer } from './renderers/GoBoardRenderer.js';
@@ -13,6 +14,7 @@ export interface GoUiElements {
   levelSelect: HTMLSelectElement;
   colorButton: HTMLButtonElement;
   passButton: HTMLButtonElement;
+  hintButton: HTMLButtonElement;
   resignButton: HTMLButtonElement;
   historyButton: HTMLButtonElement;
   newGameButton: HTMLButtonElement;
@@ -20,6 +22,9 @@ export interface GoUiElements {
   navPrevButton: HTMLButtonElement;
   navNextButton: HTMLButtonElement;
   navLastButton: HTMLButtonElement;
+  hintToastElement: HTMLElement;
+  hintToastTextElement: HTMLElement;
+  hintToastCloseButton: HTMLButtonElement;
   statusElement: HTMLElement;
   blackCapturesElement: HTMLElement;
   whiteCapturesElement: HTMLElement;
@@ -31,27 +36,33 @@ export class GoGame {
   private rules: GoRules;
   private renderer: GoBoardRenderer;
   private apiClient: GoApiClient;
+  private sessionApi: GoSessionApiClient;
+  private historyModal: GoHistoryModal;
+  private hintAdvisor: GoHintAdvisor = new GoHintAdvisor();
   private boardSize: BoardSize = 9;
   private level: number = 3;
   private komi: number = 6.5;
   private playerColor: StoneColor = 'black';
   private twoPlayers: boolean = false;
   private hoverPoint: GoPoint | null = null;
+  private hintPoint: GoPoint | null = null;
+  private hintsRemaining: number = 3;
+  private readonly maxHints: number = 3;
+  private isHintLoading: boolean = false;
+  private hintHideTimer: number | null = null;
   private isThinking: boolean = false;
   private isFinished: boolean = false;
   private isPaused: boolean = false;
   private bannerText: string | null = null;
-  private abortController: AbortController | null = null;
-  private rafId: number | null = null;
-  private onMatchFinished?: (score: number, level: number, movesCount: number) => void;
-  private onNewMatchCallback?: () => void;
-  private sessionApi: GoSessionApiClient;
-  private historyModal: GoHistoryModal;
   private sessionId: number = 0;
   private turnStartMs: number = 0;
   private replayMoves: SavedGoMove[] | null = null;
   private replayPly: number = 0;
   private replayBanner: string | null = null;
+  private abortController: AbortController | null = null;
+  private rafId: number | null = null;
+  private onMatchFinished?: (score: number, level: number, movesCount: number) => void;
+  private onNewMatchCallback?: () => void;
 
   constructor(
     ui: GoUiElements,
@@ -88,6 +99,9 @@ export class GoGame {
     this.abortController?.abort();
     this.abortController = new AbortController();
     this.historyModal.close();
+    this.clearHint();
+    this.hintsRemaining = this.maxHints;
+    this.isHintLoading = false;
     this.replayMoves = null;
     this.replayPly = 0;
     this.replayBanner = null;
@@ -144,6 +158,8 @@ export class GoGame {
       this.startNewMatch();
     });
     this.ui.passButton.addEventListener('click', () => this.handlePass());
+    this.ui.hintButton.addEventListener('click', () => void this.requestHint());
+    this.ui.hintToastCloseButton.addEventListener('click', () => this.clearHint());
     this.ui.resignButton.addEventListener('click', () => this.handleResign());
     this.ui.historyButton.addEventListener('click', () => void this.historyModal.open());
     this.ui.newGameButton.addEventListener('click', () => this.startNewMatch());
@@ -182,6 +198,7 @@ export class GoGame {
         }
         return;
       }
+      this.clearHint();
       this.logLatestMove();
       this.hoverPoint = null;
       this.syncUi();
@@ -195,16 +212,71 @@ export class GoGame {
   }
 
   private canPlayerAct(): boolean {
-    if (this.isPaused || this.isThinking || this.isFinished || this.replayMoves !== null) {
+    if (
+      this.isPaused ||
+      this.isThinking ||
+      this.isHintLoading ||
+      this.isFinished ||
+      this.replayMoves !== null
+    ) {
       return false;
     }
     return this.twoPlayers || this.rules.getTurn() === this.playerColor;
+  }
+
+  private async requestHint(): Promise<void> {
+    if (!this.canPlayerAct()) {
+      return;
+    }
+    if (this.hintsRemaining <= 0) {
+      this.showHintToast('Лимит подсказок на эту партию исчерпан (0/3).');
+      this.syncUi();
+      return;
+    }
+    const prevStatus = this.ui.statusElement.textContent ?? '';
+    this.isHintLoading = true;
+    this.setStatus('GNU Go анализирует позицию...');
+    this.syncUi();
+    const response = await this.apiClient.requestBotMove(
+      this.boardSize,
+      10,
+      this.komi,
+      this.rules.getTurn(),
+      this.rules.getHistory(),
+      this.abortController?.signal
+    );
+    this.isHintLoading = false;
+    if (this.isFinished || this.replayMoves !== null) {
+      this.syncUi();
+      return;
+    }
+    this.setStatus(prevStatus);
+    if (!response.ok || !response.move) {
+      this.syncUi();
+      return;
+    }
+    this.hintsRemaining = Math.max(0, this.hintsRemaining - 1);
+    const advice = this.hintAdvisor.buildAdvice(this.rules, response.move);
+    this.hintPoint = advice.point;
+    this.showHintToast(`${advice.text} (осталось подсказок: ${this.hintsRemaining})`);
+    this.syncUi();
+  }
+
+  private showHintToast(text: string): void {
+    this.ui.hintToastTextElement.textContent = text;
+    this.ui.hintToastElement.classList.remove('hidden');
+  }
+
+  private clearHint(): void {
+    this.hintPoint = null;
+    this.ui.hintToastElement.classList.add('hidden');
   }
 
   private handlePass(): void {
     if (!this.canPlayerAct()) {
       return;
     }
+    this.clearHint();
     this.rules.playPass();
     this.logLatestMove();
     this.hoverPoint = null;
@@ -226,7 +298,9 @@ export class GoGame {
       return;
     }
     this.abortController?.abort();
+    this.clearHint();
     this.isThinking = false;
+    this.isHintLoading = false;
     this.isFinished = true;
     const loser = this.twoPlayers ? this.rules.getTurn() : this.playerColor;
     const winner = loser === 'black' ? 'white' : 'black';
@@ -373,6 +447,7 @@ export class GoGame {
 
   private loadReplaySession(detail: GoSessionDetail): void {
     this.abortController?.abort();
+    this.clearHint();
     const validSize =
       detail.board_size === 13 || detail.board_size === 19 ? detail.board_size : 9;
     this.boardSize = validSize;
@@ -383,6 +458,7 @@ export class GoGame {
     this.playerColor = detail.player_color === 'white' ? 'white' : 'black';
     this.sessionId = 0;
     this.isThinking = false;
+    this.isHintLoading = false;
     this.isFinished = true;
     this.hoverPoint = null;
     this.replayMoves = detail.moves;
@@ -429,9 +505,12 @@ export class GoGame {
     this.ui.colorButton.textContent =
       this.playerColor === 'black' ? '⚫ Чёрные' : '⚪ Белые';
     const isReplay = this.replayMoves !== null;
-    this.ui.colorButton.disabled = this.twoPlayers || this.isThinking || isReplay;
+    this.ui.colorButton.disabled =
+      this.twoPlayers || this.isThinking || this.isHintLoading || isReplay;
     const canAct = this.canPlayerAct();
     this.ui.passButton.disabled = !canAct;
+    this.ui.hintButton.textContent = `💡 ${this.hintsRemaining}/${this.maxHints}`;
+    this.ui.hintButton.disabled = !canAct || this.hintsRemaining <= 0;
     this.ui.resignButton.disabled =
       this.isFinished || isReplay || this.rules.getHistory().length === 0;
     const totalReplay = this.replayMoves ? this.replayMoves.length : 0;
@@ -481,12 +560,14 @@ export class GoGame {
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
     }
-    const tick = (): void => {
+    const tick = (now: number): void => {
       this.renderer.render(
         this.rules,
         this.hoverPoint,
         this.canPlayerAct(),
-        this.bannerText
+        this.bannerText,
+        this.hintPoint,
+        now
       );
       this.rafId = requestAnimationFrame(tick);
     };

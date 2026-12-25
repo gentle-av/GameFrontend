@@ -44,7 +44,7 @@ export class GoBoardRenderer {
         }
         return { x: gx, y: gy };
     }
-    render(rules, hoverPoint, canInteract, bannerText) {
+    render(rules, hoverPoint, canInteract, bannerText, hintPoint = null, now = performance.now()) {
         const boardSize = rules.getSize();
         const size = this.canvas.width;
         this.updateMetrics(boardSize);
@@ -91,9 +91,38 @@ export class GoBoardRenderer {
                 }
             }
         }
+        if (hintPoint) {
+            this.drawHintMarker(hintPoint, now);
+        }
         if (bannerText) {
             this.drawResultBanner(size, bannerText);
         }
+        ctx.restore();
+    }
+    drawHintMarker(point, now) {
+        const cx = this.margin + point.x * this.cellStep;
+        const cy = this.margin + point.y * this.cellStep;
+        const pulse = 1 + Math.sin(now * 0.007) * 0.14;
+        const r = this.cellStep * 0.38 * pulse;
+        const ctx = this.ctx;
+        ctx.save();
+        const glow = ctx.createRadialGradient(cx, cy, r * 0.15, cx, cy, r * 1.45);
+        glow.addColorStop(0, 'rgba(184, 187, 38, 0.72)');
+        glow.addColorStop(0.65, 'rgba(250, 189, 47, 0.32)');
+        glow.addColorStop(1, 'rgba(250, 189, 47, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 1.45, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#b8bb26';
+        ctx.lineWidth = Math.max(2, this.cellStep * 0.08);
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#fabd2f';
+        ctx.beginPath();
+        ctx.arc(cx, cy, this.cellStep * 0.12, 0, Math.PI * 2);
+        ctx.fill();
         ctx.restore();
     }
     updateMetrics(boardSize) {

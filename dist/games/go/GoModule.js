@@ -75,6 +75,24 @@ export class GoModule extends BaseGameModule {
         super.unmount();
         this.helpModal = null;
     }
+    buildHintToast() {
+        const box = document.createElement('div');
+        box.className = 'go-hint-toast hidden';
+        const header = document.createElement('div');
+        header.className = 'go-hint-toast__header';
+        const title = document.createElement('span');
+        title.className = 'go-hint-toast__title';
+        title.textContent = '💡 Подсказка GNU Go';
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'go-hint-toast__close';
+        closeBtn.textContent = '✕';
+        header.append(title, closeBtn);
+        const text = document.createElement('div');
+        text.className = 'go-hint-toast__text';
+        box.append(header, text);
+        return { box, text, closeBtn };
+    }
     buildLayout(container) {
         const app = document.createElement('div');
         app.className = 'go-app';
@@ -111,10 +129,11 @@ export class GoModule extends BaseGameModule {
         }
         const colorButton = this.createButton('⚫ Чёрные', 'Выбрать цвет камней');
         const passButton = this.createButton('Пас', 'Пропустить ход');
+        const hintButton = this.createButton('💡 3/3', 'Подсказка GNU Go');
         const resignButton = this.createButton('Сдаться', 'Сдать партию', 'go-btn go-btn-danger');
         const historyButton = this.createButton('📜 История', 'История сыгранных партий');
         const newGameButton = this.createButton('Новая', 'Начать новую партию', 'go-btn go-btn-primary');
-        controls.append(sizeSelect, levelSelect, colorButton, passButton, resignButton, historyButton, newGameButton);
+        controls.append(sizeSelect, levelSelect, colorButton, passButton, hintButton, resignButton, historyButton, newGameButton);
         const hud = document.createElement('div');
         hud.className = 'go-hud';
         const blackCapturesElement = this.createStatBox(hud, 'Пленники ⚫');
@@ -122,8 +141,12 @@ export class GoModule extends BaseGameModule {
         const whiteCapturesElement = this.createStatBox(hud, 'Пленники ⚪ (коми 6.5)');
         const mainLayout = document.createElement('div');
         mainLayout.className = 'go-main-layout';
+        const boardWrap = document.createElement('div');
+        boardWrap.className = 'go-board-wrap';
         const canvas = document.createElement('canvas');
         canvas.className = 'go-canvas';
+        const hintToast = this.buildHintToast();
+        boardWrap.append(canvas, hintToast.box);
         const sidePanel = document.createElement('div');
         sidePanel.className = 'go-moves-panel';
         const sideHeader = document.createElement('div');
@@ -142,7 +165,7 @@ export class GoModule extends BaseGameModule {
         const movesListElement = document.createElement('div');
         movesListElement.className = 'go-moves-list';
         sidePanel.append(sideHeader, movesListElement);
-        mainLayout.append(canvas, sidePanel);
+        mainLayout.append(boardWrap, sidePanel);
         app.append(controls, hud, mainLayout);
         container.appendChild(app);
         return {
@@ -152,6 +175,7 @@ export class GoModule extends BaseGameModule {
             levelSelect,
             colorButton,
             passButton,
+            hintButton,
             resignButton,
             historyButton,
             newGameButton,
@@ -159,6 +183,9 @@ export class GoModule extends BaseGameModule {
             navPrevButton,
             navNextButton,
             navLastButton,
+            hintToastElement: hintToast.box,
+            hintToastTextElement: hintToast.text,
+            hintToastCloseButton: hintToast.closeBtn,
             statusElement,
             blackCapturesElement,
             whiteCapturesElement,
