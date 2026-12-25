@@ -39,7 +39,7 @@ export class PortalMusicPlayer {
   }
 
   public isPlayingTrack(): boolean {
-    return this.currentMusicSource !== null || this.loadToken > 0;
+    return this.currentMusicSource !== null;
   }
 
   public init(): void {

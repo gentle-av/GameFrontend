@@ -24,7 +24,7 @@ export class PortalMusicPlayer {
         this.muted = localStorage.getItem(this.storageKey) === '1';
     }
     isPlayingTrack() {
-        return this.currentMusicSource !== null || this.loadToken > 0;
+        return this.currentMusicSource !== null;
     }
     init() {
         if (!this.ctx) {

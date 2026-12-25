@@ -120,7 +120,7 @@ export class DungeonWorld {
         }
         this.visibility = this.vision.createHiddenGrid(this.cols, this.rows);
         this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.player.visionRadius);
-        void this.audio?.playFloorMusic(this.floor);
+        void this.audio?.playFloorMusic(this.floor, 1.0, true);
     }
     updateTimer(dtMs, now) {
         if (this.isDead || this.floorTimeLimitMs === null) {
