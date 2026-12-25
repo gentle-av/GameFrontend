@@ -119,7 +119,8 @@ export class DungeonGame {
         this.updateHud();
         if (this.world.isGameOver()) {
             this.deathStartTime = now;
-            this.audio?.fadeOutMusic(1.8);
+            this.audio?.fadeOutMusic(1.2);
+            this.audio?.playSfx('hero_death', 0.95);
             this.restartButton.classList.remove('hidden');
             this.onGameOverCallback?.(this.world.getScore(), this.world.getFloor());
             if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {

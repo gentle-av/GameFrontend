@@ -211,6 +211,7 @@ export class DungeonWorld {
         this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.visionRadius);
         return true;
       }
+      this.audio?.playSfx('trying_door', 0.85);
       this.addFloatingText(targetX, targetY, 'НУЖЕН КЛЮЧ', '#fabd2f', now);
     }
     this.runEnemyTurns(now);
@@ -273,12 +274,23 @@ export class DungeonWorld {
       onEnemyHit: kind => this.audio?.playEnemyHit(kind),
       onCrateHit: () => this.audio?.playSfx('hit_crate'),
       onCrateBroken: () => this.audio?.playSfx('break_crate'),
+      onRubbleHit: () => this.audio?.playSfx('rockfall', 0.9),
       onKeyCollected: () => this.audio?.playSfx('key_floor', 0.9),
       onGateKeyCollected: () => this.audio?.playSfx('key_inner_door', 0.9),
+      onKeyTheft: (x, y) => {
+        if (this.visibility[y]?.[x] === 'VISIBLE') {
+          this.audio?.playSfx('key_theft', 0.9);
+        }
+      },
       onGateOpened: () => this.audio?.playSfx('open_inner_door', 0.9),
+      onGateKicked: () => this.audio?.playSfx('kick_grate', 0.9),
+      onLockedDoorTried: () => this.audio?.playSfx('trying_door', 0.85),
       onHealCollected: () => this.audio?.playSfx('heal', 0.85),
+      onPoisonCollected: () => this.audio?.playSfx('poison', 0.9),
       onSwordCollected: () => this.audio?.playSfx('sword', 0.9),
+      onCursedSwordCollected: () => this.audio?.playSfx('cursed_sword', 0.9),
       onShieldCollected: () => this.audio?.playSfx('shield', 0.9),
+      onRustyShieldCollected: () => this.audio?.playSfx('rusty_shield', 0.9),
       onFloorBossDefeated: time => this.revealSecretRoom(time)
     };
   }
@@ -321,7 +333,10 @@ export class DungeonWorld {
         isPlayerDead: () => this.isDead,
         onDamagePlayer: (rawAtk, time) =>
           this.combat.dealDamageToPlayer(rawAtk, combatCtx, time),
-        onSpawnProjectile: proj => this.projectiles.push(proj),
+        onSpawnProjectile: proj => {
+          this.audio?.playSfx('mage_shot', 0.85);
+          this.projectiles.push(proj);
+        },
         onEnemyCollectItem: (enemy, item, time) =>
           this.combat.applyArtifactToEnemy(enemy, item, combatCtx, time),
         onEnemyHitCrate: (enemy, crate, time) =>

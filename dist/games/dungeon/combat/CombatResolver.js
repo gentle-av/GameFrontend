@@ -36,11 +36,11 @@ export class CombatResolver {
         const power = Math.max(1, ctx.player.atk + ctx.player.def);
         rubble.hp = Math.max(0, rubble.hp - power);
         if (rubble.hp > 0) {
-            ctx.onCrateHit?.();
+            ctx.onRubbleHit?.();
             ctx.onFloatingText(rubble.x, rubble.y, `ЗАВАЛ -${power} (${rubble.hp}/${rubble.maxHp})`, '#a89984', now);
             return;
         }
-        ctx.onCrateBroken?.();
+        ctx.onRubbleHit?.();
         ctx.setRubble(ctx.rubble.filter(item => item.id !== rubble.id));
         const bonusScore = 25 * ctx.floor;
         ctx.addScore(bonusScore);
@@ -63,11 +63,11 @@ export class CombatResolver {
         }
         if (power >= 8) {
             ctx.setGates(ctx.gates.filter(item => item.id !== gate.id));
-            ctx.onCrateBroken?.();
+            ctx.onGateKicked?.();
             ctx.onFloatingText(gate.x, gate.y, 'РЕШЁТКА ВЫБИТА!', '#fe8019', now);
             return true;
         }
-        ctx.onCrateHit?.();
+        ctx.onLockedDoorTried?.();
         ctx.onFloatingText(gate.x, gate.y, 'НУЖЕН КЛЮЧ ОТ РЕШЁТКИ', '#fb4934', now);
         return false;
     }
@@ -76,6 +76,7 @@ export class CombatResolver {
         ctx.setItems(remaining);
         if (item.kind === 'KEY' || item.kind === 'GATE_KEY') {
             enemy.carriedKeys = [...(enemy.carriedKeys ?? []), item.kind];
+            ctx.onKeyTheft?.(enemy.x, enemy.y);
             const label = item.kind === 'KEY' ? 'ВРАГ УКРАЛ КЛЮЧ!' : 'ВРАГ ВЗЯЛ КЛЮЧ ОТ РЕШЁТКИ!';
             ctx.onFloatingText(enemy.x, enemy.y, label, '#fabd2f', now);
             return;
@@ -226,19 +227,19 @@ export class CombatResolver {
             else if (item.kind === 'POISON') {
                 const poisonDmg = Math.min(ctx.player.hp - 1, 3 + ctx.floor);
                 ctx.player.hp = Math.max(1, ctx.player.hp - poisonDmg);
-                ctx.onPlayerDamaged?.();
+                ctx.onPoisonCollected?.();
                 ctx.onFloatingText(x, y, `ЯД! -${poisonDmg} HP`, '#b8bb26', now);
             }
             else if (item.kind === 'CURSED_SWORD') {
                 const lost = ctx.player.atk > 1 ? 1 : 0;
                 ctx.player.atk = Math.max(1, ctx.player.atk - 1);
-                ctx.onPlayerDamaged?.();
+                ctx.onCursedSwordCollected?.();
                 ctx.onFloatingText(x, y, lost > 0 ? 'ПРОКЛЯТИЕ: -1 АТК' : 'ПРОКЛЯТЫЙ КЛИНОК', '#fb4934', now);
             }
             else if (item.kind === 'CURSED_SHIELD') {
                 const lost = ctx.player.def > 0 ? 1 : 0;
                 ctx.player.def = Math.max(0, ctx.player.def - 1);
-                ctx.onPlayerDamaged?.();
+                ctx.onRustyShieldCollected?.();
                 ctx.onFloatingText(x, y, lost > 0 ? 'ПРОКЛЯТИЕ: -1 ЗАЩ' : 'РЖАВЫЙ ЩИТ', '#d3869b', now);
             }
         }

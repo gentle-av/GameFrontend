@@ -10,13 +10,13 @@ export class EnemyAiController {
                 break;
             }
             const isVisible = ctx.visibility[enemy.y][enemy.x] === 'VISIBLE';
-            if (enemy.kind !== 'SLIME' && this.trySeekAndUseArtifacts(enemy, ctx, now)) {
-                continue;
-            }
             if (!isVisible) {
                 if (enemy.kind === 'SLIME' && Math.random() < 0.35) {
                     this.moveRandomly(enemy, ctx);
                 }
+                continue;
+            }
+            if (enemy.kind !== 'SLIME' && this.trySeekAndUseArtifacts(enemy, ctx, now)) {
                 continue;
             }
             const dist = Math.hypot(ctx.player.x - enemy.x, ctx.player.y - enemy.y);

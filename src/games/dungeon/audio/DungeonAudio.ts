@@ -13,13 +13,22 @@ export type DungeonSfxKey =
   | 'next_floor'
   | 'key_floor'
   | 'key_inner_door'
+  | 'key_theft'
   | 'open_inner_door'
   | 'open_secret_room'
+  | 'kick_grate'
+  | 'trying_door'
+  | 'mage_shot'
+  | 'rockfall'
   | 'heal'
+  | 'poison'
   | 'sword'
+  | 'cursed_sword'
   | 'shield'
+  | 'rusty_shield'
   | 'stairs'
-  | 'damage';
+  | 'damage'
+  | 'hero_death';
 
 const SFX_FILES: Record<DungeonSfxKey, string> = {
   hit_slug: './media/hit_the_slug.flac',
@@ -33,13 +42,22 @@ const SFX_FILES: Record<DungeonSfxKey, string> = {
   next_floor: './media/open_the_door_to_next_floor.flac',
   key_floor: './media/key_from_floor.flac',
   key_inner_door: './media/key_from_inner_door.flac',
+  key_theft: './media/key_theft.flac',
   open_inner_door: './media/open_inner_door.flac',
   open_secret_room: './media/open_the_secret_room.flac',
+  kick_grate: './media/kick_the_grate.flac',
+  trying_door: './media/trying_to_open_door.flac',
+  mage_shot: './media/mage_shot.flac',
+  rockfall: './media/rockfall.flac',
   heal: './media/magical_chime.flac',
+  poison: './media/drink_a_poison.flac',
   sword: './media/sword.flac',
+  cursed_sword: './media/cursed_sword.flac',
   shield: './media/shield.flac',
+  rusty_shield: './media/rusty_shield.flac',
   stairs: './media/stairs.flac',
-  damage: './media/damage.flac'
+  damage: './media/damage.flac',
+  hero_death: './media/hero_death.flac'
 };
 
 export class DungeonAudio extends PortalMusicPlayer {
