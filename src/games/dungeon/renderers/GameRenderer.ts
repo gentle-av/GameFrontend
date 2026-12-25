@@ -23,7 +23,6 @@ export class GameRenderer {
   private itemRenderer: ItemRenderer;
   private effectsRenderer: EffectsRenderer;
   private gameOverRenderer: GameOverRenderer;
-
   constructor(canvas: HTMLCanvasElement, cols: number, rows: number) {
     this.canvas = canvas;
     this.cols = cols;
@@ -153,6 +152,11 @@ export class GameRenderer {
       world.getPalette(),
       phase
     );
+    world.getTraps().forEach(trap => {
+      if (visibility[trap.y][trap.x] !== 'HIDDEN') {
+        this.itemRenderer.renderTrap(this.ctx, trap, this.gridSize, phase);
+      }
+    });
     world.getCrates().forEach(crate => {
       if (visibility[crate.y][crate.x] !== 'HIDDEN') {
         this.itemRenderer.renderCrate(this.ctx, crate, this.gridSize, playerPower, phase);
@@ -164,7 +168,7 @@ export class GameRenderer {
       }
     });
     world.getGates().forEach(g => {
-      if (visibility[g.y][g.x] !== 'HIDDEN') {
+      if (!g.isOpen && visibility[g.y][g.x] !== 'HIDDEN') {
         this.itemRenderer.renderGate(this.ctx, g, this.gridSize, hasGateKey);
       }
     });
@@ -209,6 +213,7 @@ export class GameRenderer {
         uiScale,
         world.getFloor(),
         world.getScore(),
+        world.getDeathReason(),
         deathProgress
       );
     }

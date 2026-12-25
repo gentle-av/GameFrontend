@@ -2,10 +2,12 @@ import { DungeonWorld } from './core/DungeonWorld.js';
 import { InputController } from './input/InputController.js';
 import { GameRenderer } from './renderers/GameRenderer.js';
 export class DungeonGame {
-    constructor(canvas, hpElement, statsElement, floorElement, scoreElement, bestScoreElement, restartButton, initialBestScore = 0, onGameOver, audio = null) {
+    constructor(canvas, hudElement, hpElement, statsElement, floorElement, timerBoxElement, timerElement, scoreElement, bestScoreElement, restartButton, initialBestScore = 0, onGameOver, audio = null) {
         this.bestScore = 0;
         this.inputController = null;
         this.rafId = null;
+        this.lastFrameTime = 0;
+        this.lastShownSecond = -1;
         this.stepAnimStart = 0;
         this.stepAnimDurationMs = 135;
         this.deathStartTime = 0;
@@ -14,9 +16,12 @@ export class DungeonGame {
         this.descentDurationMs = 360;
         this.isPaused = false;
         this.audio = null;
+        this.hudElement = hudElement;
         this.hpElement = hpElement;
         this.statsElement = statsElement;
         this.floorElement = floorElement;
+        this.timerBoxElement = timerBoxElement;
+        this.timerElement = timerElement;
         this.scoreElement = scoreElement;
         this.bestScoreElement = bestScoreElement;
         this.restartButton = restartButton;
@@ -42,6 +47,9 @@ export class DungeonGame {
     }
     setPaused(paused) {
         this.isPaused = paused;
+        if (!paused) {
+            this.lastFrameTime = performance.now();
+        }
         this.audio?.setPaused(paused);
     }
     destroy() {
@@ -67,9 +75,23 @@ export class DungeonGame {
         if (this.rafId !== null) {
             cancelAnimationFrame(this.rafId);
         }
+        this.lastFrameTime = performance.now();
         this.rafId = requestAnimationFrame(now => this.frame(now));
     }
     frame(now) {
+        const dtMs = this.lastFrameTime > 0 ? Math.min(100, Math.max(0, now - this.lastFrameTime)) : 0;
+        this.lastFrameTime = now;
+        if (!this.isPaused && !this.world.isGameOver() && this.descentStartTime === 0) {
+            if (this.world.updateTimer(dtMs, now)) {
+                this.triggerHeroDeath(now);
+            }
+            else if (this.world.isTimedFloor()) {
+                const sec = this.world.getTimeLeftSeconds();
+                if (sec !== this.lastShownSecond) {
+                    this.updateTimerDisplay();
+                }
+            }
+        }
         const moveProgress = this.stepAnimStart > 0
             ? Math.min(1, (now - this.stepAnimStart) / this.stepAnimDurationMs)
             : 1;
@@ -118,14 +140,21 @@ export class DungeonGame {
         }
         this.updateHud();
         if (this.world.isGameOver()) {
-            this.deathStartTime = now;
-            this.audio?.fadeOutMusic(1.2);
-            this.audio?.playSfx('hero_death', 0.95);
-            this.restartButton.classList.remove('hidden');
-            this.onGameOverCallback?.(this.world.getScore(), this.world.getFloor());
-            if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-                navigator.vibrate([45, 30, 85]);
-            }
+            this.triggerHeroDeath(now);
+        }
+    }
+    triggerHeroDeath(now) {
+        if (this.deathStartTime > 0) {
+            return;
+        }
+        this.deathStartTime = now;
+        this.updateHud();
+        this.audio?.fadeOutMusic(1.2);
+        this.audio?.playSfx('hero_death', 0.95);
+        this.restartButton.classList.remove('hidden');
+        this.onGameOverCallback?.(this.world.getScore(), this.world.getFloor());
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+            navigator.vibrate([45, 30, 85]);
         }
     }
     updateHud() {
@@ -135,12 +164,37 @@ export class DungeonGame {
             this.bestScore = currentScore;
         }
         const exitKeyTag = player.hasKey ? ' • 🔑' : '';
-        const gateKeyTag = player.gateKeys > 0 ? ` • 🗝${player.gateKeys}` : '';
-        this.hpElement.textContent = `${player.hp}/${player.maxHp}`;
-        this.statsElement.textContent = `⚔${player.atk} 🛡${player.def}${gateKeyTag}${exitKeyTag}`;
+        const gateKeyTag = player.gateKeys > 0 ? ' • 🗝' + player.gateKeys : '';
+        this.hpElement.textContent = player.hp + '/' + player.maxHp;
+        this.statsElement.textContent = '⚔' + player.atk + ' 🛡' + player.def + gateKeyTag + exitKeyTag;
         this.floorElement.textContent = this.world.getFloor().toString();
         this.scoreElement.textContent = currentScore.toString();
         this.bestScoreElement.textContent = this.bestScore.toString();
+        const wasTimed = !this.timerBoxElement.classList.contains('hidden');
+        const isTimed = this.world.isTimedFloor();
+        this.hudElement.classList.toggle('dungeon-hud-timed', isTimed);
+        this.timerBoxElement.classList.toggle('hidden', !isTimed);
+        if (isTimed) {
+            if (!wasTimed) {
+                this.timerBoxElement.classList.remove('dungeon-stat-timer-alert');
+                void this.timerBoxElement.offsetWidth;
+                this.timerBoxElement.classList.add('dungeon-stat-timer-alert');
+            }
+            this.updateTimerDisplay(false);
+        }
+        else {
+            this.lastShownSecond = -1;
+            this.timerBoxElement.classList.remove('dungeon-stat-timer-urgent', 'dungeon-stat-timer-alert');
+        }
+    }
+    updateTimerDisplay(withTickSound = true) {
+        const sec = this.world.getTimeLeftSeconds();
+        this.lastShownSecond = sec;
+        this.timerElement.textContent = sec + 'с';
+        this.timerBoxElement.classList.toggle('dungeon-stat-timer-urgent', sec <= 15 && sec > 0);
+        if (withTickSound && sec > 0 && sec <= 10) {
+            this.audio?.playTimerTick(sec <= 3);
+        }
     }
 }
 //# sourceMappingURL=DungeonGame.js.map

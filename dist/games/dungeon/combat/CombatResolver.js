@@ -53,9 +53,12 @@ export class CombatResolver {
         }
     }
     interactGate(gate, ctx, now) {
+        if (gate.isOpen) {
+            return true;
+        }
         if (ctx.player.gateKeys > 0) {
             ctx.player.gateKeys -= 1;
-            ctx.setGates(ctx.gates.filter(item => item.id !== gate.id));
+            gate.isOpen = true;
             ctx.onGateOpened?.();
             ctx.onFloatingText(gate.x, gate.y, 'РЕШЁТКА ОТКРЫТА', '#8ec07c', now);
             return true;
@@ -233,6 +236,22 @@ export class CombatResolver {
                 ctx.player.def = Math.max(0, ctx.player.def - 1);
                 ctx.onRustyShieldCollected?.();
                 ctx.onFloatingText(x, y, lost > 0 ? 'ПРОКЛЯТИЕ: -1 ЗАЩ' : 'РЖАВЫЙ ЩИТ', '#d3869b', now);
+            }
+            else if (item.kind === 'CURSED_SEAL') {
+                ctx.onLockedDoorTried?.();
+                if (ctx.player.gateKeys > 0) {
+                    ctx.player.gateKeys -= 1;
+                    ctx.onRelocateKey?.('GATE_KEY');
+                    ctx.onFloatingText(x, y, 'ПЕЧАТЬ: КЛЮЧ ОТ РЕШЁТКИ ПЕРЕНЕСЁН!', '#d3869b', now);
+                }
+                else if (ctx.player.hasKey) {
+                    ctx.player.hasKey = false;
+                    ctx.onRelocateKey?.('KEY');
+                    ctx.onFloatingText(x, y, 'ПЕЧАТЬ: ЗОЛОТОЙ КЛЮЧ ПЕРЕНЕСЁН!', '#fb4934', now);
+                }
+                else {
+                    ctx.onFloatingText(x, y, 'ЗАПИРАЮЩАЯ ПЕЧАТЬ!', '#d3869b', now);
+                }
             }
         }
     }

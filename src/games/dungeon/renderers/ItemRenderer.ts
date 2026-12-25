@@ -1,4 +1,10 @@
-import { DungeonCrate, DungeonGate, DungeonItem, DungeonRubble } from '../core/Types.js';
+import {
+  DungeonCrate,
+  DungeonGate,
+  DungeonItem,
+  DungeonRubble,
+  DungeonTrap
+} from '../core/Types.js';
 
 export class ItemRenderer {
 
@@ -98,6 +104,21 @@ export class ItemRenderer {
       ctx.moveTo(cx - radius * 0.55, cy + radius * 0.05);
       ctx.lineTo(cx - radius * 0.05, cy + radius * 0.55);
       ctx.stroke();
+    } else if (item.kind === 'CURSED_SEAL') {
+      ctx.strokeStyle = '#d3869b';
+      ctx.fillStyle = '#8f3f71';
+      ctx.lineWidth = Math.max(2, gridSize * 0.09);
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius * 0.78, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#fabd2f';
+      ctx.beginPath();
+      ctx.moveTo(cx - radius * 0.35, cy - radius * 0.35);
+      ctx.lineTo(cx + radius * 0.35, cy + radius * 0.35);
+      ctx.moveTo(cx + radius * 0.35, cy - radius * 0.35);
+      ctx.lineTo(cx - radius * 0.35, cy + radius * 0.35);
+      ctx.stroke();
     } else {
       const isCursed = item.kind === 'CURSED_SHIELD';
       ctx.fillStyle = isCursed ? '#504945' : '#83a598';
@@ -114,6 +135,32 @@ export class ItemRenderer {
       ctx.fill();
       ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  public renderTrap(
+    ctx: CanvasRenderingContext2D,
+    trap: DungeonTrap,
+    gridSize: number,
+    phase: number
+  ): void {
+    const pad = gridSize * 0.16;
+    const x = trap.x * gridSize + pad;
+    const y = trap.y * gridSize + pad;
+    const w = gridSize - pad * 2;
+    const h = gridSize - pad * 2;
+    const cx = trap.x * gridSize + gridSize / 2;
+    const cy = trap.y * gridSize + gridSize / 2;
+    ctx.save();
+    ctx.fillStyle = trap.triggered ? 'rgba(60, 56, 54, 0.55)' : 'rgba(204, 36, 29, 0.25)';
+    ctx.fillRect(x, y, w, h);
+    const pulse = trap.triggered ? 1 : 0.85 + Math.sin(phase * 4.5 + trap.id) * 0.15;
+    ctx.strokeStyle = trap.triggered ? '#665c54' : '#fb4934';
+    ctx.lineWidth = Math.max(1.4, gridSize * 0.06);
+    ctx.strokeRect(x, y, w, h);
+    ctx.beginPath();
+    ctx.arc(cx, cy, gridSize * 0.16 * pulse, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.restore();
   }
 

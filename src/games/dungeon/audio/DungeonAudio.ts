@@ -71,6 +71,51 @@ export class DungeonAudio extends PortalMusicPlayer {
     super(options);
   }
 
+  public playTimedFloorAlarm(): void {
+    this.init();
+    if (!this.sfxCtx || !this.sfxGain || this.isMuted()) {
+      return;
+    }
+    const now = this.sfxCtx.currentTime;
+    const notes = [220, 185, 146.83];
+    notes.forEach((freq, idx) => {
+      if (!this.sfxCtx || !this.sfxGain) {
+        return;
+      }
+      const start = now + idx * 0.16;
+      const osc = this.sfxCtx.createOscillator();
+      const gain = this.sfxCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.linearRampToValueAtTime(0.28, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.48);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(start);
+      osc.stop(start + 0.5);
+    });
+  }
+
+  public playTimerTick(urgent: boolean): void {
+    this.init();
+    if (!this.sfxCtx || !this.sfxGain || this.isMuted()) {
+      return;
+    }
+    const now = this.sfxCtx.currentTime;
+    const osc = this.sfxCtx.createOscillator();
+    const gain = this.sfxCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(urgent ? 880 : 620, now);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(urgent ? 0.22 : 0.14, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+    osc.connect(gain);
+    gain.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.1);
+  }
+
   public override init(): void {
     super.init();
     if (!this.sfxCtx) {

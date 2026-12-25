@@ -7,6 +7,7 @@ export class GameOverRenderer {
     gridSize: number,
     floor: number,
     score: number,
+    deathReason: 'HP' | 'TIME' | null,
     deathProgress: number
   ): void {
     const appear = Math.min(1, deathProgress / 0.16);
@@ -19,13 +20,13 @@ export class GameOverRenderer {
     const cx = width / 2;
     const cy = height * 0.44;
     ctx.save();
-    ctx.fillStyle = `rgba(12, 13, 14, ${ease * 0.54})`;
+    ctx.fillStyle = 'rgba(12, 13, 14, ' + ease * 0.54 + ')';
     ctx.fillRect(0, 0, width, height);
     ctx.translate(cx, cy);
     ctx.scale(slam, slam);
     ctx.globalAlpha = ease;
     const titleSize = Math.round(gridSize * 1.65);
-    ctx.font = `900 ${titleSize}px Georgia, "Times New Roman", serif`;
+    ctx.font = '900 ' + titleSize + 'px Georgia, "Times New Roman", serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const title = 'ИГРА ОКОНЧЕНА';
@@ -51,10 +52,11 @@ export class GameOverRenderer {
     if (subAppear > 0) {
       const subSize = Math.round(gridSize * 0.68);
       ctx.globalAlpha = ease * subAppear;
-      ctx.font = `700 ${subSize}px Georgia, "Times New Roman", serif`;
+      ctx.font = '700 ' + subSize + 'px Georgia, "Times New Roman", serif';
       ctx.lineWidth = Math.max(1.5, gridSize * 0.08);
       ctx.strokeStyle = '#1d2021';
-      const subtitle = `ГЕРОЙ ПАЛ • ЭТАЖ: ${floor} • СЧЁТ: ${score}`;
+      const causeText = deathReason === 'TIME' ? 'ВРЕМЯ ВЫШЛО' : 'ГЕРОЙ ПАЛ';
+      const subtitle = causeText + ' • ЭТАЖ: ' + floor + ' • СЧЁТ: ' + score;
       ctx.strokeText(subtitle, 0, titleSize * 0.92);
       ctx.fillStyle = '#d5c4a1';
       ctx.fillText(subtitle, 0, titleSize * 0.92);

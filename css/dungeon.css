@@ -14,6 +14,10 @@
   width: min(100%, 900px, calc(58dvh * 28 / 18));
 }
 
+.dungeon-hud-timed {
+  grid-template-columns: repeat(6, 1fr);
+}
+
 .dungeon-stat {
   display: flex;
   flex-direction: column;
@@ -24,6 +28,14 @@
   border: 2px solid #3c3836;
   border-radius: 8px;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+}
+
+.dungeon-stat-timer-urgent {
+  border-color: #fb4934;
+}
+
+.dungeon-stat-timer-urgent .dungeon-stat-value {
+  color: #fb4934;
 }
 
 .dungeon-stat-label {
@@ -78,7 +90,6 @@
 .dungeon-restart-btn:hover {
   background-color: #d65d0e;
 }
-
 @media (max-width: 768px) and (orientation: portrait) {
   .dungeon-hud {
     width: 100%;
@@ -102,7 +113,6 @@
     aspect-ratio: 4 / 3;
   }
 }
-
 @media (orientation: landscape) and (max-height: 540px) {
   .dungeon-app {
     display: grid;
@@ -156,7 +166,6 @@
     font-size: 0.95rem;
   }
 }
-
 @media (min-width: 650px) and (min-height: 541px) {
   .dungeon-restart-btn {
     width: auto;
@@ -263,9 +272,52 @@
   line-height: 1.25;
   color: #a89984;
 }
-
 @media (max-width: 560px) {
   .dungeon-hero-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+.dungeon-stat-timer-alert {
+  animation: dungeon-timer-alert 1.4s ease-out;
+}
+
+.dungeon-stat-timer-urgent {
+  border-color: #fb4934;
+  animation: dungeon-timer-urgent 0.9s infinite ease-in-out;
+}
+
+.dungeon-stat-timer-urgent .dungeon-stat-value {
+  color: #fb4934;
+}
+
+@keyframes dungeon-timer-alert {
+  0% {
+    border-color: #fb4934;
+    box-shadow: 0 0 18px rgba(251, 73, 52, 0.85);
+    transform: scale(1.08);
+  }
+
+  50% {
+    border-color: #fabd2f;
+    box-shadow: 0 0 14px rgba(250, 189, 47, 0.65);
+    transform: scale(1.04);
+  }
+
+  100% {
+    border-color: #3c3836;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+    transform: scale(1);
+  }
+}
+
+@keyframes dungeon-timer-urgent {
+  0%,
+  100% {
+    box-shadow: 0 0 6px rgba(251, 73, 52, 0.35);
+  }
+
+  50% {
+    box-shadow: 0 0 16px rgba(251, 73, 52, 0.85);
   }
 }

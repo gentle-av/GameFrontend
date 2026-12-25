@@ -101,6 +101,11 @@ export class GameRenderer {
         this.ctx.save();
         this.ctx.translate(camera.offsetX, camera.offsetY);
         this.boardRenderer.render(this.ctx, camera.worldWidth, camera.worldHeight, this.cols, this.rows, this.gridSize, world.getTiles(), visibility, playerVisualPos, world.getExitPos(), player.hasKey, world.getPalette(), phase);
+        world.getTraps().forEach(trap => {
+            if (visibility[trap.y][trap.x] !== 'HIDDEN') {
+                this.itemRenderer.renderTrap(this.ctx, trap, this.gridSize, phase);
+            }
+        });
         world.getCrates().forEach(crate => {
             if (visibility[crate.y][crate.x] !== 'HIDDEN') {
                 this.itemRenderer.renderCrate(this.ctx, crate, this.gridSize, playerPower, phase);
@@ -112,7 +117,7 @@ export class GameRenderer {
             }
         });
         world.getGates().forEach(g => {
-            if (visibility[g.y][g.x] !== 'HIDDEN') {
+            if (!g.isOpen && visibility[g.y][g.x] !== 'HIDDEN') {
                 this.itemRenderer.renderGate(this.ctx, g, this.gridSize, hasGateKey);
             }
         });
@@ -132,7 +137,7 @@ export class GameRenderer {
         this.ctx.restore();
         if (deathProgress > 0) {
             const uiScale = Math.min(this.canvas.width / this.cols, this.canvas.height / this.rows);
-            this.gameOverRenderer.render(this.ctx, this.canvas.width, this.canvas.height, uiScale, world.getFloor(), world.getScore(), deathProgress);
+            this.gameOverRenderer.render(this.ctx, this.canvas.width, this.canvas.height, uiScale, world.getFloor(), world.getScore(), world.getDeathReason(), deathProgress);
         }
         this.ctx.restore();
     }

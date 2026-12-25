@@ -10,6 +10,7 @@ import {
   DungeonGate,
   DungeonItem,
   DungeonRubble,
+  DungeonTrap,
   EnemyEntity,
   FloatingText,
   FloorPalette,
@@ -53,9 +54,13 @@ export class DungeonWorld {
   private crates: DungeonCrate[] = [];
   private rubble: DungeonRubble[] = [];
   private gates: DungeonGate[] = [];
+  private traps: DungeonTrap[] = [];
   private audio: DungeonAudio | null = null;
   private selectedHeroClass: HeroClassId = 'KNIGHT';
   private secretRoom: SecretRoomInfo | null = null;
+  private floorTimeLimitMs: number | null = null;
+  private floorTimeLeftMs: number = 0;
+  private deathReason: 'HP' | 'TIME' | null = null;
 
   constructor(audio: DungeonAudio | null = null) {
     this.audio = audio;
@@ -99,6 +104,7 @@ export class DungeonWorld {
     this.score = 0;
     this.turnCount = 0;
     this.isDead = false;
+    this.deathReason = null;
     this.floatingTexts = [];
     this.projectiles = [];
     this.secretRoom = null;
@@ -116,6 +122,7 @@ export class DungeonWorld {
     this.crates = generated.crates;
     this.rubble = generated.rubble;
     this.gates = generated.gates;
+    this.traps = generated.traps;
     this.secretRoom = generated.secretRoom;
     this.player.x = generated.playerStart.x;
     this.player.y = generated.playerStart.y;
@@ -124,9 +131,48 @@ export class DungeonWorld {
     this.player.hasKey = false;
     this.player.gateKeys = 0;
     this.playerLunge = { x: 0, y: 0 };
+    if (this.floor % 3 === 0) {
+      const cycle = Math.floor(this.floor / 3) - 1;
+      const seconds = Math.max(90, 150 - cycle * 10);
+      this.floorTimeLimitMs = seconds * 1000;
+      this.floorTimeLeftMs = this.floorTimeLimitMs;
+    } else {
+      this.floorTimeLimitMs = null;
+      this.floorTimeLeftMs = 0;
+    }
     this.visibility = this.vision.createHiddenGrid(this.cols, this.rows);
     this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.visionRadius);
     void this.audio?.playFloorMusic(this.floor);
+  }
+
+  public updateTimer(dtMs: number, now: number): boolean {
+    if (this.isDead || this.floorTimeLimitMs === null) {
+      return false;
+    }
+    this.floorTimeLeftMs = Math.max(0, this.floorTimeLeftMs - dtMs);
+    if (this.floorTimeLeftMs <= 0) {
+      this.isDead = true;
+      this.deathReason = 'TIME';
+      this.addFloatingText(this.player.x, this.player.y, 'ВРЕМЯ ВЫШЛО!', '#fb4934', now);
+      return true;
+    }
+    return false;
+  }
+
+  public isTimedFloor(): boolean {
+    return this.floorTimeLimitMs !== null;
+  }
+
+  public getTimeLeftSeconds(): number {
+    return Math.ceil(this.floorTimeLeftMs / 1000);
+  }
+
+  public getDeathReason(): 'HP' | 'TIME' | null {
+    return this.deathReason;
+  }
+
+  public getTraps(): DungeonTrap[] {
+    return this.traps;
   }
 
   public performAction(action: DungeonAction, now: number): boolean {
@@ -188,7 +234,7 @@ export class DungeonWorld {
       this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.visionRadius);
       return true;
     }
-    const targetGate = this.gates.find(g => g.x === targetX && g.y === targetY);
+    const targetGate = this.gates.find(g => g.x === targetX && g.y === targetY && !g.isOpen);
     if (targetGate) {
       const opened = this.combat.interactGate(targetGate, this.createCombatContext(), now);
       if (!opened) {
@@ -206,6 +252,7 @@ export class DungeonWorld {
     this.player.x = targetX;
     this.player.y = targetY;
     this.combat.collectItemAt(targetX, targetY, this.createCombatContext(), now);
+    this.triggerTrapAt(targetX, targetY, now);
     if (targetX === this.exitPos.x && targetY === this.exitPos.y) {
       if (this.player.hasKey) {
         this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.visionRadius);
@@ -225,7 +272,20 @@ export class DungeonWorld {
     const healAmount = Math.max(0, 4 - Math.floor((this.floor - 1) / 2));
     this.player.hp = Math.min(this.player.maxHp, this.player.hp + healAmount);
     this.buildFloor();
-    const label = healAmount > 0 ? `ЭТАЖ ${this.floor} (+${healAmount} HP)` : `ЭТАЖ ${this.floor}`;
+    if (this.floorTimeLimitMs !== null) {
+      const sec = Math.round(this.floorTimeLimitMs / 1000);
+      this.audio?.playTimedFloorAlarm();
+      this.floatingTexts.push({
+        x: this.player.x,
+        y: this.player.y,
+        text: '⏱ ЭТАЖ ' + this.floor + ' НА ВРЕМЯ • ' + sec + 'С!',
+        color: '#fb4934',
+        startTime: now,
+        durationMs: 1800
+      });
+      return;
+    }
+    const label = healAmount > 0 ? 'ЭТАЖ ' + this.floor + ' (+' + healAmount + ' HP)' : 'ЭТАЖ ' + this.floor;
     this.addFloatingText(this.player.x, this.player.y, label, '#d3869b', now);
   }
 
@@ -269,6 +329,7 @@ export class DungeonWorld {
         this.addFloatingText(x, y, text, color, time),
       onPlayerDied: () => {
         this.isDead = true;
+        this.deathReason = 'HP';
       },
       onPlayerDamaged: () => this.audio?.playSfx('damage', 0.9),
       onEnemyHit: kind => this.audio?.playEnemyHit(kind),
@@ -291,8 +352,73 @@ export class DungeonWorld {
       onCursedSwordCollected: () => this.audio?.playSfx('cursed_sword', 0.9),
       onShieldCollected: () => this.audio?.playSfx('shield', 0.9),
       onRustyShieldCollected: () => this.audio?.playSfx('rusty_shield', 0.9),
+      onRelocateKey: kind => this.spawnRelocatedKey(kind),
       onFloorBossDefeated: time => this.revealSecretRoom(time)
     };
+  }
+
+  private triggerTrapAt(x: number, y: number, now: number): void {
+    const trap = this.traps.find(t => t.x === x && t.y === y && !t.triggered);
+    if (!trap) {
+      return;
+    }
+    trap.triggered = true;
+    this.audio?.playSfx('trying_door', 0.95);
+    const openedGate = this.gates.find(
+      g => g.isOpen && !(g.x === this.player.x && g.y === this.player.y)
+    );
+    if (openedGate) {
+      openedGate.isOpen = false;
+      this.spawnRelocatedKey('GATE_KEY');
+      this.addFloatingText(x, y, 'ЛОВУШКА: РЕШЁТКА ЗАПЕРТА!', '#fb4934', now);
+      return;
+    }
+    const closedGate = this.gates.find(g => !g.isOpen);
+    if (closedGate) {
+      this.spawnRelocatedKey('GATE_KEY');
+      this.gates.push({
+        id: Date.now() % 100000,
+        x: closedGate.x,
+        y: closedGate.y,
+        isOpen: false
+      });
+      this.addFloatingText(x, y, 'ЛОВУШКА: ДВОЙНОЙ ЗАМОК!', '#fb4934', now);
+      return;
+    }
+    this.addFloatingText(x, y, 'ЩЕЛЧОК МЕХАНИЗМА!', '#fabd2f', now);
+  }
+
+  private spawnRelocatedKey(kind: 'KEY' | 'GATE_KEY'): void {
+    const candidates: Point[] = [];
+    for (let y = 2; y < this.rows - 2; y++) {
+      for (let x = 2; x < this.cols - 2; x++) {
+        if (this.tiles[y][x] !== 'FLOOR') {
+          continue;
+        }
+        if (Math.abs(x - this.player.x) + Math.abs(y - this.player.y) < 5) {
+          continue;
+        }
+        const busy =
+          (x === this.exitPos.x && y === this.exitPos.y) ||
+          this.items.some(it => it.x === x && it.y === y) ||
+          this.crates.some(c => c.x === x && c.y === y) ||
+          this.rubble.some(r => r.x === x && r.y === y) ||
+          this.gates.some(g => g.x === x && g.y === y);
+        if (!busy) {
+          candidates.push({ x, y });
+        }
+      }
+    }
+    if (candidates.length === 0) {
+      return;
+    }
+    const spot = candidates[Math.floor(Math.random() * candidates.length)];
+    this.items.push({
+      id: Math.floor(Math.random() * 100000) + 20000,
+      kind,
+      x: spot.x,
+      y: spot.y
+    });
   }
 
   private revealSecretRoom(now: number): void {

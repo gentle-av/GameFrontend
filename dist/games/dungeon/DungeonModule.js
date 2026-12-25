@@ -126,10 +126,18 @@ export class DungeonModule extends BaseGameModule {
             info.className = 'dungeon-hero-info';
             const name = document.createElement('strong');
             name.className = 'dungeon-hero-name';
-            name.textContent = `${preset.name} • ${preset.role}`;
+            name.textContent = preset.name + ' • ' + preset.role;
             const stats = document.createElement('span');
             stats.className = 'dungeon-hero-stats';
-            stats.textContent = `❤ ${preset.hp} • ⚔ ${preset.atk} • 🛡 ${preset.def} • 🔦 ${preset.visionRadius}`;
+            stats.textContent =
+                '❤ ' +
+                    preset.hp +
+                    ' • ⚔ ' +
+                    preset.atk +
+                    ' • 🛡 ' +
+                    preset.def +
+                    ' • 🔦 ' +
+                    preset.visionRadius;
             const perk = document.createElement('span');
             perk.className = 'dungeon-hero-perk';
             perk.textContent = preset.perk;
@@ -151,11 +159,13 @@ export class DungeonModule extends BaseGameModule {
         app.className = 'dungeon-app';
         const hud = document.createElement('div');
         hud.className = 'dungeon-hud';
-        const hpEl = this.createStatBox(hud, 'Здоровье');
-        const statsEl = this.createStatBox(hud, 'Снаряжение');
-        const floorEl = this.createStatBox(hud, 'Этаж');
-        const scoreEl = this.createStatBox(hud, 'Счёт');
-        const bestEl = this.createStatBox(hud, 'Рекорд');
+        const hpEl = this.createStatBox(hud, 'Здоровье').value;
+        const statsEl = this.createStatBox(hud, 'Снаряжение').value;
+        const floorEl = this.createStatBox(hud, 'Этаж').value;
+        const timerStat = this.createStatBox(hud, 'Время');
+        timerStat.box.classList.add('hidden');
+        const scoreEl = this.createStatBox(hud, 'Счёт').value;
+        const bestEl = this.createStatBox(hud, 'Рекорд').value;
         bestEl.textContent = initialBest.toString();
         const gameArea = document.createElement('div');
         gameArea.className = 'dungeon-game-area';
@@ -171,7 +181,7 @@ export class DungeonModule extends BaseGameModule {
         this.audio = this.createMusicPlayer();
         this.music = this.audio;
         this.audio.init();
-        this.game = new DungeonGame(canvas, hpEl, statsEl, floorEl, scoreEl, bestEl, restartBtn, initialBest, (score, floor) => {
+        this.game = new DungeonGame(canvas, hud, hpEl, statsEl, floorEl, timerStat.box, timerStat.value, scoreEl, bestEl, restartBtn, initialBest, (score, floor) => {
             if (context) {
                 void context.onGameOver({ score, level: floor }).then(updated => {
                     if (updated && this.game) {
@@ -255,7 +265,7 @@ export class DungeonModule extends BaseGameModule {
         value.textContent = '0';
         box.append(title, value);
         parent.appendChild(box);
-        return value;
+        return { box, value };
     }
     createHelpEntries() {
         const enemyRenderer = new EnemyRenderer();
@@ -397,6 +407,26 @@ export class DungeonModule extends BaseGameModule {
                 stats: 'Штраф: -1 ЗАЩ (минимум до 0)',
                 description: 'Тёмный проклятый щит из сундука, разъедающий броню при подборе.',
                 render: (ctx, size) => drawItem(ctx, size, 'CURSED_SHIELD')
+            },
+            {
+                section: 'Уровни на время и запирающие ловушки (каждый 3-й этаж)',
+                name: 'Этажи с таймером',
+                stats: 'Этаж 3, 6, 9... • 150с -> 90с • Истечение = поражение',
+                description: 'На каждом третьем этаже включается обратный отсчёт. Если не успеть спуститься по лестнице до нуля — герой погибнет.'
+            },
+            {
+                name: 'Нажимная плита-ловушка',
+                stats: 'Срабатывает при наступлении • Запирает решётку',
+                description: 'Красная руническая плита в коридоре. При срабатывании захлопывает открытую решётку обратно и переносит новый ключ в случайную комнату.',
+                render: (ctx, size) => {
+                    itemRenderer.renderTrap(ctx, { id: 1, x: 0, y: 0, triggered: false }, size, 1.2);
+                }
+            },
+            {
+                name: 'Запирающая печать',
+                stats: 'Забирает 1 ключ из инвентаря и возвращает его в глубину',
+                description: 'Фиолетовая руна в комнатах на уровнях с таймером. При подборе изымает ключ от решётки (или золотой ключ) и прячет его в другой комнате.',
+                render: (ctx, size) => drawItem(ctx, size, 'CURSED_SEAL')
             },
             {
                 section: 'Препятствия и тайники',

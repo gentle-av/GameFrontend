@@ -33,7 +33,8 @@ export type ItemKind =
   | 'FEAST'
   | 'POISON'
   | 'CURSED_SWORD'
-  | 'CURSED_SHIELD';
+  | 'CURSED_SHIELD'
+  | 'CURSED_SEAL';
 
 export interface EnemyEntity {
   id: number;
@@ -82,6 +83,13 @@ export interface DungeonGate {
   x: number;
   y: number;
   isOpen: boolean;
+}
+
+export interface DungeonTrap {
+  id: number;
+  x: number;
+  y: number;
+  triggered: boolean;
 }
 
 export interface DungeonItem {

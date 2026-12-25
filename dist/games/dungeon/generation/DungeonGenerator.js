@@ -20,7 +20,11 @@ export class DungeonGenerator {
         ]);
         const secretRoom = this.carveSecretRoom(tiles, rooms, floor, occupied);
         const { rubble, gates, gateKeys } = this.placeCorridorObstacles(tiles, rooms, floor, playerStart, exitPos, occupied);
+        const traps = this.placeTimedTraps(tiles, rooms, floor, playerStart, occupied);
         const { enemies, items, crates } = this.populator.populate(tiles, rooms, floor, occupied, secretRoom);
+        if (floor % 3 === 0) {
+            this.placeCursedSeals(tiles, rooms, floor, occupied, items);
+        }
         return {
             tiles,
             playerStart,
@@ -30,8 +34,83 @@ export class DungeonGenerator {
             crates,
             rubble,
             gates,
+            traps,
             secretRoom
         };
+    }
+    placeTimedTraps(tiles, rooms, floor, playerStart, occupied) {
+        if (floor % 3 !== 0) {
+            return [];
+        }
+        const traps = [];
+        const trapCount = Math.min(4, 2 + Math.floor(floor / 6));
+        const roomCells = new Set();
+        rooms.forEach(room => {
+            for (let ry = room.y; ry < room.y + room.h; ry++) {
+                for (let rx = room.x; rx < room.x + room.w; rx++) {
+                    roomCells.add(`${rx},${ry}`);
+                }
+            }
+        });
+        const candidates = [];
+        for (let y = 2; y < this.rows - 2; y++) {
+            for (let x = 2; x < this.cols - 2; x++) {
+                const key = `${x},${y}`;
+                if (tiles[y][x] !== 'FLOOR' || occupied.has(key)) {
+                    continue;
+                }
+                if (Math.abs(x - playerStart.x) + Math.abs(y - playerStart.y) < 5) {
+                    continue;
+                }
+                if (!roomCells.has(key)) {
+                    candidates.push({ x, y });
+                }
+            }
+        }
+        const shuffled = candidates.sort(() => Math.random() - 0.5);
+        for (const pt of shuffled) {
+            if (traps.length >= trapCount) {
+                break;
+            }
+            const tooClose = traps.some(t => Math.abs(t.x - pt.x) + Math.abs(t.y - pt.y) < 4);
+            if (tooClose) {
+                continue;
+            }
+            occupied.add(`${pt.x},${pt.y}`);
+            traps.push({
+                id: this.nextObstacleId++,
+                x: pt.x,
+                y: pt.y,
+                triggered: false
+            });
+        }
+        return traps;
+    }
+    placeCursedSeals(tiles, rooms, floor, occupied, items) {
+        const sealCount = Math.min(3, 1 + Math.floor(floor / 6));
+        for (let i = 0; i < sealCount; i++) {
+            const room = rooms[1 + ((i * 2 + 1) % Math.max(1, rooms.length - 1))];
+            const candidates = [];
+            for (let ry = room.y; ry < room.y + room.h; ry++) {
+                for (let rx = room.x; rx < room.x + room.w; rx++) {
+                    const key = `${rx},${ry}`;
+                    if (tiles[ry][rx] === 'FLOOR' && !occupied.has(key)) {
+                        candidates.push({ x: rx, y: ry });
+                    }
+                }
+            }
+            if (candidates.length === 0) {
+                continue;
+            }
+            const spot = candidates[Math.floor(Math.random() * candidates.length)];
+            occupied.add(`${spot.x},${spot.y}`);
+            items.push({
+                id: this.nextObstacleId++,
+                kind: 'CURSED_SEAL',
+                x: spot.x,
+                y: spot.y
+            });
+        }
     }
     carveSecretRoom(tiles, rooms, floor, occupied) {
         const dirs = [
