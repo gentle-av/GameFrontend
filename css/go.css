@@ -1,0 +1,371 @@
+.game-modal-dialog:has(.go-app) {
+  max-width: 920px;
+}
+
+.go-app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.go-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  width: min(100%, 860px);
+  padding: 5px;
+  background-color: #282828;
+  border: 1px solid #3c3836;
+  border-radius: 9px;
+}
+
+.go-select {
+  padding: 5px 8px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #ebdbb2;
+  background-color: #1d2021;
+  border: 1px solid #504945;
+  border-radius: 6px;
+  outline: none;
+  cursor: pointer;
+}
+
+.go-select:focus {
+  border-color: #fe8019;
+}
+
+.go-btn {
+  padding: 5px 10px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #ebdbb2;
+  background-color: #3c3836;
+  border: 1px solid #504945;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.go-btn:hover:not(:disabled) {
+  border-color: #fe8019;
+  color: #fabd2f;
+}
+
+.go-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.go-btn-primary {
+  color: #1d2021;
+  background-color: #fe8019;
+  border-color: #d65d0e;
+}
+
+.go-btn-primary:hover:not(:disabled) {
+  background-color: #fabd2f;
+  color: #1d2021;
+}
+
+.go-btn-danger:hover:not(:disabled) {
+  background-color: #fb4934;
+  border-color: #cc241d;
+  color: #1d2021;
+}
+
+.go-hud {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr 1fr;
+  gap: 6px;
+  width: min(100%, 860px);
+}
+
+.go-stat {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 5px 8px;
+  background-color: #282828;
+  border: 2px solid #3c3836;
+  border-radius: 8px;
+}
+
+.go-stat-label {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #a89984;
+}
+
+.go-stat-value {
+  font-size: clamp(0.8rem, 2.6vw, 0.94rem);
+  font-weight: 800;
+  color: #ebdbb2;
+  text-align: center;
+}
+
+.go-main-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  align-items: stretch;
+  gap: 10px;
+  width: min(100%, 860px);
+}
+
+.go-canvas {
+  display: block;
+  width: min(100%, 560px, 66dvh);
+  aspect-ratio: 1 / 1;
+  height: auto;
+  justify-self: center;
+  border: 2px solid #504945;
+  border-radius: 8px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.72);
+  touch-action: none;
+  cursor: pointer;
+}
+
+.go-moves-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: min(560px, 66dvh);
+  padding: 8px 10px;
+  background-color: #282828;
+  border: 2px solid #3c3836;
+  border-radius: 8px;
+}
+
+.go-moves-title {
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #fabd2f;
+}
+
+.go-moves-list {
+  flex: 1 1 auto;
+  min-height: 70px;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 4px 6px;
+  overflow-y: auto;
+}
+
+.go-moves-empty {
+  font-size: 0.8rem;
+  color: #a89984;
+}
+
+.go-move-chip {
+  padding: 2px 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #ebdbb2;
+  background-color: #32302f;
+  border-radius: 4px;
+}
+
+.go-move-chip--white {
+  color: #fbf1c7;
+  background-color: #3c3836;
+}
+
+.go-move-chip.active {
+  color: #1d2021;
+  background-color: #fe8019;
+}
+
+@media (max-width: 740px) {
+  .go-hud {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .go-hud .go-stat:nth-child(2) {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+
+  .go-main-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .go-moves-panel {
+    max-height: 120px;
+  }
+}
+
+.go-moves-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.go-nav-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.go-nav-btn {
+  min-width: 28px;
+  padding: 2px 6px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #ebdbb2;
+  background-color: #3c3836;
+  border: 1px solid #504945;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.go-nav-btn:hover:not(:disabled) {
+  border-color: #fe8019;
+  color: #fabd2f;
+}
+
+.go-nav-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.go-move-chip {
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+.go-move-chip:hover {
+  border-color: #fe8019;
+}
+
+.go-history-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 12px;
+  background-color: rgba(15, 16, 17, 0.84);
+  border-radius: 8px;
+}
+
+.go-history-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 480px;
+  max-height: 100%;
+  padding: 14px;
+  background-color: #1d2021;
+  border: 2px solid #504945;
+  border-radius: 12px;
+}
+
+.go-history-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 8px;
+  border-bottom: 2px solid #3c3836;
+}
+
+.go-history-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #fabd2f;
+}
+
+.go-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.go-history-empty {
+  padding: 16px;
+  text-align: center;
+  font-size: 0.86rem;
+  color: #a89984;
+}
+
+.go-history-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+  padding: 10px 12px;
+  text-align: left;
+  color: #ebdbb2;
+  background-color: #282828;
+  border: 1px solid #3c3836;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.go-history-item:hover:not(:disabled) {
+  border-color: #fe8019;
+}
+
+.go-history-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.go-history-badge {
+  padding: 2px 8px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  border-radius: 6px;
+}
+
+.go-res-win {
+  color: #1d2021;
+  background-color: #b8bb26;
+}
+
+.go-res-loss {
+  color: #fbf1c7;
+  background-color: #cc241d;
+}
+
+.go-res-neutral {
+  color: #1d2021;
+  background-color: #fabd2f;
+}
+
+.go-history-meta {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #d5c4a1;
+}
+
+.go-history-date {
+  margin-left: auto;
+  font-size: 0.76rem;
+  color: #928374;
+}
+
+.go-history-sub {
+  font-size: 0.78rem;
+  color: #a89984;
+}

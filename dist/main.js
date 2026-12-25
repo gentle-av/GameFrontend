@@ -20,6 +20,7 @@ import { PresenceTracker } from './presence/core/PresenceTracker.js';
 import { OnlineUsersWidget } from './presence/ui/OnlineUsersWidget.js';
 import { StatsApiClient } from './stats/api/StatsApiClient.js';
 import { StatsModal } from './stats/ui/StatsModal.js';
+import { GoModule } from './games/go/GoModule.js';
 function createHeaderPresenceHost() {
     const header = document.getElementById('portal-header');
     const titleEl = document.getElementById('portal-title');
@@ -71,6 +72,7 @@ async function bootstrap() {
     registry.register(new DungeonModule());
     registry.register(new ArrowsModule());
     registry.register(new ChessModule());
+    registry.register(new GoModule());
     const lobbyView = new LobbyView(lobby, gameId => {
         void portalRef?.launchGame(gameId);
     }, () => {
