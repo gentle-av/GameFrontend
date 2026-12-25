@@ -181,7 +181,9 @@ export class ChessGame {
         this.match.navigate(
           (r, a, l, f, c, two) => this.match.navigator.goToLast(r, a, l, f, c, two),
           this.playerColor
-        )
+        ),
+      onOfferDraw: () =>
+        void this.match.offerDraw(this.playerColor, this.selectedLevel, this.unlockedLevel),
     });
     let baseStatusBeforeTyping = '';
     this.inputController = new ChessInputController(ui.canvas, ui.promotionOverlay, {
@@ -433,6 +435,7 @@ export class ChessGame {
       isFinished: this.match.isFinished(),
       hasMoves: this.match.hasMoves(),
       canUndo: this.match.canUndo(this.playerColor),
+      canOfferDraw: this.match.canOfferDraw(this.playerColor),
       atStart: navFlags.atStart,
       atEnd: navFlags.atEnd,
       hintsRemaining: this.match.getHintsRemaining(),

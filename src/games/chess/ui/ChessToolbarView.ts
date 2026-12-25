@@ -35,6 +35,7 @@ export interface ChessToolbarElements {
   navPrevButton: HTMLButtonElement;
   navNextButton: HTMLButtonElement;
   navLastButton: HTMLButtonElement;
+  drawButton: HTMLButtonElement;
 }
 
 export interface ChessToolbarHandlers {
@@ -57,6 +58,7 @@ export interface ChessToolbarHandlers {
   onNavPrev: () => void;
   onNavNext: () => void;
   onNavLast: () => void;
+  onOfferDraw: () => void;
 }
 
 export class ChessToolbarView {
@@ -89,6 +91,7 @@ export class ChessToolbarView {
     );
     this.elements.undoButton.addEventListener('click', () => handlers.onUndoMove());
     this.elements.hintButton.addEventListener('click', () => handlers.onHintRequest());
+    this.elements.drawButton.addEventListener('click', () => handlers.onOfferDraw());
     this.elements.resignButton.addEventListener('click', () => handlers.onResign());
     this.elements.historyButton.addEventListener('click', () => handlers.onHistoryOpen());
     this.elements.navFirstButton.addEventListener('click', () => handlers.onNavFirst());
@@ -278,6 +281,7 @@ export class ChessToolbarView {
     isFinished: boolean;
     hasMoves: boolean;
     canUndo: boolean;
+    canOfferDraw: boolean;
     atStart: boolean;
     atEnd: boolean;
     hintsRemaining: number;
@@ -347,6 +351,7 @@ export class ChessToolbarView {
       state.isReplayMode ||
       (!state.isPuzzleMode && state.hintsRemaining <= 0) ||
       (state.isPuzzleMode && (!state.hasActivePuzzle || state.isPuzzleCompleted));
+    this.elements.drawButton.disabled = !state.canOfferDraw;
     this.elements.resignButton.disabled =
       state.isPuzzleMode ||
       state.isFinished ||

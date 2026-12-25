@@ -24,10 +24,11 @@ export class ChessLayoutBuilder {
         const analysisBtn = this.createActionButton('🔍', 'Варианты', 'Режим обдумывания вариантов', 'chess-btn chess-btn-toggle');
         const undoBtn = this.createActionButton('↩', '3/3', 'Отменить последний ход');
         const hintBtn = this.createActionButton('💡', '3/3', 'Показать тактическую подсказку');
+        const drawBtn = this.createActionButton('🤝', 'Ничья', 'Предложить ничью');
         const resignBtn = this.createActionButton('🏳', 'Сдаться', 'Сдаться в текущей партии', 'chess-btn chess-btn-danger');
         const historyBtn = this.createActionButton('📜', 'История', 'История партий и статистика');
         const newGameBtn = this.createActionButton('➕', 'Новая', 'Начать новую партию', 'chess-btn chess-btn-primary');
-        actionGroup.append(analysisBtn, undoBtn, hintBtn, resignBtn, historyBtn, newGameBtn);
+        actionGroup.append(analysisBtn, undoBtn, hintBtn, drawBtn, resignBtn, historyBtn, newGameBtn);
         controls.append(modeGroup, actionGroup);
         const hud = document.createElement('div');
         hud.className = 'chess-hud';
@@ -87,6 +88,7 @@ export class ChessLayoutBuilder {
                 engineAnalysisButton: engineAnalysisBtn,
                 undoButton: undoBtn,
                 hintButton: hintBtn,
+                drawButton: drawBtn,
                 resignButton: resignBtn,
                 historyButton: historyBtn,
                 newGameButton: newGameBtn,

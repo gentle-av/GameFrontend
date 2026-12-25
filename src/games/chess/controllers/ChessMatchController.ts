@@ -87,6 +87,10 @@ export class ChessMatchController {
   private isPaused: boolean = false;
   private capturedView: ChessCapturedView;
   private gameOverBanner: ChessBannerState | null = null;
+  private engineApi: ChessEngineApiClient;
+  private botRunner: ChessBotMatchRunner;
+  private isDrawNegotiating: boolean = false;
+  private drawCooldownPly: number = 0;
 
   constructor(
     renderer: ChessBoardRenderer,
@@ -103,6 +107,7 @@ export class ChessMatchController {
     this.animator = animator;
     this.orientation = orientation;
     this.engine = engine;
+    this.engineApi = engineApi;
     this.capturedView = capturedView;
     this.callbacks = callbacks;
     this.tracker = new ChessSessionTracker(sessionApi, (ratings, delta) =>
@@ -149,6 +154,7 @@ export class ChessMatchController {
         this.gameOverBanner = banner;
       }
     });
+    this.botRunner = botRunner;
     this.lifecycle = new ChessMatchLifecycle({
       rules: this.rules,
       navigator: this.navigator,
@@ -242,6 +248,87 @@ export class ChessMatchController {
       onStatus: text => this.callbacks.onStatus(text),
       onSyncUi: () => this.callbacks.onSyncUi()
     });
+  }
+
+  public canOfferDraw(playerColor: PieceColor): boolean {
+    if (
+      this.puzzleRunner.isActive() ||
+      this.pvpRunner.isActive() ||
+      this.finished ||
+      this.navigator.isAnalysisOrReplay() ||
+      this.engine.isThinking() ||
+      this.isDrawNegotiating ||
+      this.selection.isPromoting()
+    ) {
+      return false;
+    }
+    const ply = this.rules.getUciHistory().length;
+    if (ply < 4 || ply < this.drawCooldownPly) {
+      return false;
+    }
+    return this.isTwoPlayers() || this.rules.getTurn() === playerColor;
+  }
+
+  public async offerDraw(
+    playerColor: PieceColor,
+    selectedLevel: number,
+    unlockedLevel: number
+  ): Promise<void> {
+    if (!this.canOfferDraw(playerColor)) {
+      return;
+    }
+    if (this.isTwoPlayers()) {
+      this.clearTransient(false);
+      this.botRunner.finishMatch(
+        this.rules,
+        { status: 'DRAW_INSUFFICIENT' },
+        playerColor,
+        selectedLevel,
+        unlockedLevel
+      );
+      return;
+    }
+    const prevStatus =
+      this.rules.getTurn() === playerColor ? 'Ваш ход' : 'Ход соперника';
+    this.isDrawNegotiating = true;
+    this.callbacks.onSyncUi();
+    this.callbacks.onStatus('Предложение ничьей • Оценка позиции...');
+    const uciHistory = this.rules.getUciHistory();
+    const res = await this.engineApi.analyzePosition(uciHistory, 1);
+    this.isDrawNegotiating = false;
+    if (this.finished || this.navigator.isAnalysisOrReplay()) {
+      this.callbacks.onSyncUi();
+      return;
+    }
+    if (!res.ok || res.lines.length === 0) {
+      this.callbacks.onSyncUi();
+      this.callbacks.onStatus(prevStatus);
+      return;
+    }
+    const top = res.lines[0];
+    const turnSign = this.rules.getTurn() === 'w' ? 1 : -1;
+    const whiteCp = top.scoreCp * turnSign;
+    const whiteMate = top.mateIn * turnSign;
+    const botSign = playerColor === 'w' ? -1 : 1;
+    const botAdvantageCp = whiteCp * botSign;
+    const botMate = whiteMate * botSign;
+    if (botMate <= 0 && botAdvantageCp <= 40) {
+      this.clearTransient(false);
+      this.botRunner.finishMatch(
+        this.rules,
+        { status: 'DRAW_INSUFFICIENT' },
+        playerColor,
+        selectedLevel,
+        unlockedLevel
+      );
+      return;
+    }
+    this.drawCooldownPly = uciHistory.length + 6;
+    this.callbacks.onSyncUi();
+    this.callbacks.onShowHint(
+      'Соперник отклонил предложение ничьей: у него есть преимущество. Повторить предложение можно через 3 хода.'
+    );
+    this.callbacks.onStatus('Ничья отклонена • Ваш ход');
   }
 
   public tryPlaySanMove(

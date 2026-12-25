@@ -96,7 +96,8 @@ export class ChessGame {
             onNavFirst: () => this.match.navigate((r, a, l, f, c, two) => this.match.navigator.goToFirst(r, a, l, f, c, two), this.playerColor),
             onNavPrev: () => this.match.navigate((r, a, l, f, c, two) => this.match.navigator.stepBackward(r, a, l, f, c, two), this.playerColor),
             onNavNext: () => this.match.navigate((r, a, l, f, c, two) => this.match.navigator.stepForward(r, a, l, f, c, two), this.playerColor),
-            onNavLast: () => this.match.navigate((r, a, l, f, c, two) => this.match.navigator.goToLast(r, a, l, f, c, two), this.playerColor)
+            onNavLast: () => this.match.navigate((r, a, l, f, c, two) => this.match.navigator.goToLast(r, a, l, f, c, two), this.playerColor),
+            onOfferDraw: () => void this.match.offerDraw(this.playerColor, this.selectedLevel, this.unlockedLevel),
         });
         let baseStatusBeforeTyping = '';
         this.inputController = new ChessInputController(ui.canvas, ui.promotionOverlay, {
@@ -324,6 +325,7 @@ export class ChessGame {
             isFinished: this.match.isFinished(),
             hasMoves: this.match.hasMoves(),
             canUndo: this.match.canUndo(this.playerColor),
+            canOfferDraw: this.match.canOfferDraw(this.playerColor),
             atStart: navFlags.atStart,
             atEnd: navFlags.atEnd,
             hintsRemaining: this.match.getHintsRemaining(),
