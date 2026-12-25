@@ -11,7 +11,30 @@ export class ArrowSegmentAnimator {
             }
             return this.buildAnimatedSegments(arrow, shift, arrow.blockedWaypoints);
         }
+        if (arrow.state === 'SLIDING') {
+            return this.buildAnimatedSegments(arrow, arrow.slideProgress, arrow.slideWaypoints);
+        }
         return this.buildAnimatedSegments(arrow, arrow.escapeProgress, arrow.escapeWaypoints);
+    }
+    computeSlideLandingCells(arrow) {
+        if (arrow.slideDistance <= 0) {
+            return arrow.cells.map(c => ({ ...c }));
+        }
+        const segments = this.buildAnimatedSegments(arrow, arrow.slideDistance, arrow.slideWaypoints);
+        if (segments.length === 0) {
+            return arrow.cells.map(c => ({ ...c }));
+        }
+        const merged = [];
+        for (const seg of segments) {
+            for (const pt of seg) {
+                const rounded = { x: Math.round(pt.x), y: Math.round(pt.y) };
+                const prev = merged[merged.length - 1];
+                if (!prev || prev.x !== rounded.x || prev.y !== rounded.y) {
+                    merged.push(rounded);
+                }
+            }
+        }
+        return merged.length === arrow.cells.length ? merged : arrow.cells.map(c => ({ ...c }));
     }
     buildAnimatedSegments(arrow, advanceDist, waypoints) {
         if (waypoints.length <= 1) {

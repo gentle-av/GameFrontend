@@ -6,6 +6,7 @@ export class ArrowBodyRenderer {
         }
         const half = cellSize / 2;
         const isBonus = arrow.mechanic === 'BONUS';
+        const isIce = arrow.mechanic === 'ICE';
         const bonusPulse = isBonus ? 1 + Math.sin(phase * 5.2 + arrow.id) * 0.14 : 1;
         const lineWidth = Math.max(1.8, cellSize * (isBonus ? 0.17 : 0.14));
         const strokeColor = arrow.state === 'BLOCKED'
@@ -34,9 +35,9 @@ export class ArrowBodyRenderer {
             ctx.restore();
             if (deathProgress <= 0) {
                 ctx.save();
-                ctx.globalAlpha = isBonus ? 0.34 : 0.22;
-                ctx.strokeStyle = strokeColor;
-                ctx.lineWidth = lineWidth * (isBonus ? 2.4 * bonusPulse : 1.9);
+                ctx.globalAlpha = isBonus ? 0.34 : isIce ? 0.32 : 0.22;
+                ctx.strokeStyle = isIce ? '#8ec07c' : strokeColor;
+                ctx.lineWidth = lineWidth * (isBonus ? 2.4 * bonusPulse : isIce ? 2.1 : 1.9);
                 ctx.stroke(path);
                 ctx.restore();
             }
@@ -44,9 +45,9 @@ export class ArrowBodyRenderer {
             ctx.lineWidth = lineWidth;
             ctx.stroke(path);
             ctx.save();
-            ctx.globalAlpha = isBonus ? 0.68 : 0.42;
+            ctx.globalAlpha = isBonus ? 0.68 : isIce ? 0.65 : 0.42;
             ctx.strokeStyle = highlightColor;
-            ctx.lineWidth = Math.max(0.8, lineWidth * (isBonus ? 0.42 : 0.32));
+            ctx.lineWidth = Math.max(0.8, lineWidth * (isBonus || isIce ? 0.42 : 0.32));
             ctx.stroke(path);
             ctx.restore();
             if (s === 0) {
@@ -157,6 +158,28 @@ export class ArrowBodyRenderer {
         const cy = (a.y + b.y) / 2;
         const r = Math.max(7, cellSize * 0.36);
         ctx.save();
+        if (arrow.mechanic === 'ICE') {
+            ctx.fillStyle = '#1d2021';
+            ctx.strokeStyle = '#83a598';
+            ctx.lineWidth = Math.max(1.5, cellSize * 0.06);
+            ctx.beginPath();
+            ctx.arc(cx, cy, r * 0.92, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.strokeStyle = '#fbf1c7';
+            ctx.lineWidth = Math.max(1.5, cellSize * 0.065);
+            for (let i = 0; i < 3; i++) {
+                const ang = (Math.PI / 3) * i + phase * 0.4;
+                const dx = Math.cos(ang) * r * 0.62;
+                const dy = Math.sin(ang) * r * 0.62;
+                ctx.beginPath();
+                ctx.moveTo(cx - dx, cy - dy);
+                ctx.lineTo(cx + dx, cy + dy);
+                ctx.stroke();
+            }
+            ctx.restore();
+            return;
+        }
         if (arrow.mechanic === 'BONUS') {
             const spin = phase * 1.8;
             const pulse = 1 + Math.sin(phase * 5) * 0.14;

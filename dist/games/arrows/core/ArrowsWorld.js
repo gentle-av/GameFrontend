@@ -17,6 +17,9 @@ export class ArrowsWorld {
         this.levelTimeLimitMs = null;
         this.levelTimeLeftMs = 0;
         this.hints = [];
+        this.comboWindowMs = 1500;
+        this.comboMultiplier = 1;
+        this.comboExpiresAt = 0;
         this.rayTracer = new RayTracer();
         this.segmentAnimator = new ArrowSegmentAnimator();
         this.generator = new ArrowsGenerator(this.rayTracer);
@@ -28,8 +31,25 @@ export class ArrowsWorld {
         this.lives = this.maxLives;
         this.clearedCount = 0;
         this.isDead = false;
+        this.comboMultiplier = 1;
+        this.comboExpiresAt = 0;
         this.hints = [];
         this.buildLevel();
+    }
+    shiftComboTimer(deltaMs) {
+        if (this.comboExpiresAt > 0 && deltaMs > 0) {
+            this.comboExpiresAt += deltaMs;
+        }
+    }
+    getComboInfo(now) {
+        if (this.comboMultiplier <= 1 || now >= this.comboExpiresAt) {
+            return { multiplier: 1, remainingMs: 0, windowMs: this.comboWindowMs };
+        }
+        return {
+            multiplier: this.comboMultiplier,
+            remainingMs: this.comboExpiresAt - now,
+            windowMs: this.comboWindowMs
+        };
     }
     buildLevel() {
         this.gridSize = Math.min(24, this.baseGridSize + Math.floor((this.level - 1) / 2));
@@ -50,6 +70,10 @@ export class ArrowsWorld {
         }
     }
     update(dtMs, now) {
+        if (!this.isDead && this.comboMultiplier > 1 && now >= this.comboExpiresAt) {
+            this.comboMultiplier = 1;
+            this.comboExpiresAt = 0;
+        }
         if (!this.isDead && this.levelTimeLimitMs !== null) {
             this.levelTimeLeftMs = Math.max(0, this.levelTimeLeftMs - dtMs);
             if (this.levelTimeLeftMs <= 0) {
@@ -62,6 +86,7 @@ export class ArrowsWorld {
         }
         let levelCompleted = false;
         const escapeSpeed = 30;
+        const slideSpeed = 24;
         const blockedDurationMs = 340;
         for (let i = this.arrows.length - 1; i >= 0; i--) {
             const arrow = this.arrows[i];
@@ -72,6 +97,17 @@ export class ArrowsWorld {
                     if (this.arrows.length === 0) {
                         levelCompleted = true;
                     }
+                }
+            }
+            else if (arrow.state === 'SLIDING') {
+                arrow.slideProgress += (dtMs / 1000) * slideSpeed;
+                if (arrow.slideProgress >= arrow.slideDistance) {
+                    arrow.cells = arrow.slideTargetCells.map(c => ({ ...c }));
+                    arrow.state = 'IDLE';
+                    arrow.slideProgress = 0;
+                    arrow.slideDistance = 0;
+                    arrow.slideWaypoints = [];
+                    arrow.slideTargetCells = [];
                 }
             }
             else if (arrow.state === 'BLOCKED') {
@@ -106,6 +142,8 @@ export class ArrowsWorld {
             return 'NONE';
         }
         if (target.mechanic === 'LOCKED') {
+            this.comboMultiplier = 1;
+            this.comboExpiresAt = 0;
             const head = target.cells[0];
             const penalty = 15 * this.level;
             this.score = Math.max(0, this.score - penalty);
@@ -114,7 +152,12 @@ export class ArrowsWorld {
             return 'BLOCKED';
         }
         const rayResult = this.rayTracer.traceLaunchRay(target, target.headDir, this.arrows, this.gridSize, this.portals);
+        if (target.mechanic === 'ICE' && !rayResult.clear) {
+            return this.handleIceArrowSlide(target, now);
+        }
         if (!rayResult.clear) {
+            this.comboMultiplier = 1;
+            this.comboExpiresAt = 0;
             this.lives = Math.max(0, this.lives - 1);
             this.triggerBlockedBump(target, rayResult.totalSteps + 0.32, rayResult.waypoints, rayResult.hitPoint);
             this.addHint(target.cells[0].x, target.cells[0].y, this.lives > 0 ? '-1 ♥' : 'КРАХ!', '#fb4934', now);
@@ -124,11 +167,27 @@ export class ArrowsWorld {
             }
             return 'BLOCKED';
         }
-        this.launchArrow(target, rayResult.waypoints, rayResult.totalSteps, now);
+        this.launchArrow(target, rayResult.waypoints, rayResult.totalSteps, now, true);
         if (target.mechanic === 'BONUS') {
             this.triggerBonusCascade(target, now);
         }
         return 'ESCAPED';
+    }
+    handleIceArrowSlide(arrow, now) {
+        const slideRay = this.rayTracer.traceIceSlide(arrow, arrow.headDir, this.arrows, this.gridSize, this.portals);
+        const head = arrow.cells[0];
+        if (slideRay.freeSteps <= 0) {
+            this.addHint(head.x, head.y, 'УПЁРЛАСЬ!', '#83a598', now);
+            this.triggerBlockedBump(arrow, 0.3, [], head);
+            return 'BLOCKED';
+        }
+        arrow.state = 'SLIDING';
+        arrow.slideWaypoints = slideRay.waypoints;
+        arrow.slideDistance = slideRay.totalSteps;
+        arrow.slideProgress = 0;
+        arrow.slideTargetCells = this.segmentAnimator.computeSlideLandingCells(arrow);
+        this.addHint(head.x, head.y, `СКОЛЬЖЕНИЕ +${slideRay.freeSteps}`, '#83a598', now);
+        return 'SLID';
     }
     getRenderSegments(arrow) {
         return this.segmentAnimator.getRenderSegments(arrow);
@@ -172,7 +231,16 @@ export class ArrowsWorld {
     getHints() {
         return this.hints;
     }
-    launchArrow(arrow, waypoints, totalSteps, now) {
+    launchArrow(arrow, waypoints, totalSteps, now, advanceCombo = false) {
+        if (advanceCombo) {
+            if (this.comboExpiresAt > 0 && now < this.comboExpiresAt) {
+                this.comboMultiplier = Math.min(5, this.comboMultiplier + 1);
+            }
+            else {
+                this.comboMultiplier = 1;
+            }
+            this.comboExpiresAt = now + this.comboWindowMs;
+        }
         if (arrow.mechanic === 'KEY') {
             this.unlockMatchingArrows(arrow.keyColorId, now);
         }
@@ -182,7 +250,13 @@ export class ArrowsWorld {
         arrow.escapeProgress = 0;
         arrow.escapeDistance = totalSteps + arrow.cells.length + 2;
         this.clearedCount += 1;
-        this.score += (10 + arrow.cells.length * 2) * this.level;
+        const basePoints = (10 + arrow.cells.length * 2) * this.level;
+        const gained = basePoints * this.comboMultiplier;
+        this.score += gained;
+        if (advanceCombo && this.comboMultiplier > 1) {
+            const head = arrow.cells[0];
+            this.addHint(head.x, head.y, `+${gained} (×${this.comboMultiplier})`, '#fabd2f', now);
+        }
     }
     triggerBonusCascade(bonusArrow, now) {
         const candidates = this.arrows.filter(other => {

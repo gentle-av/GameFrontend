@@ -53,7 +53,11 @@ export class ArrowsGenerator {
             blockedProgress: 0,
             blockedMaxSteps: 0,
             blockedWaypoints: [],
-            blockedHitPoint: null
+            blockedHitPoint: null,
+            slideWaypoints: [],
+            slideDistance: 0,
+            slideProgress: 0,
+            slideTargetCells: []
         }));
         this.decorator.decorate(entities, level);
         return { arrows: entities, portals: activePortals };

@@ -13,6 +13,7 @@ export interface RayTraceResult {
   totalSteps: number;
   waypoints: Point[];
   hitPoint: Point | null;
+  blockedAtWall?: boolean;
 }
 
 export class RayTracer {
@@ -128,6 +129,111 @@ export class RayTracer {
       totalSteps: totalSteps + arrow.cells.length + 2,
       waypoints,
       hitPoint: null
+    };
+  }
+
+  public traceIceSlide(
+    arrow: ArrowEntity,
+    dir: ArrowDirection,
+    allArrows: ArrowEntity[],
+    gridSize: number,
+    portals: PortalPair[]
+  ): RayTraceResult {
+    const occupied = new Set<string>();
+    allArrows.forEach(other => {
+      if (other.id !== arrow.id && other.state !== 'ESCAPING') {
+        other.cells.forEach(c => occupied.add(`${c.x},${c.y}`));
+      }
+    });
+    const portalCells = new Set<string>();
+    portals.forEach(p => {
+      portalCells.add(`${p.entry.x},${p.entry.y}`);
+      portalCells.add(`${p.exit.x},${p.exit.y}`);
+    });
+    const vec = DIR_VECTORS[dir];
+    const head = arrow.cells[0];
+    let cx = head.x + vec.x;
+    let cy = head.y + vec.y;
+    let steps = 0;
+    let totalSteps = 0;
+    let jumps = 0;
+    const waypoints: Point[] = [];
+    while (cx >= 0 && cx < gridSize && cy >= 0 && cy < gridSize) {
+      if (occupied.has(`${cx},${cy}`)) {
+        const stopCell: Point = { x: cx - vec.x, y: cy - vec.y };
+        if (steps > 0) {
+          waypoints.push(stopCell);
+        }
+        return {
+          clear: false,
+          freeSteps: steps,
+          totalSteps,
+          waypoints,
+          hitPoint: stopCell,
+          blockedAtWall: false
+        };
+      }
+      const warped = this.findPortalDestination(cx, cy, portals);
+      if (warped) {
+        const afterWarpX = warped.x + vec.x;
+        const afterWarpY = warped.y + vec.y;
+        const afterOut =
+          afterWarpX < 0 || afterWarpX >= gridSize || afterWarpY < 0 || afterWarpY >= gridSize;
+        if (
+          jumps >= 4 ||
+          afterOut ||
+          occupied.has(`${afterWarpX},${afterWarpY}`) ||
+          portalCells.has(`${afterWarpX},${afterWarpY}`)
+        ) {
+          const stopCell: Point = { x: cx - vec.x, y: cy - vec.y };
+          if (steps > 0) {
+            waypoints.push(stopCell);
+          }
+          return {
+            clear: false,
+            freeSteps: steps,
+            totalSteps,
+            waypoints,
+            hitPoint: stopCell,
+            blockedAtWall: false
+          };
+        }
+        jumps += 1;
+        steps += 1;
+        totalSteps += 1;
+        waypoints.push({ x: cx, y: cy }, { x: warped.x, y: warped.y });
+        cx = afterWarpX;
+        cy = afterWarpY;
+        continue;
+      }
+      steps += 1;
+      totalSteps += 1;
+      cx += vec.x;
+      cy += vec.y;
+    }
+    if (steps === 0) {
+      const exitEdge: Point = {
+        x: cx + vec.x * (arrow.cells.length + 2),
+        y: cy + vec.y * (arrow.cells.length + 2)
+      };
+      waypoints.push(exitEdge);
+      return {
+        clear: true,
+        freeSteps: 0,
+        totalSteps: arrow.cells.length + 2,
+        waypoints,
+        hitPoint: null
+      };
+    }
+    const wallCell: Point = { x: cx - vec.x, y: cy - vec.y };
+    waypoints.push(wallCell);
+    return {
+      clear: false,
+      freeSteps: steps,
+      totalSteps,
+      waypoints,
+      hitPoint: wallCell,
+      blockedAtWall: true
     };
   }
 }

@@ -93,6 +93,28 @@ export class ArrowDecorator {
         lockArrow.keyColorId = lockPalette.id;
       }
     }
+    if (level >= 3) {
+      const iceCount = Math.min(4, 1 + Math.floor((level - 3) / 2));
+      const icePalette: ArrowPalette = {
+        id: 'ice_cyan',
+        main: '#83a598',
+        light: '#fbf1c7',
+        dark: '#458588'
+      };
+      const iceCandidates: number[] = [];
+      for (let i = 2; i < arrows.length; i++) {
+        if (!usedIndices.has(i) && arrows[i].cells.length <= 6) {
+          iceCandidates.push(i);
+        }
+      }
+      for (let k = 0; k < iceCount && iceCandidates.length > 0; k++) {
+        const pickPos = Math.floor(Math.random() * iceCandidates.length);
+        const idx = iceCandidates.splice(pickPos, 1)[0];
+        usedIndices.add(idx);
+        arrows[idx].mechanic = 'ICE';
+        arrows[idx].palette = icePalette;
+      }
+    }
     const bonusCount = level >= 5 ? 2 : 1;
     const deepStart = Math.max(2, Math.floor(arrows.length * 0.65));
     const deepCandidates: number[] = [];

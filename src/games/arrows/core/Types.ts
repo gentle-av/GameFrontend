@@ -3,7 +3,7 @@ export interface Point {
   y: number;
 }
 export type ArrowDirection = 'UP' | 'DOWN' | 'LEFT' | 'RIGHT';
-export type ArrowMechanic = 'NORMAL' | 'LOCKED' | 'KEY' | 'BONUS';
+export type ArrowMechanic = 'NORMAL' | 'LOCKED' | 'KEY' | 'BONUS' | 'ICE';
 
 export interface PortalPair {
   id: number;
@@ -26,7 +26,7 @@ export interface ArrowEntity {
   mechanic: ArrowMechanic;
   palette: ArrowPalette;
   keyColorId?: string;
-  state: 'IDLE' | 'ESCAPING' | 'BLOCKED';
+  state: 'IDLE' | 'ESCAPING' | 'BLOCKED' | 'SLIDING';
   escapeDir: ArrowDirection;
   escapeWaypoints: Point[];
   escapeDistance: number;
@@ -35,6 +35,10 @@ export interface ArrowEntity {
   blockedMaxSteps: number;
   blockedWaypoints: Point[];
   blockedHitPoint: Point | null;
+  slideWaypoints: Point[];
+  slideDistance: number;
+  slideProgress: number;
+  slideTargetCells: Point[];
 }
 
 export interface FloatingHint {

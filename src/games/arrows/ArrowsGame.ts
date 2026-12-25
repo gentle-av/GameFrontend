@@ -24,12 +24,19 @@ export class ArrowsGame {
   private readonly deathDurationMs: number = 4200;
   private isPaused: boolean = false;
   private onLevelStartCallback?: (isNewRun: boolean) => void;
+  private comboBadgeElement: HTMLElement;
+  private comboTextElement: HTMLElement;
+  private comboBarElement: HTMLElement;
+  private pauseStartedAt: number = 0;
 
   constructor(
     canvas: HTMLCanvasElement,
     hudElement: HTMLElement,
     timerBoxElement: HTMLElement,
     timerElement: HTMLElement,
+    comboBadgeElement: HTMLElement,
+    comboTextElement: HTMLElement,
+    comboBarElement: HTMLElement,
     livesElement: HTMLElement,
     levelElement: HTMLElement,
     scoreElement: HTMLElement,
@@ -43,6 +50,9 @@ export class ArrowsGame {
     this.hudElement = hudElement;
     this.timerBoxElement = timerBoxElement;
     this.timerElement = timerElement;
+    this.comboBadgeElement = comboBadgeElement;
+    this.comboTextElement = comboTextElement;
+    this.comboBarElement = comboBarElement;
     this.livesElement = livesElement;
     this.levelElement = levelElement;
     this.scoreElement = scoreElement;
@@ -71,10 +81,20 @@ export class ArrowsGame {
   }
 
   public setPaused(paused: boolean): void {
-    this.isPaused = paused;
-    if (!paused) {
-      this.lastFrameTime = performance.now();
+    if (this.isPaused === paused) {
+      return;
     }
+    const now = performance.now();
+    this.isPaused = paused;
+    if (paused) {
+      this.pauseStartedAt = now;
+      return;
+    }
+    if (this.pauseStartedAt > 0) {
+      this.world.shiftComboTimer(now - this.pauseStartedAt);
+      this.pauseStartedAt = 0;
+    }
+    this.lastFrameTime = now;
   }
 
   public destroy(): void {
@@ -120,9 +140,9 @@ export class ArrowsGame {
           this.world.getLevel(),
           this.world.getClearedCount()
         );
-        this.updateHud();
+        this.updateHud(now);
       } else if (status.leveledUp) {
-        this.updateHud();
+        this.updateHud(now);
         this.onLevelStartCallback?.(false);
       } else if (this.world.isTimedLevel()) {
         const sec = this.world.getTimeLeftSeconds();
@@ -130,6 +150,7 @@ export class ArrowsGame {
           this.updateTimerDisplay();
         }
       }
+      this.updateComboDisplay(now);
     }
     const deathProgress =
       this.world.isGameOver() && this.deathStartTime > 0
@@ -181,7 +202,7 @@ export class ArrowsGame {
     this.canvas.classList.add('arrows-canvas-error');
   }
 
-  private updateHud(): void {
+  private updateHud(now: number = performance.now()): void {
     const currentScore = this.world.getScore();
     if (currentScore > this.bestScore) {
       this.bestScore = currentScore;
@@ -201,6 +222,22 @@ export class ArrowsGame {
       this.lastShownSecond = -1;
       this.timerBoxElement.classList.remove('arrows-stat-timer-urgent');
     }
+    this.updateComboDisplay(now);
+  }
+
+  private updateComboDisplay(now: number): void {
+    if (this.world.isGameOver()) {
+      this.comboBadgeElement.classList.add('hidden');
+      return;
+    }
+    const combo = this.world.getComboInfo(now);
+    if (combo.multiplier <= 1 || combo.remainingMs <= 0) {
+      this.comboBadgeElement.classList.add('hidden');
+      return;
+    }
+    this.comboBadgeElement.classList.remove('hidden');
+    this.comboTextElement.textContent = `🔥 Комбо ×${combo.multiplier} • ${(combo.remainingMs / 1000).toFixed(1)}с`;
+    this.comboBarElement.style.transform = `scaleX(${Math.min(1, Math.max(0, combo.remainingMs / combo.windowMs))})`;
   }
 
   private updateTimerDisplay(): void {

@@ -48,7 +48,11 @@ export class ArrowsModule extends BaseGameModule {
                     blockedProgress: 0,
                     blockedMaxSteps: 0,
                     blockedWaypoints: [],
-                    blockedHitPoint: null
+                    blockedHitPoint: null,
+                    slideWaypoints: [],
+                    slideDistance: 0,
+                    slideProgress: 0,
+                    slideTargetCells: []
                 },
                 {
                     id: 2,
@@ -70,7 +74,11 @@ export class ArrowsModule extends BaseGameModule {
                     blockedProgress: 0,
                     blockedMaxSteps: 0,
                     blockedWaypoints: [],
-                    blockedHitPoint: null
+                    blockedHitPoint: null,
+                    slideWaypoints: [],
+                    slideDistance: 0,
+                    slideProgress: 0,
+                    slideTargetCells: []
                 }
             ];
             samples.forEach(item => {
@@ -92,6 +100,12 @@ export class ArrowsModule extends BaseGameModule {
         const scoreEl = this.createStatBox(hud, 'Счёт').value;
         const bestEl = this.createStatBox(hud, 'Рекорд').value;
         bestEl.textContent = initialBest.toString();
+        const comboBadge = document.createElement('div');
+        comboBadge.className = 'arrows-combo-badge hidden';
+        const comboText = document.createElement('span');
+        const comboBar = document.createElement('span');
+        comboBar.className = 'arrows-combo-bar';
+        comboBadge.append(comboText, comboBar);
         const gameArea = document.createElement('div');
         gameArea.className = 'arrows-game-area';
         const canvas = document.createElement('canvas');
@@ -101,11 +115,11 @@ export class ArrowsModule extends BaseGameModule {
         restartBtn.type = 'button';
         restartBtn.className = 'arrows-restart-btn hidden';
         restartBtn.textContent = 'Играть снова';
-        app.append(hud, gameArea, restartBtn);
+        app.append(hud, comboBadge, gameArea, restartBtn);
         container.appendChild(app);
         this.music = this.createMusicPlayer();
         this.music.init();
-        this.game = new ArrowsGame(canvas, hud, timerStat.box, timerStat.value, livesEl, levelEl, scoreEl, bestEl, restartBtn, initialBest, (score, level, lines) => {
+        this.game = new ArrowsGame(canvas, hud, timerStat.box, timerStat.value, comboBadge, comboText, comboBar, livesEl, levelEl, scoreEl, bestEl, restartBtn, initialBest, (score, level, lines) => {
             this.music?.fadeOut(1.6);
             if (context) {
                 void context.onGameOver({ score, level, lines }).then(updated => {
@@ -174,7 +188,9 @@ export class ArrowsModule extends BaseGameModule {
             const cell = size / 3;
             const palette = mechanic === 'BONUS'
                 ? { id: 'bonus_gold', main: '#fabd2f', light: '#fbf1c7', dark: '#fe8019' }
-                : ARROW_PALETTES[paletteIdx];
+                : mechanic === 'ICE'
+                    ? { id: 'ice_cyan', main: '#83a598', light: '#fbf1c7', dark: '#458588' }
+                    : ARROW_PALETTES[paletteIdx];
             const sample = {
                 id: 1,
                 cells: [
@@ -193,7 +209,11 @@ export class ArrowsModule extends BaseGameModule {
                 blockedProgress: 0,
                 blockedMaxSteps: 0,
                 blockedWaypoints: [],
-                blockedHitPoint: null
+                blockedHitPoint: null,
+                slideWaypoints: [],
+                slideDistance: 0,
+                slideProgress: 0,
+                slideTargetCells: []
             };
             arrowRenderer.render(ctx, sample, [sample.cells], cell, 1, 0);
         };
@@ -202,11 +222,23 @@ export class ArrowsModule extends BaseGameModule {
                 section: 'Базовые правила',
                 name: 'Вывод стрелок',
                 stats: 'Клик / тап • 3 жизни на уровень',
-                description: 'Нажимай на стрелки со свободным путём перед головой. Столкновение отнимает жизнь.',
+                description: 'Нажимай на стрелки со свободным путём перед головой. Столкновение отнимает жизнь и сбрасывает комбо.',
                 render: (ctx, size) => renderPreview(ctx, size, 'NORMAL', 0)
             },
             {
+                name: 'Счётчик комбо на скорость',
+                stats: 'Пауза < 1.5 сек • множитель ×2 -> ×5',
+                description: 'Если выводить стрелки одну за другой быстрее чем за 1.5 секунды, множитель очков растёт (×2, ×3, ×4, ×5).',
+                render: (ctx, size) => renderPreview(ctx, size, 'NORMAL', 5)
+            },
+            {
                 section: 'Усложнённые механики',
+                name: 'Ледяные стрелки',
+                stats: 'С 3 уровня • Скольжение до первой преграды',
+                description: 'Бирюзовая стрелка со снежинкой. Если путь закрыт, она не отнимает жизнь, а скользит вперёд до первой преграды и остаётся на новой позиции («пятнашки» внутри клубка).',
+                render: (ctx, size) => renderPreview(ctx, size, 'ICE', 2)
+            },
+            {
                 name: 'Бонус-стрелка',
                 stats: 'Спрятана в глубине клубка',
                 description: 'Сияющая золотая стрелка. При её освобождении автоматически разрешаются все соседние стрелки.',
