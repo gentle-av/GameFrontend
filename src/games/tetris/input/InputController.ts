@@ -1,142 +1,254 @@
-export type TetrisAction = 'LEFT' | 'RIGHT' | 'ROTATE_CW' | 'ROTATE_CCW' | 'SOFT_DROP_START' | 'SOFT_DROP_END' | 'HARD_DROP';
+export type TetrisAction =
+  | 'LEFT'
+  | 'RIGHT'
+  | 'SOFT_DROP_START'
+  | 'SOFT_DROP_END'
+  | 'HARD_DROP'
+  | 'ROTATE_CW'
+  | 'ROTATE_CCW'
+  | 'PAUSE'
+  | 'RESTART';
 
 export class InputController {
   private onAction: (action: TetrisAction) => void;
-  private swipeStartX: number | null = null;
-  private swipeStartY: number | null = null;
-  private pointerDownX: number | null = null;
-  private pointerDownY: number | null = null;
-  private pointerDownTime: number = 0;
-  private didSwipe: boolean = false;
-  private abortController: AbortController = new AbortController();
+  private canvas: HTMLCanvasElement;
+  private dasDirection: 'LEFT' | 'RIGHT' | null = null;
+  private dasTimer: number = 0;
+  private arrTimer: number = 0;
+  private readonly dasDelay: number = 0.14;
+  private readonly arrInterval: number = 0.04;
+  private softDropActive: boolean = false;
+  private touchActive: boolean = false;
+  private touchMoved: boolean = false;
+  private touchStartX: number = 0;
+  private touchStartY: number = 0;
+  private touchLastX: number = 0;
+  private touchLastY: number = 0;
+  private touchStartTime: number = 0;
+  private readonly keyDownHandler: (e: KeyboardEvent) => void;
+  private readonly keyUpHandler: (e: KeyboardEvent) => void;
+  private readonly touchStartHandler: (e: TouchEvent) => void;
+  private readonly touchMoveHandler: (e: TouchEvent) => void;
+  private readonly touchEndHandler: (e: TouchEvent) => void;
 
-  constructor(onAction: (action: TetrisAction) => void, touchTarget?: HTMLElement | null) {
+  constructor(onAction: (action: TetrisAction) => void, canvas: HTMLCanvasElement) {
     this.onAction = onAction;
-    const { signal } = this.abortController;
-    window.addEventListener('keydown', (event: KeyboardEvent) => this.handleKeyDown(event), { signal });
-    window.addEventListener('keyup', (event: KeyboardEvent) => this.handleKeyUp(event), { signal });
-    if (touchTarget) {
-      this.bindTouchGestures(touchTarget, signal);
+    this.canvas = canvas;
+    this.keyDownHandler = (e: KeyboardEvent) => this.handleKeyDown(e);
+    this.keyUpHandler = (e: KeyboardEvent) => this.handleKeyUp(e);
+    this.touchStartHandler = (e: TouchEvent) => this.handleTouchStart(e);
+    this.touchMoveHandler = (e: TouchEvent) => this.handleTouchMove(e);
+    this.touchEndHandler = (e: TouchEvent) => this.handleTouchEnd(e);
+    window.addEventListener('keydown', this.keyDownHandler);
+    window.addEventListener('keyup', this.keyUpHandler);
+    this.canvas.addEventListener('touchstart', this.touchStartHandler, { passive: false });
+    this.canvas.addEventListener('touchmove', this.touchMoveHandler, { passive: false });
+    this.canvas.addEventListener('touchend', this.touchEndHandler, { passive: false });
+    this.canvas.addEventListener('touchcancel', this.touchEndHandler, { passive: false });
+  }
+
+  public isSoftDropActive(): boolean {
+    return this.softDropActive;
+  }
+
+  public resetState(): void {
+    this.dasDirection = null;
+    this.dasTimer = 0;
+    this.arrTimer = 0;
+    if (this.softDropActive) {
+      this.softDropActive = false;
+      this.onAction('SOFT_DROP_END');
+    }
+    this.touchActive = false;
+  }
+
+  public update(dt: number): void {
+    if (this.dasDirection !== null) {
+      this.dasTimer += dt;
+      if (this.dasTimer >= this.dasDelay) {
+        this.arrTimer += dt;
+        while (this.arrTimer >= this.arrInterval) {
+          this.arrTimer -= this.arrInterval;
+          this.onAction(this.dasDirection);
+        }
+      }
     }
   }
 
   public destroy(): void {
-    this.abortController.abort();
+    window.removeEventListener('keydown', this.keyDownHandler);
+    window.removeEventListener('keyup', this.keyUpHandler);
+    this.canvas.removeEventListener('touchstart', this.touchStartHandler);
+    this.canvas.removeEventListener('touchmove', this.touchMoveHandler);
+    this.canvas.removeEventListener('touchend', this.touchEndHandler);
+    this.canvas.removeEventListener('touchcancel', this.touchEndHandler);
   }
 
-  private emit(action: TetrisAction, vibrateMs: number = 10): void {
-    this.onAction(action);
-    if (vibrateMs > 0 && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-      navigator.vibrate(vibrateMs);
+  private handleKeyDown(e: KeyboardEvent): void {
+    const code = e.code;
+    if (
+      code === 'KeyH' ||
+      code === 'KeyL' ||
+      code === 'KeyJ' ||
+      code === 'KeyK' ||
+      code === 'KeyX' ||
+      code === 'KeyZ' ||
+      code === 'KeyU' ||
+      code === 'ControlLeft' ||
+      code === 'Space' ||
+      code === 'Enter' ||
+      code === 'KeyP'
+    ) {
+      e.preventDefault();
+    }
+    switch (code) {
+      case 'KeyH':
+        if (!e.repeat) {
+          this.onAction('LEFT');
+          this.dasDirection = 'LEFT';
+          this.dasTimer = 0;
+          this.arrTimer = 0;
+        }
+        break;
+      case 'KeyL':
+        if (!e.repeat) {
+          this.onAction('RIGHT');
+          this.dasDirection = 'RIGHT';
+          this.dasTimer = 0;
+          this.arrTimer = 0;
+        }
+        break;
+      case 'KeyJ':
+        if (!this.softDropActive) {
+          this.softDropActive = true;
+          this.onAction('SOFT_DROP_START');
+        }
+        break;
+      case 'KeyK':
+      case 'KeyX':
+      case 'Space':
+        if (!e.repeat) {
+          this.onAction('ROTATE_CW');
+        }
+        break;
+      case 'KeyZ':
+      case 'KeyU':
+      case 'ControlLeft':
+        if (!e.repeat) {
+          this.onAction('ROTATE_CCW');
+        }
+        break;
+      case 'Enter':
+        if (!e.repeat) {
+          this.onAction('HARD_DROP');
+        }
+        break;
+      case 'KeyP':
+        if (!e.repeat) {
+          this.onAction('PAUSE');
+        }
+        break;
+      case 'KeyR':
+        if (!e.repeat) {
+          this.onAction('RESTART');
+        }
+        break;
     }
   }
 
-  private handleKeyDown(event: KeyboardEvent): void {
-    if (event.code === 'KeyH') {
-      event.preventDefault();
-      this.emit('LEFT');
-    } else if (event.code === 'KeyL') {
-      event.preventDefault();
-      this.emit('RIGHT');
-    } else if (event.code === 'KeyK' || event.code === 'KeyX') {
-      if (!event.repeat) {
-        event.preventDefault();
-        this.emit('ROTATE_CW', 14);
-      }
-    } else if (event.code === 'KeyU' || event.code === 'KeyZ' || event.code === 'ControlLeft') {
-      if (!event.repeat) {
-        event.preventDefault();
-        this.emit('ROTATE_CCW', 14);
-      }
-    } else if (event.code === 'KeyJ') {
-      event.preventDefault();
-      if (!event.repeat) {
-        this.emit('SOFT_DROP_START', 0);
-      }
-    } else if (event.code === 'Space' || event.code === 'Enter') {
-      if (!event.repeat) {
-        event.preventDefault();
-        this.emit('HARD_DROP', 24);
-      }
+  private handleKeyUp(e: KeyboardEvent): void {
+    switch (e.code) {
+      case 'KeyH':
+        if (this.dasDirection === 'LEFT') {
+          this.dasDirection = null;
+          this.dasTimer = 0;
+        }
+        break;
+      case 'KeyL':
+        if (this.dasDirection === 'RIGHT') {
+          this.dasDirection = null;
+          this.dasTimer = 0;
+        }
+        break;
+      case 'KeyJ':
+        if (this.softDropActive) {
+          this.softDropActive = false;
+          this.onAction('SOFT_DROP_END');
+        }
+        break;
     }
   }
 
-  private handleKeyUp(event: KeyboardEvent): void {
-    if (event.code === 'KeyJ') {
-      this.emit('SOFT_DROP_END', 0);
+  private handleTouchStart(e: TouchEvent): void {
+    e.preventDefault();
+    if (e.touches.length === 0) {
+      return;
+    }
+    const t = e.touches[0];
+    this.touchActive = true;
+    this.touchMoved = false;
+    this.touchStartX = t.clientX;
+    this.touchStartY = t.clientY;
+    this.touchLastX = t.clientX;
+    this.touchLastY = t.clientY;
+    this.touchStartTime = performance.now();
+  }
+
+  private handleTouchMove(e: TouchEvent): void {
+    e.preventDefault();
+    if (!this.touchActive || e.touches.length === 0) {
+      return;
+    }
+    const t = e.touches[0];
+    const rect = this.canvas.getBoundingClientRect();
+    const cellPx = Math.max(16, rect.width / 10);
+    const dx = t.clientX - this.touchLastX;
+    const dy = t.clientY - this.touchLastY;
+    if (Math.abs(dx) >= cellPx * 0.85) {
+      const steps = Math.trunc(dx / (cellPx * 0.85));
+      for (let i = 0; i < Math.abs(steps); i++) {
+        this.onAction(steps < 0 ? 'LEFT' : 'RIGHT');
+      }
+      this.touchLastX += steps * cellPx * 0.85;
+      this.touchMoved = true;
+    }
+    if (dy > cellPx * 0.85) {
+      if (!this.softDropActive) {
+        this.softDropActive = true;
+        this.onAction('SOFT_DROP_START');
+      }
+      this.touchLastY = t.clientY;
+      this.touchMoved = true;
     }
   }
 
-  private bindTouchGestures(target: HTMLElement, signal: AbortSignal): void {
-    target.addEventListener(
-      'pointerdown',
-      (event: PointerEvent) => {
-        this.swipeStartX = event.clientX;
-        this.swipeStartY = event.clientY;
-        this.pointerDownX = event.clientX;
-        this.pointerDownY = event.clientY;
-        this.pointerDownTime = performance.now();
-        this.didSwipe = false;
-      },
-      { signal }
-    );
-    target.addEventListener(
-      'pointermove',
-      (event: PointerEvent) => {
-        if (this.swipeStartX === null || this.swipeStartY === null) {
-          return;
-        }
-        const dx = event.clientX - this.swipeStartX;
-        const dy = event.clientY - this.swipeStartY;
-        const stepX = 26;
-        const stepY = 30;
-        if (Math.abs(dx) >= stepX && Math.abs(dx) > Math.abs(dy)) {
-          this.didSwipe = true;
-          this.swipeStartX = event.clientX;
-          this.emit(dx > 0 ? 'RIGHT' : 'LEFT');
-        } else if (dy >= stepY && Math.abs(dy) > Math.abs(dx)) {
-          this.didSwipe = true;
-          this.swipeStartY = event.clientY;
-          this.emit('SOFT_DROP_START', 8);
-        } else if (dy <= -stepY && Math.abs(dy) > Math.abs(dx) && !this.didSwipe) {
-          this.didSwipe = true;
-          this.swipeStartY = event.clientY;
-          this.emit('ROTATE_CW', 14);
-        }
-      },
-      { signal }
-    );
-    target.addEventListener(
-      'pointerup',
-      (event: PointerEvent) => {
-        this.emit('SOFT_DROP_END', 0);
-        if (this.pointerDownX !== null && this.pointerDownY !== null) {
-          const totalDx = event.clientX - this.pointerDownX;
-          const totalDy = event.clientY - this.pointerDownY;
-          const elapsed = performance.now() - this.pointerDownTime;
-          if (!this.didSwipe && Math.hypot(totalDx, totalDy) < 22 && elapsed < 350) {
-            this.emit('ROTATE_CW', 14);
-          } else if (totalDy > 95 && elapsed < 240 && Math.abs(totalDy) > Math.abs(totalDx) * 1.6) {
-            this.emit('HARD_DROP', 24);
-          }
-        }
-        this.swipeStartX = null;
-        this.swipeStartY = null;
-        this.pointerDownX = null;
-        this.pointerDownY = null;
-      },
-      { signal }
-    );
-    target.addEventListener(
-      'pointercancel',
-      () => {
-        this.emit('SOFT_DROP_END', 0);
-        this.swipeStartX = null;
-        this.swipeStartY = null;
-        this.pointerDownX = null;
-        this.pointerDownY = null;
-      },
-      { signal }
-    );
+  private handleTouchEnd(e: TouchEvent): void {
+    e.preventDefault();
+    if (!this.touchActive) {
+      return;
+    }
+    this.touchActive = false;
+    if (this.softDropActive) {
+      this.softDropActive = false;
+      this.onAction('SOFT_DROP_END');
+    }
+    const changed = e.changedTouches[0];
+    if (!changed) {
+      return;
+    }
+    const totalDx = changed.clientX - this.touchStartX;
+    const totalDy = changed.clientY - this.touchStartY;
+    const elapsed = performance.now() - this.touchStartTime;
+    if (totalDy < -28 && Math.abs(totalDy) > Math.abs(totalDx) * 1.15) {
+      this.onAction('ROTATE_CW');
+      return;
+    }
+    if (totalDy > 50 && elapsed < 260 && Math.abs(totalDy) > Math.abs(totalDx) * 1.4) {
+      this.onAction('HARD_DROP');
+      return;
+    }
+    if (!this.touchMoved && Math.hypot(totalDx, totalDy) < 16) {
+      this.onAction('ROTATE_CW');
+    }
   }
 }
