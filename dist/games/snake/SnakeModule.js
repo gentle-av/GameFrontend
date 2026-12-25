@@ -1,8 +1,10 @@
 import { BaseGameModule } from '../../portal/core/BaseGameModule.js';
 import { GameHelpModal } from '../../portal/ui/GameHelpModal.js';
 import { createMusicMuteButton } from '../../portal/ui/MusicMuteButton.js';
+import { ArtifactRenderer } from './renderers/ArtifactRenderer.js';
 import { BoardRenderer } from './renderers/BoardRenderer.js';
 import { FoodRenderer } from './renderers/FoodRenderer.js';
+import { ObstacleRenderer } from './renderers/ObstacleRenderer.js';
 import { SnakeBodyRenderer } from './renderers/SnakeBodyRenderer.js';
 import { SnakeHeadRenderer } from './renderers/SnakeHeadRenderer.js';
 import { SnakeGame } from './SnakeGame.js';
@@ -66,12 +68,18 @@ export class SnakeModule extends BaseGameModule {
         const bestEl = document.createElement('strong');
         bestEl.textContent = initialBest.toString();
         bestWrap.appendChild(bestEl);
+        const effectBadge = document.createElement('span');
+        effectBadge.className = 'snake-effect-badge hidden';
+        const effectText = document.createElement('span');
+        const effectBar = document.createElement('span');
+        effectBar.className = 'snake-effect-bar';
+        effectBadge.append(effectText, effectBar);
         const levelWrap = document.createElement('span');
         levelWrap.textContent = 'Уровень: ';
         const levelEl = document.createElement('strong');
         levelEl.textContent = '1';
         levelWrap.appendChild(levelEl);
-        hud.append(scoreWrap, bestWrap, levelWrap);
+        hud.append(scoreWrap, bestWrap, effectBadge, levelWrap);
         const gameArea = document.createElement('div');
         gameArea.className = 'snake-game-area';
         const canvas = document.createElement('canvas');
@@ -85,7 +93,7 @@ export class SnakeModule extends BaseGameModule {
         container.appendChild(app);
         this.music = this.createMusicPlayer();
         this.music.init();
-        this.game = new SnakeGame(canvas, scoreEl, bestEl, levelEl, restartBtn, initialBest, (score, level) => {
+        this.game = new SnakeGame(canvas, scoreEl, bestEl, levelEl, effectBadge, effectText, effectBar, restartBtn, initialBest, (score, level) => {
             this.music?.fadeOut(1.6);
             if (context) {
                 void context.onGameOver({ score, level }).then(updated => {
@@ -141,6 +149,8 @@ export class SnakeModule extends BaseGameModule {
             stripe: '#fabd2f',
             accent: '#fbf1c7'
         };
+        const artifactRenderer = new ArtifactRenderer();
+        const obstacleRenderer = new ObstacleRenderer();
         return [
             {
                 section: 'Управление',
@@ -165,23 +175,51 @@ export class SnakeModule extends BaseGameModule {
             {
                 name: 'Отравленное яблоко',
                 stats: '-2 сегмента • -5 × уровень очков',
-                description: 'Фиолетовый плод, временно появляющийся на поле. Укорачивает змею и снимает немного очков.'
+                description: 'Фиолетовый плод, временно появляющийся на поле. Укорачивает змею и снимает немного очков.',
+                render: (ctx, size) => {
+                    artifactRenderer.renderArtifact(ctx, { kind: 'POISON', position: { x: 0, y: 0 }, expiresAt: 999999999 }, size, 0.8, 0);
+                }
             },
             {
                 name: 'Артефакт ускорения',
                 stats: '+2 уровня скорости на 6.5с • ×2 очки',
-                description: 'Золотая молния временно разгоняет змею, но удваивает награду за съеденные яблоки.'
+                description: 'Золотая молния временно разгоняет змею, но удваивает награду за съеденные яблоки.',
+                render: (ctx, size) => {
+                    artifactRenderer.renderArtifact(ctx, { kind: 'SPEED', position: { x: 0, y: 0 }, expiresAt: 999999999 }, size, 0.8, 0);
+                }
+            },
+            {
+                name: 'Артефакт замедления',
+                stats: '-2 уровня скорости на 7с • +10 × ур. очков',
+                description: 'Ледяной кристалл временно снижает скорость змеи, помогая безопасно маневрировать на высоких уровнях.',
+                render: (ctx, size) => {
+                    artifactRenderer.renderArtifact(ctx, { kind: 'SLOW', position: { x: 0, y: 0 }, expiresAt: 999999999 }, size, 0.8, 0);
+                }
             },
             {
                 section: 'Особые клетки (со 2–3 уровня)',
-                name: 'Порталы и лёд',
-                stats: 'Порталы: с 2 ур. • Лёд: с 3 ур.',
-                description: 'Порталы телепортируют змею между парой точек в том же направлении. На льду змея проскальзывает прямо без возможности повернуть.'
+                name: 'Порталы',
+                stats: 'Со 2 уровня • 1–2 пары на карту',
+                description: 'Телепортируют змею между парой точек с сохранением направления движения.',
+                render: (ctx, size) => {
+                    artifactRenderer.renderPortals(ctx, [{ id: 1, entry: { x: 0, y: 0 }, exit: { x: 1, y: 1 }, color: '#83a598' }], size / 2, 0.8);
+                }
+            },
+            {
+                name: 'Скользкий лёд',
+                stats: 'С 3 уровня • Полосы по 3–4 клетки',
+                description: 'Пока голова змеи на льду, поворот заблокирован — змея проскальзывает до конца полосы.',
+                render: (ctx, size) => {
+                    artifactRenderer.renderIce(ctx, [{ x: 0, y: 0 }], size, 0.8);
+                }
             },
             {
                 name: 'Препятствия',
                 stats: 'Стены • Края поля • Хвост',
-                description: 'Столкновение с каменными блоками, границей поля или собственным телом завершает игру.'
+                description: 'Столкновение с каменными блоками, границей поля или собственным телом завершает игру.',
+                render: (ctx, size) => {
+                    obstacleRenderer.render(ctx, [{ x: 0, y: 0 }], size, { r: 214, g: 93, b: 14 });
+                }
             }
         ];
     }

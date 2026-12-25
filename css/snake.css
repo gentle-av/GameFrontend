@@ -9,11 +9,55 @@
 .snake-hud {
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
   width: min(100%, 540px, 68dvh);
-  font-size: clamp(1.1rem, 4vw, 1.35rem);
+  font-size: clamp(1.05rem, 3.8vw, 1.3rem);
   font-weight: 600;
   color: #ebdbb2;
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+}
+
+.snake-effect-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px 4px;
+  font-size: clamp(0.85rem, 3vw, 1rem);
+  font-weight: 800;
+  background-color: #1d2021;
+  border: 1.5px solid #504945;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.snake-effect-badge--speed {
+  color: #fabd2f;
+  border-color: #fabd2f;
+}
+
+.snake-effect-badge--slow {
+  color: #83a598;
+  border-color: #83a598;
+}
+
+.snake-effect-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 100%;
+  transform-origin: left center;
+}
+
+.snake-effect-badge--speed .snake-effect-bar {
+  background-color: #fabd2f;
+}
+
+.snake-effect-badge--slow .snake-effect-bar {
+  background-color: #83a598;
 }
 
 .snake-game-area {

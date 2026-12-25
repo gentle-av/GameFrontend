@@ -5,7 +5,7 @@ import { Snake } from './core/Snake.js';
 import { InputController } from './input/InputController.js';
 import { GameRenderer } from './renderers/GameRenderer.js';
 export class SnakeGame {
-    constructor(canvas, scoreElement, bestScoreElement, levelElement, restartButton, initialBestScore = 0, onGameOver, onLevelStart) {
+    constructor(canvas, scoreElement, bestScoreElement, levelElement, effectBadgeElement, effectTextElement, effectBarElement, restartButton, initialBestScore = 0, onGameOver, onLevelStart) {
         this.tileCount = 20;
         this.gridSize = 20;
         this.bestScore = 0;
@@ -14,6 +14,9 @@ export class SnakeGame {
         this.portals = [];
         this.artifact = null;
         this.speedBoostUntil = 0;
+        this.speedBoostDurationMs = 6500;
+        this.slowBoostUntil = 0;
+        this.slowBoostDurationMs = 7000;
         this.popups = [];
         this.score = 0;
         this.rafId = null;
@@ -25,9 +28,13 @@ export class SnakeGame {
         this.deathDurationMs = 5000;
         this.inputController = null;
         this.isPaused = false;
+        this.pauseStartedAt = 0;
         this.scoreElement = scoreElement;
         this.bestScoreElement = bestScoreElement;
         this.levelElement = levelElement;
+        this.effectBadgeElement = effectBadgeElement;
+        this.effectTextElement = effectTextElement;
+        this.effectBarElement = effectBarElement;
         this.restartButton = restartButton;
         this.bestScore = initialBestScore;
         this.onGameOverCallback = onGameOver;
@@ -72,9 +79,25 @@ export class SnakeGame {
         if (this.isPaused === paused) {
             return;
         }
+        const now = performance.now();
         this.isPaused = paused;
-        if (!paused && !this.isGameOver) {
-            this.lastTickTime = performance.now() - this.lastProgress * this.getCurrentTickInterval(performance.now());
+        if (paused) {
+            this.pauseStartedAt = now;
+            return;
+        }
+        const pausedDelta = this.pauseStartedAt > 0 ? now - this.pauseStartedAt : 0;
+        this.pauseStartedAt = 0;
+        if (this.speedBoostUntil > 0) {
+            this.speedBoostUntil += pausedDelta;
+        }
+        if (this.slowBoostUntil > 0) {
+            this.slowBoostUntil += pausedDelta;
+        }
+        if (this.artifact) {
+            this.artifact.expiresAt += pausedDelta;
+        }
+        if (!this.isGameOver) {
+            this.lastTickTime = now - this.lastProgress * this.getCurrentTickInterval(now);
         }
     }
     destroy() {
@@ -86,6 +109,7 @@ export class SnakeGame {
     }
     start() {
         this.isPaused = false;
+        this.pauseStartedAt = 0;
         this.snake.reset();
         this.levelManager.reset();
         this.obstacles = this.boardGenerator.generate(this.snake.getSegments());
@@ -94,6 +118,7 @@ export class SnakeGame {
         this.portals = features.portals;
         this.artifact = null;
         this.speedBoostUntil = 0;
+        this.slowBoostUntil = 0;
         this.popups = [];
         this.score = 0;
         this.lastProgress = 0.5;
@@ -102,9 +127,10 @@ export class SnakeGame {
         this.impactPoint = null;
         this.restartButton.classList.add('hidden');
         this.food.spawn(this.snake, this.getBlockedPoints());
-        this.updateHud();
-        this.onLevelStartCallback?.(true);
         const now = performance.now();
+        this.updateHud();
+        this.updateEffectIndicator(now);
+        this.onLevelStartCallback?.(true);
         this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), this.lastProgress, 0, this.levelManager.getLevel(), this.obstacles, null, this.score, this.iceTiles, this.portals, this.artifact, this.popups, now);
         this.startLoop();
     }
@@ -116,11 +142,8 @@ export class SnakeGame {
         this.rafId = requestAnimationFrame(now => this.frame(now));
     }
     frame(now) {
-        this.popups = this.popups.filter(p => now - p.startTime < p.durationMs);
-        if (this.artifact && now >= this.artifact.expiresAt) {
-            this.artifact = null;
-        }
         if (this.isGameOver) {
+            this.popups = this.popups.filter(p => now - p.startTime < p.durationMs);
             const deathElapsed = now - this.deathStartTime;
             const deathProgress = Math.min(1, Math.max(0, deathElapsed / this.deathDurationMs));
             this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), this.lastProgress, deathProgress, this.levelManager.getLevel(), this.obstacles, this.impactPoint, this.score, this.iceTiles, this.portals, this.artifact, this.popups, now);
@@ -136,6 +159,11 @@ export class SnakeGame {
             this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
             return;
         }
+        this.popups = this.popups.filter(p => now - p.startTime < p.durationMs);
+        if (this.artifact && now >= this.artifact.expiresAt) {
+            this.artifact = null;
+        }
+        this.updateEffectIndicator(now);
         const tickInterval = this.getCurrentTickInterval(now);
         const elapsed = now - this.lastTickTime;
         if (elapsed >= tickInterval) {
@@ -216,15 +244,51 @@ export class SnakeGame {
                 navigator.vibrate([30, 20, 40]);
             }
         }
-        else {
-            this.speedBoostUntil = Math.max(this.speedBoostUntil, now) + 6500;
+        else if (artifact.kind === 'SPEED') {
+            this.slowBoostUntil = 0;
+            const base = Math.max(this.speedBoostUntil, now);
+            this.speedBoostUntil = base + 6500;
+            this.speedBoostDurationMs = Math.max(6500, this.speedBoostUntil - now);
             this.score += 15 * this.levelManager.getLevel();
             if (this.score > this.bestScore) {
                 this.bestScore = this.score;
             }
             this.addPopup(head.x, head.y, 'УСКОРЕНИЕ • ×2 ОЧКИ!', '#fabd2f');
         }
+        else {
+            this.speedBoostUntil = 0;
+            const base = Math.max(this.slowBoostUntil, now);
+            this.slowBoostUntil = base + 7000;
+            this.slowBoostDurationMs = Math.max(7000, this.slowBoostUntil - now);
+            this.score += 10 * this.levelManager.getLevel();
+            if (this.score > this.bestScore) {
+                this.bestScore = this.score;
+            }
+            this.addPopup(head.x, head.y, 'ЗАМЕДЛЕНИЕ • 7С', '#83a598');
+        }
+        this.updateEffectIndicator(now);
         this.updateHud();
+    }
+    updateEffectIndicator(now) {
+        if (!this.isGameOver && now < this.speedBoostUntil) {
+            const remMs = this.speedBoostUntil - now;
+            const ratio = Math.min(1, Math.max(0, remMs / this.speedBoostDurationMs));
+            this.effectBadgeElement.classList.remove('hidden', 'snake-effect-badge--slow');
+            this.effectBadgeElement.classList.add('snake-effect-badge--speed');
+            this.effectTextElement.textContent = `⚡ ${(remMs / 1000).toFixed(1)}с`;
+            this.effectBarElement.style.transform = `scaleX(${ratio})`;
+            return;
+        }
+        if (!this.isGameOver && now < this.slowBoostUntil) {
+            const remMs = this.slowBoostUntil - now;
+            const ratio = Math.min(1, Math.max(0, remMs / this.slowBoostDurationMs));
+            this.effectBadgeElement.classList.remove('hidden', 'snake-effect-badge--speed');
+            this.effectBadgeElement.classList.add('snake-effect-badge--slow');
+            this.effectTextElement.textContent = `❄️ ${(remMs / 1000).toFixed(1)}с`;
+            this.effectBarElement.style.transform = `scaleX(${ratio})`;
+            return;
+        }
+        this.effectBadgeElement.classList.add('hidden');
     }
     spawnRandomArtifact(now) {
         const blocked = this.getBlockedPoints();
@@ -244,7 +308,8 @@ export class SnakeGame {
             return;
         }
         const spot = candidates[Math.floor(Math.random() * candidates.length)];
-        const kind = Math.random() < 0.55 ? 'POISON' : 'SPEED';
+        const roll = Math.random();
+        const kind = roll < 0.4 ? 'POISON' : roll < 0.72 ? 'SPEED' : 'SLOW';
         this.artifact = {
             kind,
             position: spot,
@@ -276,8 +341,8 @@ export class SnakeGame {
         return pts;
     }
     getCurrentTickInterval(now) {
-        const bonusLevels = now < this.speedBoostUntil ? 2 : 0;
-        return this.levelManager.getTickInterval(bonusLevels);
+        const levelOffset = now < this.speedBoostUntil ? 2 : now < this.slowBoostUntil ? -2 : 0;
+        return this.levelManager.getTickInterval(levelOffset);
     }
     addPopup(x, y, text, color) {
         this.popups.push({
@@ -296,6 +361,9 @@ export class SnakeGame {
     }
     endGame(collisionTarget) {
         this.isGameOver = true;
+        this.speedBoostUntil = 0;
+        this.slowBoostUntil = 0;
+        this.effectBadgeElement.classList.add('hidden');
         this.deathStartTime = performance.now();
         const head = this.snake.getHead();
         this.impactPoint = {

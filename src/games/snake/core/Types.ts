@@ -3,7 +3,7 @@ export interface Point {
   y: number;
 }
 export type Direction = 'UP' | 'DOWN' | 'LEFT' | 'RIGHT';
-export type ArtifactKind = 'POISON' | 'SPEED';
+export type ArtifactKind = 'POISON' | 'SPEED' | 'SLOW';
 
 export interface SnakeArtifact {
   kind: ArtifactKind;

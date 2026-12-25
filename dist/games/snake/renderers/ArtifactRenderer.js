@@ -99,7 +99,7 @@ export class ArtifactRenderer {
             ctx.arc(cx + r * 0.24, cy + r * 0.12, r * 0.12, 0, Math.PI * 2);
             ctx.fill();
         }
-        else {
+        else if (artifact.kind === 'SPEED') {
             const aura = ctx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r * 1.35);
             aura.addColorStop(0, 'rgba(250, 189, 47, 0.45)');
             aura.addColorStop(1, 'rgba(250, 189, 47, 0)');
@@ -118,6 +118,34 @@ export class ArtifactRenderer {
             ctx.lineTo(cx + r * 0.48, cy - r * 0.08);
             ctx.lineTo(cx + r * 0.04, cy - r * 0.08);
             ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+        }
+        else {
+            const aura = ctx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r * 1.35);
+            aura.addColorStop(0, 'rgba(131, 165, 152, 0.46)');
+            aura.addColorStop(1, 'rgba(131, 165, 152, 0)');
+            ctx.fillStyle = aura;
+            ctx.beginPath();
+            ctx.arc(cx, cy, r * 1.35, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#83a598';
+            ctx.lineWidth = Math.max(1.8, gridSize * 0.085);
+            ctx.lineCap = 'round';
+            for (let i = 0; i < 3; i++) {
+                const angle = (Math.PI / 3) * i + phase * 0.5;
+                const dx = Math.cos(angle) * r * 0.86;
+                const dy = Math.sin(angle) * r * 0.86;
+                ctx.beginPath();
+                ctx.moveTo(cx - dx, cy - dy);
+                ctx.lineTo(cx + dx, cy + dy);
+                ctx.stroke();
+            }
+            ctx.fillStyle = '#fbf1c7';
+            ctx.strokeStyle = '#458588';
+            ctx.lineWidth = Math.max(1.3, gridSize * 0.06);
+            ctx.beginPath();
+            ctx.arc(cx, cy, r * 0.34, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
         }
