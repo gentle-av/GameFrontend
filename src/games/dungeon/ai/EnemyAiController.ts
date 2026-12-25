@@ -95,7 +95,8 @@ export class EnemyAiController {
     ctx: EnemyTurnContext,
     now: number
   ): boolean {
-    const loot = ctx.items.filter(item => item.kind !== 'KEY' && item.kind !== 'GATE_KEY');
+    const cursedKinds = new Set(['POISON', 'CURSED_SWORD', 'CURSED_SHIELD']);
+    const loot = ctx.items.filter(item => !cursedKinds.has(item.kind));
     let bestTarget: Point | null = null;
     let bestDist = 5.2;
     for (const item of loot) {
@@ -311,9 +312,7 @@ export class EnemyAiController {
     enemy.x = nx;
     enemy.y = ny;
     if (enemy.kind !== 'SLIME') {
-      const item = ctx.items.find(
-        it => it.x === nx && it.y === ny && it.kind !== 'KEY' && it.kind !== 'GATE_KEY'
-      );
+      const item = ctx.items.find(it => it.x === nx && it.y === ny);
       if (item) {
         ctx.onEnemyCollectItem(enemy, item, now);
       }

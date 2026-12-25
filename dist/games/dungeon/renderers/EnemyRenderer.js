@@ -47,6 +47,20 @@ export class EnemyRenderer {
             ctx.fillStyle = enemy.kind === 'BOSS' ? '#fabd2f' : '#fb4934';
             ctx.fillRect(bx, by, barW * Math.max(0, enemy.hp / enemy.maxHp), barH);
         }
+        if (enemy.carriedKeys && enemy.carriedKeys.length > 0) {
+            const hasLadderKey = enemy.carriedKeys.includes('KEY');
+            const kx = cx + radius * 0.68;
+            const ky = cy - radius * 0.68;
+            const kr = Math.max(3, gridSize * 0.11);
+            ctx.fillStyle = '#1d2021';
+            ctx.beginPath();
+            ctx.arc(kx, ky, kr * 1.35, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = hasLadderKey ? '#fabd2f' : '#8ec07c';
+            ctx.beginPath();
+            ctx.arc(kx, ky, kr, 0, Math.PI * 2);
+            ctx.fill();
+        }
         ctx.restore();
     }
     drawSlime(ctx, cx, cy, radius) {

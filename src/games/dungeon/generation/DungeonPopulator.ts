@@ -97,8 +97,8 @@ export class DungeonPopulator {
     occupied: Set<string>
   ): DungeonCrate[] {
     const crates: DungeonCrate[] = [];
-    const crateCount = floor >= 3 ? 2 : 1;
-    const maxHp = 9 + floor * 3;
+    const crateCount = floor >= 2 ? 2 : 1;
+    const maxHp = 8 + floor * 3;
     for (let i = 0; i < crateCount; i++) {
       const roomIdx = 1 + ((i * 3 + 1) % Math.max(1, rooms.length - 1));
       const room = rooms[roomIdx];

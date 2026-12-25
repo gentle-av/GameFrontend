@@ -24,7 +24,16 @@ export type DungeonAction = 'UP' | 'DOWN' | 'LEFT' | 'RIGHT' | 'WAIT';
 export type TileType = 'WALL' | 'FLOOR';
 export type VisibilityState = 'HIDDEN' | 'EXPLORED' | 'VISIBLE';
 export type EnemyKind = 'SLIME' | 'SKELETON' | 'DEMON' | 'MAGE' | 'GHOST' | 'BOSS';
-export type ItemKind = 'POTION' | 'SWORD' | 'SHIELD' | 'KEY' | 'GATE_KEY' | 'FEAST';
+export type ItemKind =
+  | 'POTION'
+  | 'SWORD'
+  | 'SHIELD'
+  | 'KEY'
+  | 'GATE_KEY'
+  | 'FEAST'
+  | 'POISON'
+  | 'CURSED_SWORD'
+  | 'CURSED_SHIELD';
 
 export interface EnemyEntity {
   id: number;
@@ -42,6 +51,7 @@ export interface EnemyEntity {
   lungeY: number;
   dropsKey?: boolean;
   isFloorBoss?: boolean;
+  carriedKeys?: ('KEY' | 'GATE_KEY')[];
 }
 
 export interface SecretRoomInfo {

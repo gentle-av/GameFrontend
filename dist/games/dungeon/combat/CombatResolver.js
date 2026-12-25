@@ -11,13 +11,26 @@ export class CombatResolver {
             ctx.addScore(enemy.scoreValue);
             ctx.setEnemies(ctx.enemies.filter(item => item.id !== enemy.id));
             ctx.onFloatingText(enemy.x, enemy.y, `+${enemy.scoreValue}`, '#b8bb26', now);
-            if (enemy.dropsKey) {
-                this.dropBossLoot(enemy.x, enemy.y, ctx, now);
-            }
+            this.dropEnemyLoot(enemy, ctx, now);
             if (enemy.isFloorBoss) {
                 ctx.onFloorBossDefeated?.(now);
             }
         }
+    }
+    dropEnemyLoot(enemy, ctx, now) {
+        const keysToDrop = [...(enemy.carriedKeys ?? [])];
+        if (enemy.dropsKey && !keysToDrop.includes('KEY')) {
+            keysToDrop.push('KEY');
+        }
+        if (keysToDrop.length === 0) {
+            return;
+        }
+        const updated = ctx.items.filter(item => !(item.x === enemy.x && item.y === enemy.y));
+        keysToDrop.forEach(kind => {
+            updated.push({ id: this.nextDropId++, kind, x: enemy.x, y: enemy.y });
+        });
+        ctx.setItems(updated);
+        ctx.onFloatingText(enemy.x, enemy.y, 'КЛЮЧ ВЫПАЛ!', '#fabd2f', now);
     }
     hitRubble(rubble, ctx, now) {
         const power = Math.max(1, ctx.player.atk + ctx.player.def);
@@ -61,6 +74,12 @@ export class CombatResolver {
     applyArtifactToEnemy(enemy, item, ctx, now) {
         const remaining = ctx.items.filter(it => it.id !== item.id);
         ctx.setItems(remaining);
+        if (item.kind === 'KEY' || item.kind === 'GATE_KEY') {
+            enemy.carriedKeys = [...(enemy.carriedKeys ?? []), item.kind];
+            const label = item.kind === 'KEY' ? 'ВРАГ УКРАЛ КЛЮЧ!' : 'ВРАГ ВЗЯЛ КЛЮЧ ОТ РЕШЁТКИ!';
+            ctx.onFloatingText(enemy.x, enemy.y, label, '#fabd2f', now);
+            return;
+        }
         if (item.kind === 'POTION') {
             const healed = Math.min(enemy.maxHp - enemy.hp, 8);
             enemy.hp += healed;
@@ -81,6 +100,19 @@ export class CombatResolver {
             const healed = Math.min(enemy.maxHp - enemy.hp, 4);
             enemy.hp += healed;
             ctx.onFloatingText(enemy.x, enemy.y, 'ВРАГ +1 ЗАЩ!', '#83a598', now);
+        }
+        else if (item.kind === 'POISON') {
+            const dmg = Math.min(enemy.hp - 1, 3 + ctx.floor);
+            enemy.hp = Math.max(1, enemy.hp - dmg);
+            ctx.onFloatingText(enemy.x, enemy.y, `ВРАГ ОТРАВЛЕН -${dmg}`, '#b8bb26', now);
+        }
+        else if (item.kind === 'CURSED_SWORD') {
+            enemy.atk = Math.max(1, enemy.atk - 1);
+            ctx.onFloatingText(enemy.x, enemy.y, 'ВРАГ ПРОКЛЯТ -1 АТК', '#d3869b', now);
+        }
+        else if (item.kind === 'CURSED_SHIELD') {
+            enemy.def = Math.max(0, enemy.def - 1);
+            ctx.onFloatingText(enemy.x, enemy.y, 'ВРАГ ПРОКЛЯТ -1 ЗАЩ', '#d3869b', now);
         }
     }
     enemyHitCrate(enemy, crate, ctx, now) {
@@ -112,6 +144,14 @@ export class CombatResolver {
     }
     spawnCrateLoot(x, y, ctx) {
         const filtered = ctx.items.filter(item => !(item.x === x && item.y === y));
+        const curseChance = Math.min(0.45, 0.28 + ctx.floor * 0.03);
+        if (Math.random() < curseChance) {
+            const curseRoll = Math.random();
+            const curseKind = curseRoll < 0.4 ? 'POISON' : curseRoll < 0.72 ? 'CURSED_SWORD' : 'CURSED_SHIELD';
+            filtered.push({ id: this.nextDropId++, kind: curseKind, x, y });
+            ctx.setItems(filtered);
+            return;
+        }
         const roll = Math.random();
         const kind = roll < 0.5 ? 'FEAST' : roll < 0.8 ? 'SWORD' : 'SHIELD';
         filtered.push({ id: this.nextDropId++, kind, x, y });
@@ -127,59 +167,80 @@ export class CombatResolver {
         }
     }
     collectItemAt(x, y, ctx, now) {
-        const index = ctx.items.findIndex(item => item.x === x && item.y === y);
-        if (index === -1) {
+        const indices = ctx.items
+            .map((item, idx) => (item.x === x && item.y === y ? idx : -1))
+            .filter(idx => idx !== -1);
+        if (indices.length === 0) {
             return;
         }
-        const item = ctx.items[index];
-        const remaining = [...ctx.items];
-        remaining.splice(index, 1);
-        ctx.setItems(remaining);
-        if (item.kind === 'KEY') {
-            ctx.player.hasKey = true;
-            ctx.addScore(50 * ctx.floor);
-            ctx.onKeyCollected?.();
-            ctx.onFloatingText(x, y, 'КЛЮЧ ОТ ЛЕСТНИЦЫ!', '#fabd2f', now);
-        }
-        else if (item.kind === 'GATE_KEY') {
-            ctx.player.gateKeys += 1;
-            ctx.addScore(25 * ctx.floor);
-            ctx.onGateKeyCollected?.();
-            ctx.onFloatingText(x, y, 'КЛЮЧ ОТ РЕШЁТКИ', '#8ec07c', now);
-        }
-        else if (item.kind === 'POTION') {
-            const potionPower = Math.max(2, 8 - Math.floor((ctx.floor - 1) / 2));
-            const healed = Math.min(ctx.player.maxHp - ctx.player.hp, potionPower);
-            ctx.player.hp += healed;
-            ctx.addScore(15);
-            ctx.onHealCollected?.();
-            ctx.onFloatingText(x, y, healed > 0 ? `+${healed} HP` : 'MAX HP', '#b8bb26', now);
-        }
-        else if (item.kind === 'FEAST') {
-            const maxBonus = ctx.floor <= 3 ? 2 : 0;
-            ctx.player.maxHp += maxBonus;
-            const feastPower = Math.max(3, 12 - (ctx.floor - 1));
-            const healed = Math.min(ctx.player.maxHp - ctx.player.hp, feastPower);
-            ctx.player.hp += healed;
-            ctx.addScore(45);
-            ctx.onHealCollected?.();
-            const text = maxBonus > 0 ? `+${maxBonus} MAX • +${healed} HP` : healed > 0 ? `+${healed} HP` : 'MAX HP';
-            ctx.onFloatingText(x, y, text, '#b8bb26', now);
-        }
-        else if (item.kind === 'SWORD') {
-            ctx.player.atk += 1;
-            ctx.addScore(35);
-            ctx.onSwordCollected?.();
-            ctx.onFloatingText(x, y, '+1 АТК', '#fe8019', now);
-        }
-        else if (item.kind === 'SHIELD') {
-            ctx.player.def += 1;
-            const shieldHeal = ctx.floor <= 4 ? 3 : 1;
-            const healed = Math.min(ctx.player.maxHp - ctx.player.hp, shieldHeal);
-            ctx.player.hp += healed;
-            ctx.addScore(35);
-            ctx.onShieldCollected?.();
-            ctx.onFloatingText(x, y, healed > 0 ? `+1 ЗАЩ • +${healed} HP` : '+1 ЗАЩ', '#83a598', now);
+        const collected = indices.map(idx => ctx.items[idx]);
+        const indexSet = new Set(indices);
+        ctx.setItems(ctx.items.filter((_, idx) => !indexSet.has(idx)));
+        for (const item of collected) {
+            if (item.kind === 'KEY') {
+                ctx.player.hasKey = true;
+                ctx.addScore(50 * ctx.floor);
+                ctx.onKeyCollected?.();
+                ctx.onFloatingText(x, y, 'КЛЮЧ ОТ ЛЕСТНИЦЫ!', '#fabd2f', now);
+            }
+            else if (item.kind === 'GATE_KEY') {
+                ctx.player.gateKeys += 1;
+                ctx.addScore(25 * ctx.floor);
+                ctx.onGateKeyCollected?.();
+                ctx.onFloatingText(x, y, 'КЛЮЧ ОТ РЕШЁТКИ', '#8ec07c', now);
+            }
+            else if (item.kind === 'POTION') {
+                const potionPower = Math.max(2, 8 - Math.floor((ctx.floor - 1) / 2));
+                const healed = Math.min(ctx.player.maxHp - ctx.player.hp, potionPower);
+                ctx.player.hp += healed;
+                ctx.addScore(15);
+                ctx.onHealCollected?.();
+                ctx.onFloatingText(x, y, healed > 0 ? `+${healed} HP` : 'MAX HP', '#b8bb26', now);
+            }
+            else if (item.kind === 'FEAST') {
+                const maxBonus = ctx.floor <= 3 ? 2 : 0;
+                ctx.player.maxHp += maxBonus;
+                const feastPower = Math.max(3, 12 - (ctx.floor - 1));
+                const healed = Math.min(ctx.player.maxHp - ctx.player.hp, feastPower);
+                ctx.player.hp += healed;
+                ctx.addScore(45);
+                ctx.onHealCollected?.();
+                const text = maxBonus > 0 ? `+${maxBonus} MAX • +${healed} HP` : healed > 0 ? `+${healed} HP` : 'MAX HP';
+                ctx.onFloatingText(x, y, text, '#b8bb26', now);
+            }
+            else if (item.kind === 'SWORD') {
+                ctx.player.atk += 1;
+                ctx.addScore(35);
+                ctx.onSwordCollected?.();
+                ctx.onFloatingText(x, y, '+1 АТК', '#fe8019', now);
+            }
+            else if (item.kind === 'SHIELD') {
+                ctx.player.def += 1;
+                const shieldHeal = ctx.floor <= 4 ? 3 : 1;
+                const healed = Math.min(ctx.player.maxHp - ctx.player.hp, shieldHeal);
+                ctx.player.hp += healed;
+                ctx.addScore(35);
+                ctx.onShieldCollected?.();
+                ctx.onFloatingText(x, y, healed > 0 ? `+1 ЗАЩ • +${healed} HP` : '+1 ЗАЩ', '#83a598', now);
+            }
+            else if (item.kind === 'POISON') {
+                const poisonDmg = Math.min(ctx.player.hp - 1, 3 + ctx.floor);
+                ctx.player.hp = Math.max(1, ctx.player.hp - poisonDmg);
+                ctx.onPlayerDamaged?.();
+                ctx.onFloatingText(x, y, `ЯД! -${poisonDmg} HP`, '#b8bb26', now);
+            }
+            else if (item.kind === 'CURSED_SWORD') {
+                const lost = ctx.player.atk > 1 ? 1 : 0;
+                ctx.player.atk = Math.max(1, ctx.player.atk - 1);
+                ctx.onPlayerDamaged?.();
+                ctx.onFloatingText(x, y, lost > 0 ? 'ПРОКЛЯТИЕ: -1 АТК' : 'ПРОКЛЯТЫЙ КЛИНОК', '#fb4934', now);
+            }
+            else if (item.kind === 'CURSED_SHIELD') {
+                const lost = ctx.player.def > 0 ? 1 : 0;
+                ctx.player.def = Math.max(0, ctx.player.def - 1);
+                ctx.onPlayerDamaged?.();
+                ctx.onFloatingText(x, y, lost > 0 ? 'ПРОКЛЯТИЕ: -1 ЗАЩ' : 'РЖАВЫЙ ЩИТ', '#d3869b', now);
+            }
         }
     }
     hitCrate(crate, ctx, now) {
@@ -196,12 +257,6 @@ export class CombatResolver {
         ctx.addScore(bonusScore);
         ctx.onFloatingText(crate.x, crate.y, `ВСКРЫТ! +${bonusScore}`, '#fabd2f', now);
         this.spawnCrateLoot(crate.x, crate.y, ctx);
-    }
-    dropBossLoot(x, y, ctx, now) {
-        const filtered = ctx.items.filter(item => !(item.x === x && item.y === y));
-        filtered.push({ id: this.nextDropId++, kind: 'KEY', x, y });
-        ctx.setItems(filtered);
-        ctx.onFloatingText(x, y, 'КЛЮЧ ВЫПАЛ!', '#fabd2f', now);
     }
 }
 //# sourceMappingURL=CombatResolver.js.map

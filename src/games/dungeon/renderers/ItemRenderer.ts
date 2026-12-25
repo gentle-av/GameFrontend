@@ -28,16 +28,17 @@ export class ItemRenderer {
     ctx.fill();
     ctx.restore();
     ctx.save();
-    if (item.kind === 'POTION') {
+    if (item.kind === 'POTION' || item.kind === 'POISON') {
+      const isPoison = item.kind === 'POISON';
       const grad = ctx.createRadialGradient(cx - radius * 0.3, cy - radius * 0.2, 1, cx, cy, radius);
-      grad.addColorStop(0, '#fe8019');
-      grad.addColorStop(0.55, '#fb4934');
-      grad.addColorStop(1, '#9d0006');
+      grad.addColorStop(0, isPoison ? '#b8bb26' : '#fe8019');
+      grad.addColorStop(0.55, isPoison ? '#79740e' : '#fb4934');
+      grad.addColorStop(1, isPoison ? '#32361a' : '#9d0006');
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.arc(cx, cy + radius * 0.1, radius * 0.86, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#d5c4a1';
+      ctx.fillStyle = isPoison ? '#504945' : '#d5c4a1';
       ctx.fillRect(cx - radius * 0.25, cy - radius * 0.95, radius * 0.5, radius * 0.35);
       ctx.fillStyle = 'rgba(251, 241, 199, 0.75)';
       ctx.beginPath();
@@ -83,22 +84,24 @@ export class ItemRenderer {
       ctx.moveTo(cx + radius * 0.55, cy);
       ctx.lineTo(cx + radius * 0.55, cy + radius * 0.32);
       ctx.stroke();
-    } else if (item.kind === 'SWORD') {
-      ctx.strokeStyle = '#fbf1c7';
+    } else if (item.kind === 'SWORD' || item.kind === 'CURSED_SWORD') {
+      const isCursed = item.kind === 'CURSED_SWORD';
+      ctx.strokeStyle = isCursed ? '#fb4934' : '#fbf1c7';
       ctx.lineWidth = Math.max(2, gridSize * 0.1);
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(cx - radius * 0.65, cy + radius * 0.65);
       ctx.lineTo(cx + radius * 0.72, cy - radius * 0.72);
       ctx.stroke();
-      ctx.strokeStyle = '#fe8019';
+      ctx.strokeStyle = isCursed ? '#b16286' : '#fe8019';
       ctx.beginPath();
       ctx.moveTo(cx - radius * 0.55, cy + radius * 0.05);
       ctx.lineTo(cx - radius * 0.05, cy + radius * 0.55);
       ctx.stroke();
     } else {
-      ctx.fillStyle = '#83a598';
-      ctx.strokeStyle = '#fbf1c7';
+      const isCursed = item.kind === 'CURSED_SHIELD';
+      ctx.fillStyle = isCursed ? '#504945' : '#83a598';
+      ctx.strokeStyle = isCursed ? '#d3869b' : '#fbf1c7';
       ctx.lineWidth = Math.max(1.4, gridSize * 0.07);
       ctx.beginPath();
       ctx.moveTo(cx, cy - radius * 0.85);
