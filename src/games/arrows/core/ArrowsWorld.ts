@@ -24,6 +24,7 @@ export class ArrowsWorld {
   private readonly comboWindowMs: number = 1500;
   private comboMultiplier: number = 1;
   private comboExpiresAt: number = 0;
+  private timerStarted: boolean = false;
 
   constructor() {
     this.rayTracer = new RayTracer();
@@ -65,6 +66,7 @@ export class ArrowsWorld {
     this.gridSize = Math.min(24, this.baseGridSize + Math.floor((this.level - 1) / 2));
     this.lives = this.maxLives;
     this.deathReason = null;
+    this.timerStarted = false;
     const generated = this.generator.generate(this.gridSize, this.level);
     this.arrows = generated.arrows;
     this.portals = generated.portals;
@@ -84,7 +86,7 @@ export class ArrowsWorld {
       this.comboMultiplier = 1;
       this.comboExpiresAt = 0;
     }
-    if (!this.isDead && this.levelTimeLimitMs !== null) {
+    if (!this.isDead && this.levelTimeLimitMs !== null && this.timerStarted) {
       this.levelTimeLeftMs = Math.max(0, this.levelTimeLeftMs - dtMs);
       if (this.levelTimeLeftMs <= 0) {
         this.isDead = true;
@@ -154,6 +156,9 @@ export class ArrowsWorld {
     const target = this.findArrowAt(gridX, gridY);
     if (!target || target.state !== 'IDLE') {
       return 'NONE';
+    }
+    if (this.levelTimeLimitMs !== null && !this.timerStarted) {
+      this.timerStarted = true;
     }
     if (target.mechanic === 'LOCKED') {
       this.comboMultiplier = 1;
