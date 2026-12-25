@@ -149,7 +149,7 @@ export class DungeonWorld {
       this.floorTimeLeftMs = 0;
     }
     this.visibility = this.vision.createHiddenGrid(this.cols, this.rows);
-    this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.visionRadius);
+    this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.player.visionRadius);
     void this.audio?.playFloorMusic(this.floor);
   }
 
@@ -200,7 +200,7 @@ export class DungeonWorld {
       this.turnCount += 1;
       this.addFloatingText(this.player.x, this.player.y, '...', '#a89984', now);
       this.runEnemyTurns(now);
-      this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.visionRadius);
+      this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.player.visionRadius);
       return true;
     }
     const deltaMap: Record<Exclude<DungeonAction, 'WAIT'>, Point> = {
@@ -221,7 +221,7 @@ export class DungeonWorld {
       this.playerLunge = { x: delta.x * 0.45, y: delta.y * 0.45 };
       this.combat.attackEnemy(targetEnemy, this.createCombatContext(), now);
       this.runEnemyTurns(now);
-      this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.visionRadius);
+      this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.player.visionRadius);
       return true;
     }
     const targetCrate = this.crates.find(crate => crate.x === targetX && crate.y === targetY);
@@ -230,7 +230,7 @@ export class DungeonWorld {
       this.playerLunge = { x: delta.x * 0.4, y: delta.y * 0.4 };
       this.combat.hitCrate(targetCrate, this.createCombatContext(), now);
       this.runEnemyTurns(now);
-      this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.visionRadius);
+      this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.player.visionRadius);
       return true;
     }
     const targetRubble = this.rubble.find(r => r.x === targetX && r.y === targetY);
@@ -239,7 +239,7 @@ export class DungeonWorld {
       this.playerLunge = { x: delta.x * 0.4, y: delta.y * 0.4 };
       this.combat.hitRubble(targetRubble, this.createCombatContext(), now);
       this.runEnemyTurns(now);
-      this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.visionRadius);
+      this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.player.visionRadius);
       return true;
     }
     const targetGate = this.gates.find(g => g.x === targetX && g.y === targetY && !g.isOpen);
@@ -250,7 +250,7 @@ export class DungeonWorld {
       }
       this.turnCount += 1;
       this.runEnemyTurns(now);
-      this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.visionRadius);
+      this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.player.visionRadius);
       return true;
     }
     if (!this.isWalkable(targetX, targetY)) {
@@ -263,38 +263,62 @@ export class DungeonWorld {
     this.triggerTrapAt(targetX, targetY, now);
     if (targetX === this.exitPos.x && targetY === this.exitPos.y) {
       if (this.player.hasKey) {
-        this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.visionRadius);
+        this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.player.visionRadius);
         return true;
       }
       this.audio?.playSfx('trying_door', 0.85);
       this.addFloatingText(targetX, targetY, 'НУЖЕН КЛЮЧ', '#fabd2f', now);
     }
     this.runEnemyTurns(now);
-    this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.visionRadius);
+    this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.player.visionRadius);
     return true;
   }
 
   public completeFloorDescent(now: number): void {
     this.score += 120 * this.floor;
     this.floor += 1;
-    const healAmount = Math.max(0, 4 - Math.floor((this.floor - 1) / 2));
+    const baseHeal = Math.max(0, 4 - Math.floor((this.floor - 1) / 2));
+    const knightBonusHeal = this.player.heroClass === 'KNIGHT' ? 2 : 0;
+    const healAmount = baseHeal + knightBonusHeal;
+    const perkLogs: string[] = [];
+    if (this.player.heroClass === 'KNIGHT' && (this.floor - 1) % 3 === 0) {
+      this.player.def += 1;
+      perkLogs.push('+1 ЗАЩ');
+    } else if (this.player.heroClass === 'RANGER' && (this.floor - 1) % 2 === 0) {
+      this.player.visionRadius = Math.min(7.5, Number((this.player.visionRadius + 0.3).toFixed(1)));
+      perkLogs.push('🔦' + this.player.visionRadius);
+    } else if (this.player.heroClass === 'DWARF' && (this.floor - 1) % 2 === 0) {
+      this.player.maxHp += 3;
+      this.player.hp += 3;
+      perkLogs.push('+3 MAX HP');
+    } else if (this.player.heroClass === 'MAGE' && (this.floor - 1) % 3 === 0) {
+      this.player.atk += 1;
+      perkLogs.push('+1 АТК');
+    }
     this.player.hp = Math.min(this.player.maxHp, this.player.hp + healAmount);
     this.buildFloor();
+    const bonusSuffix = perkLogs.length > 0 ? ' • ' + perkLogs.join(', ') : '';
     if (this.floorTimeLimitMs !== null) {
       const sec = Math.round(this.floorTimeLimitMs / 1000);
       this.audio?.playTimedFloorAlarm();
       this.floatingTexts.push({
         x: this.player.x,
         y: this.player.y,
-        text: '⏱ ЭТАЖ ' + this.floor + ' НА ВРЕМЯ • ' + sec + 'С!',
+        text: '⏱ ЭТАЖ ' + this.floor + ' НА ВРЕМЯ • ' + sec + 'С!' + bonusSuffix,
         color: '#fb4934',
         startTime: now,
         durationMs: 1800
       });
       return;
     }
-    const label = healAmount > 0 ? 'ЭТАЖ ' + this.floor + ' (+' + healAmount + ' HP)' : 'ЭТАЖ ' + this.floor;
-    this.addFloatingText(this.player.x, this.player.y, label, '#d3869b', now);
+    const healTag = healAmount > 0 ? ' (+' + healAmount + ' HP)' : '';
+    this.addFloatingText(
+      this.player.x,
+      this.player.y,
+      'ЭТАЖ ' + this.floor + healTag + bonusSuffix,
+      '#d3869b',
+      now
+    );
   }
 
   public isReadyToDescend(): boolean {

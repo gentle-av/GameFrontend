@@ -15,6 +15,7 @@ export class DungeonBoardRenderer {
     tiles: TileType[][],
     visibility: VisibilityState[][],
     playerVisualPos: Point,
+    visionRadius: number,
     exitPos: Point,
     hasKey: boolean,
     palette: FloorPalette,
@@ -42,7 +43,7 @@ export class DungeonBoardRenderer {
       this.drawExitPortal(ctx, exitPos, gridSize, hasKey, phase);
     }
     this.drawWalls(ctx, cols, rows, gridSize, tiles, visibility, tint);
-    this.drawTorchGlow(ctx, width, height, playerVisualPos, gridSize, palette);
+    this.drawTorchGlow(ctx, width, height, playerVisualPos, visionRadius, gridSize, palette);
     this.drawFogOverlay(ctx, cols, rows, gridSize, visibility);
     const maxDim = Math.max(width, height);
     const vignette = ctx.createRadialGradient(
@@ -234,6 +235,7 @@ export class DungeonBoardRenderer {
     width: number,
     height: number,
     playerVisualPos: Point,
+    visionRadius: number,
     gridSize: number,
     palette: FloorPalette
   ): void {
@@ -241,7 +243,14 @@ export class DungeonBoardRenderer {
     const cx = playerVisualPos.x * gridSize + half;
     const cy = playerVisualPos.y * gridSize + half;
     const torch = ColorUtils.hexToRgb(palette.torch);
-    const glow = ctx.createRadialGradient(cx, cy, gridSize * 0.3, cx, cy, gridSize * 4.7);
+    const glow = ctx.createRadialGradient(
+      cx,
+      cy,
+      gridSize * 0.3,
+      cx,
+      cy,
+      gridSize * (visionRadius + 0.1)
+    );
     glow.addColorStop(0, ColorUtils.rgba(torch, 0.16));
     glow.addColorStop(0.55, ColorUtils.rgba(torch, 0.06));
     glow.addColorStop(1, 'rgba(29, 32, 33, 0)');

@@ -4,7 +4,7 @@ export class DungeonBoardRenderer {
         this.baseDark = { r: 29, g: 32, b: 33 };
         this.baseLight = { r: 36, g: 39, b: 40 };
     }
-    render(ctx, width, height, cols, rows, gridSize, tiles, visibility, playerVisualPos, exitPos, hasKey, palette, phase) {
+    render(ctx, width, height, cols, rows, gridSize, tiles, visibility, playerVisualPos, visionRadius, exitPos, hasKey, palette, phase) {
         ctx.fillStyle = '#141617';
         ctx.fillRect(0, 0, width, height);
         const tint = ColorUtils.hexToRgb(palette.tint);
@@ -27,7 +27,7 @@ export class DungeonBoardRenderer {
             this.drawExitPortal(ctx, exitPos, gridSize, hasKey, phase);
         }
         this.drawWalls(ctx, cols, rows, gridSize, tiles, visibility, tint);
-        this.drawTorchGlow(ctx, width, height, playerVisualPos, gridSize, palette);
+        this.drawTorchGlow(ctx, width, height, playerVisualPos, visionRadius, gridSize, palette);
         this.drawFogOverlay(ctx, cols, rows, gridSize, visibility);
         const maxDim = Math.max(width, height);
         const vignette = ctx.createRadialGradient(width / 2, height / 2, maxDim * 0.28, width / 2, height / 2, maxDim * 0.65);
@@ -168,12 +168,12 @@ export class DungeonBoardRenderer {
         }
         ctx.restore();
     }
-    drawTorchGlow(ctx, width, height, playerVisualPos, gridSize, palette) {
+    drawTorchGlow(ctx, width, height, playerVisualPos, visionRadius, gridSize, palette) {
         const half = gridSize / 2;
         const cx = playerVisualPos.x * gridSize + half;
         const cy = playerVisualPos.y * gridSize + half;
         const torch = ColorUtils.hexToRgb(palette.torch);
-        const glow = ctx.createRadialGradient(cx, cy, gridSize * 0.3, cx, cy, gridSize * 4.7);
+        const glow = ctx.createRadialGradient(cx, cy, gridSize * 0.3, cx, cy, gridSize * (visionRadius + 0.1));
         glow.addColorStop(0, ColorUtils.rgba(torch, 0.16));
         glow.addColorStop(0.55, ColorUtils.rgba(torch, 0.06));
         glow.addColorStop(1, 'rgba(29, 32, 33, 0)');

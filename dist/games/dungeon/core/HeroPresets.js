@@ -7,7 +7,7 @@ export const HERO_PRESETS = [
         atk: 4,
         def: 2,
         visionRadius: 4.6,
-        perk: 'Усиленный щит на старте (+1 ЗАЩ)'
+        perk: 'Закалка: +1 ЗАЩ каждые 3 эт. и +2 HP при спуске'
     },
     {
         id: 'RANGER',
@@ -17,7 +17,7 @@ export const HERO_PRESETS = [
         atk: 5,
         def: 1,
         visionRadius: 5.8,
-        perk: 'Яркий факел (обзор 5.8) и высокая атака'
+        perk: 'Зоркость: +0.3 к обзору каждые 2 эт., +2 урона по целым врагам'
     },
     {
         id: 'DWARF',
@@ -27,7 +27,7 @@ export const HERO_PRESETS = [
         atk: 5,
         def: 1,
         visionRadius: 4.3,
-        perk: 'Запас здоровья 25 HP и тяжёлая секира'
+        perk: 'Каменная кровь: +3 макс. HP каждые 2 эт., ×2 урон по завалам и ларькам'
     },
     {
         id: 'MAGE',
@@ -37,7 +37,7 @@ export const HERO_PRESETS = [
         atk: 6,
         def: 1,
         visionRadius: 5.2,
-        perk: 'Мощный удар посохом (⚔6) и широкий обзор'
+        perk: 'Аркана: +1 АТК каждые 3 эт. и +1 HP к эффекту зелий'
     }
 ];
 export function getHeroPreset(id) {

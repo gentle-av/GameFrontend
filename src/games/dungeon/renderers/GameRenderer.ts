@@ -123,7 +123,8 @@ export class GameRenderer {
     };
     const camera = this.getCameraTransform(playerVisualPos);
     const visibility = world.getVisibility();
-    const playerPower = player.atk + player.def;
+    const basePower = player.atk + player.def;
+    const playerPower = player.heroClass === 'DWARF' ? basePower * 2 : basePower;
     const hasGateKey = player.gateKeys > 0;
     this.ctx.save();
     this.ctx.fillStyle = '#141617';
@@ -147,6 +148,7 @@ export class GameRenderer {
       world.getTiles(),
       visibility,
       playerVisualPos,
+      player.visionRadius,
       world.getExitPos(),
       player.hasKey,
       world.getPalette(),

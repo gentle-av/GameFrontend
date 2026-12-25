@@ -117,6 +117,7 @@ export class DungeonModule extends BaseGameModule {
         tiles,
         vis,
         { x: 2, y: 3 },
+        4.6,
         { x: 4, y: 1 },
         true,
         { tint: '#fe8019', torch: '#fabd2f', accent: '#fbf1c7' },
@@ -415,37 +416,38 @@ export class DungeonModule extends BaseGameModule {
     const drawItem = (ctx: CanvasRenderingContext2D, size: number, kind: ItemKind): void => {
       itemRenderer.render(ctx, { id: 1, kind, x: 0, y: 0 }, size, 1.2);
     };
+    const heroEntries: HelpEntry[] = HERO_PRESETS.map((preset, index) => ({
+      section: index === 0 ? 'Герои на выбор (управление: H J K L • смена: 🧙)' : undefined,
+      name: `${preset.name} • ${preset.role}`,
+      stats: `❤ ${preset.hp} • ⚔ ${preset.atk} • 🛡 ${preset.def} • 🔦 ${preset.visionRadius}`,
+      description: preset.perk,
+      render: (ctx, size) => {
+        playerRenderer.render(
+          ctx,
+          {
+            x: 0,
+            y: 0,
+            prevX: 0,
+            prevY: 0,
+            hp: preset.hp,
+            maxHp: preset.hp,
+            atk: preset.atk,
+            def: preset.def,
+            visionRadius: preset.visionRadius,
+            heroClass: preset.id,
+            hasKey: false,
+            gateKeys: 0,
+            facingX: 1
+          },
+          { x: 0, y: 0 },
+          size,
+          1.2,
+          0
+        );
+      }
+    }));
     return [
-      {
-        section: 'Герои на выбор',
-        name: '4 класса искателей',
-        stats: 'Рыцарь • Следопыт • Дварф • Боевой маг • H J K L',
-        description: 'У каждого героя свои стартовые здоровье, атака, защита и радиус света факела. Сменить героя можно кнопкой 🧙 вверху.',
-        render: (ctx, size) => {
-          playerRenderer.render(
-            ctx,
-            {
-              x: 0,
-              y: 0,
-              prevX: 0,
-              prevY: 0,
-              hp: 20,
-              maxHp: 20,
-              atk: 4,
-              def: 2,
-              visionRadius: 4.6,
-              heroClass: 'KNIGHT',
-              hasKey: false,
-              gateKeys: 0,
-              facingX: 1
-            },
-            { x: 0, y: 0 },
-            size,
-            1.2,
-            0
-          );
-        }
-      },
+      ...heroEntries,
       {
         section: 'Противники (базовые статы и рост каждые 3 этажа)',
         name: 'Слизень',

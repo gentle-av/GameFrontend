@@ -3,10 +3,13 @@ export class CombatResolver {
         this.nextDropId = 10000;
     }
     attackEnemy(enemy, ctx, now) {
-        const damage = Math.max(1, ctx.player.atk - enemy.def);
+        const isAmbush = ctx.player.heroClass === 'RANGER' && enemy.hp === enemy.maxHp;
+        const bonusAtk = isAmbush ? 2 : 0;
+        const damage = Math.max(1, ctx.player.atk + bonusAtk - enemy.def);
         enemy.hp -= damage;
         ctx.onEnemyHit?.(enemy.kind);
-        ctx.onFloatingText(enemy.x, enemy.y, '-' + damage, '#fabd2f', now);
+        const dmgLabel = isAmbush ? `-${damage} (ЗАСАДА!)` : '-' + damage;
+        ctx.onFloatingText(enemy.x, enemy.y, dmgLabel, isAmbush ? '#fe8019' : '#fabd2f', now);
         if (enemy.hp <= 0) {
             ctx.addScore(enemy.scoreValue);
             ctx.setEnemies(ctx.enemies.filter(item => item.id !== enemy.id));
@@ -34,7 +37,8 @@ export class CombatResolver {
         ctx.onFloatingText(enemy.x, enemy.y, 'КЛЮЧ ВЫПАЛ!', '#fabd2f', now);
     }
     hitRubble(rubble, ctx, now) {
-        const power = Math.max(1, ctx.player.atk + ctx.player.def);
+        const basePower = Math.max(1, ctx.player.atk + ctx.player.def);
+        const power = ctx.player.heroClass === 'DWARF' ? basePower * 2 : basePower;
         rubble.hp = Math.max(0, rubble.hp - power);
         if (rubble.hp > 0) {
             ctx.onRubbleHit?.();
@@ -173,6 +177,7 @@ export class CombatResolver {
         const collected = indices.map(idx => ctx.items[idx]);
         const indexSet = new Set(indices);
         ctx.setItems(ctx.items.filter((_, idx) => !indexSet.has(idx)));
+        const mageHealBonus = ctx.player.heroClass === 'MAGE' ? 1 : 0;
         for (const item of collected) {
             if (item.kind === 'KEY') {
                 ctx.player.hasKey = true;
@@ -187,7 +192,7 @@ export class CombatResolver {
                 ctx.onFloatingText(x, y, 'КЛЮЧ ОТ РЕШЁТКИ', '#8ec07c', now);
             }
             else if (item.kind === 'POTION') {
-                const potionPower = Math.max(2, 8 - Math.floor((ctx.floor - 1) / 2));
+                const potionPower = Math.max(2, 8 - Math.floor((ctx.floor - 1) / 2)) + mageHealBonus;
                 const healed = Math.min(ctx.player.maxHp - ctx.player.hp, potionPower);
                 ctx.player.hp += healed;
                 ctx.addScore(15);
@@ -197,7 +202,7 @@ export class CombatResolver {
             else if (item.kind === 'FEAST') {
                 const maxBonus = ctx.floor <= 3 ? 2 : 0;
                 ctx.player.maxHp += maxBonus;
-                const feastPower = Math.max(3, 12 - (ctx.floor - 1));
+                const feastPower = Math.max(3, 12 - (ctx.floor - 1)) + mageHealBonus;
                 const healed = Math.min(ctx.player.maxHp - ctx.player.hp, feastPower);
                 ctx.player.hp += healed;
                 ctx.addScore(45);
@@ -257,7 +262,8 @@ export class CombatResolver {
         }
     }
     hitCrate(crate, ctx, now) {
-        const power = Math.max(1, ctx.player.atk + ctx.player.def);
+        const basePower = Math.max(1, ctx.player.atk + ctx.player.def);
+        const power = ctx.player.heroClass === 'DWARF' ? basePower * 2 : basePower;
         crate.hp = Math.max(0, crate.hp - power);
         if (crate.hp > 0) {
             ctx.onCrateHit?.();
