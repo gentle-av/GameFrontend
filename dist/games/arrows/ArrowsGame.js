@@ -2,7 +2,7 @@ import { ArrowsWorld } from './core/ArrowsWorld.js';
 import { InputController } from './input/InputController.js';
 import { ArrowsGameRenderer } from './renderers/ArrowsGameRenderer.js';
 export class ArrowsGame {
-    constructor(canvas, hudElement, timerBoxElement, timerElement, comboBadgeElement, comboTextElement, comboBarElement, livesElement, levelElement, scoreElement, bestScoreElement, restartButton, initialBestScore = 0, onGameOver, onLevelStart) {
+    constructor(canvas, hudElement, timerBoxElement, timerElement, livesElement, levelElement, scoreElement, bestScoreElement, restartButton, initialBestScore = 0, onGameOver, onLevelStart) {
         this.bestScore = 0;
         this.inputController = null;
         this.rafId = null;
@@ -16,9 +16,6 @@ export class ArrowsGame {
         this.hudElement = hudElement;
         this.timerBoxElement = timerBoxElement;
         this.timerElement = timerElement;
-        this.comboBadgeElement = comboBadgeElement;
-        this.comboTextElement = comboTextElement;
-        this.comboBarElement = comboBarElement;
         this.livesElement = livesElement;
         this.levelElement = levelElement;
         this.scoreElement = scoreElement;
@@ -65,6 +62,7 @@ export class ArrowsGame {
     }
     start() {
         this.isPaused = false;
+        this.pauseStartedAt = 0;
         this.world.reset();
         this.deathStartTime = 0;
         this.restartButton.classList.add('hidden');
@@ -92,10 +90,10 @@ export class ArrowsGame {
                 }
                 this.restartButton.classList.remove('hidden');
                 this.onGameOverCallback?.(this.world.getScore(), this.world.getLevel(), this.world.getClearedCount());
-                this.updateHud(now);
+                this.updateHud();
             }
             else if (status.leveledUp) {
-                this.updateHud(now);
+                this.updateHud();
                 this.onLevelStartCallback?.(false);
             }
             else if (this.world.isTimedLevel()) {
@@ -104,7 +102,6 @@ export class ArrowsGame {
                     this.updateTimerDisplay();
                 }
             }
-            this.updateComboDisplay(now);
         }
         const deathProgress = this.world.isGameOver() && this.deathStartTime > 0
             ? Math.min(1, (now - this.deathStartTime) / this.deathDurationMs)
@@ -150,7 +147,7 @@ export class ArrowsGame {
         void this.canvas.offsetWidth;
         this.canvas.classList.add('arrows-canvas-error');
     }
-    updateHud(now = performance.now()) {
+    updateHud() {
         const currentScore = this.world.getScore();
         if (currentScore > this.bestScore) {
             this.bestScore = currentScore;
@@ -171,21 +168,6 @@ export class ArrowsGame {
             this.lastShownSecond = -1;
             this.timerBoxElement.classList.remove('arrows-stat-timer-urgent');
         }
-        this.updateComboDisplay(now);
-    }
-    updateComboDisplay(now) {
-        if (this.world.isGameOver()) {
-            this.comboBadgeElement.classList.add('hidden');
-            return;
-        }
-        const combo = this.world.getComboInfo(now);
-        if (combo.multiplier <= 1 || combo.remainingMs <= 0) {
-            this.comboBadgeElement.classList.add('hidden');
-            return;
-        }
-        this.comboBadgeElement.classList.remove('hidden');
-        this.comboTextElement.textContent = `🔥 Комбо ×${combo.multiplier} • ${(combo.remainingMs / 1000).toFixed(1)}с`;
-        this.comboBarElement.style.transform = `scaleX(${Math.min(1, Math.max(0, combo.remainingMs / combo.windowMs))})`;
     }
     updateTimerDisplay() {
         const sec = this.world.getTimeLeftSeconds();

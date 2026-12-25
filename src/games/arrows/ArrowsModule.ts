@@ -102,12 +102,6 @@ export class ArrowsModule extends BaseGameModule {
     const scoreEl = this.createStatBox(hud, 'Счёт').value;
     const bestEl = this.createStatBox(hud, 'Рекорд').value;
     bestEl.textContent = initialBest.toString();
-    const comboBadge = document.createElement('div');
-    comboBadge.className = 'arrows-combo-badge hidden';
-    const comboText = document.createElement('span');
-    const comboBar = document.createElement('span');
-    comboBar.className = 'arrows-combo-bar';
-    comboBadge.append(comboText, comboBar);
     const gameArea = document.createElement('div');
     gameArea.className = 'arrows-game-area';
     const canvas = document.createElement('canvas');
@@ -117,7 +111,7 @@ export class ArrowsModule extends BaseGameModule {
     restartBtn.type = 'button';
     restartBtn.className = 'arrows-restart-btn hidden';
     restartBtn.textContent = 'Играть снова';
-    app.append(hud, comboBadge, gameArea, restartBtn);
+    app.append(hud, gameArea, restartBtn);
     container.appendChild(app);
     this.music = this.createMusicPlayer();
     this.music.init();
@@ -126,9 +120,6 @@ export class ArrowsModule extends BaseGameModule {
       hud,
       timerStat.box,
       timerStat.value,
-      comboBadge,
-      comboText,
-      comboBar,
       livesEl,
       levelEl,
       scoreEl,
