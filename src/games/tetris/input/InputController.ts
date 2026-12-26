@@ -6,6 +6,7 @@ export type TetrisAction =
   | 'HARD_DROP'
   | 'ROTATE_CW'
   | 'ROTATE_CCW'
+  | 'HOLD'
   | 'PAUSE'
   | 'RESTART';
 
@@ -95,9 +96,13 @@ export class InputController {
       code === 'KeyZ' ||
       code === 'KeyU' ||
       code === 'ControlLeft' ||
+      code === 'KeyC' ||
+      code === 'ShiftLeft' ||
+      code === 'ShiftRight' ||
       code === 'Space' ||
       code === 'Enter' ||
-      code === 'KeyP'
+      code === 'KeyP' ||
+      code === 'KeyR'
     ) {
       e.preventDefault();
     }
@@ -136,6 +141,13 @@ export class InputController {
       case 'ControlLeft':
         if (!e.repeat) {
           this.onAction('ROTATE_CCW');
+        }
+        break;
+      case 'KeyC':
+      case 'ShiftLeft':
+      case 'ShiftRight':
+        if (!e.repeat) {
+          this.onAction('HOLD');
         }
         break;
       case 'Enter':

@@ -37,10 +37,17 @@ export class TetrisGame {
   private isPaused: boolean = false;
   private onGameOverCallback?: (score: number, level: number, lines: number) => void;
   private onLevelStartCallback?: (isNewRun: boolean) => void;
+  private lastFrameTime: number = 0;
+  private holdType: TetrominoType | null = null;
+  private canHold: boolean = true;
+  private externalPaused: boolean = false;
+  private userPaused: boolean = false;
+  private onPauseChangeCallback?: (paused: boolean) => void;
 
   constructor(
     canvas: HTMLCanvasElement,
     nextCanvas: HTMLCanvasElement,
+    holdCanvas: HTMLCanvasElement,
     scoreElement: HTMLElement,
     bestScoreElement: HTMLElement,
     levelElement: HTMLElement,
@@ -48,7 +55,8 @@ export class TetrisGame {
     restartButton: HTMLButtonElement,
     initialBestScore: number = 0,
     onGameOver?: (score: number, level: number, lines: number) => void,
-    onLevelStart?: (isNewRun: boolean) => void
+    onLevelStart?: (isNewRun: boolean) => void,
+    onPauseChange?: (paused: boolean) => void
   ) {
     this.scoreElement = scoreElement;
     this.bestScoreElement = bestScoreElement;
@@ -58,9 +66,10 @@ export class TetrisGame {
     this.bestScore = initialBestScore;
     this.onGameOverCallback = onGameOver;
     this.onLevelStartCallback = onLevelStart;
+    this.onPauseChangeCallback = onPauseChange;
     this.board = new Board();
     this.levelManager = new LevelManager();
-    this.renderer = new GameRenderer(canvas, nextCanvas);
+    this.renderer = new GameRenderer(canvas, nextCanvas, holdCanvas);
     this.inputController = new InputController(action => this.handleAction(action), canvas);
     this.restartButton.addEventListener('click', () => this.start());
   }
@@ -71,17 +80,33 @@ export class TetrisGame {
   }
 
   public setPaused(paused: boolean): void {
-    if (this.isPaused === paused) {
+    if (this.externalPaused === paused) {
       return;
     }
-    this.isPaused = paused;
-    if (!paused && !this.isGameOver) {
-      this.lastDropTime = performance.now();
+    const wasPaused = this.isPaused;
+    this.externalPaused = paused;
+    this.syncPauseState(wasPaused);
+  }
+
+  private syncPauseState(wasPaused: boolean): void {
+    const nextPaused = this.externalPaused || this.userPaused;
+    if (wasPaused === nextPaused) {
+      return;
+    }
+    this.isPaused = nextPaused;
+    if (nextPaused) {
+      this.inputController?.resetState();
+      return;
+    }
+    if (!this.isGameOver) {
+      const now = performance.now();
+      this.lastDropTime = now;
+      this.lastFrameTime = now;
       if (this.lockDelayStart !== null) {
-        this.lockDelayStart = performance.now();
+        this.lockDelayStart = now;
       }
       if (this.clearingLines.length > 0) {
-        this.clearStartTime = performance.now();
+        this.clearStartTime = now;
       }
     }
   }
@@ -95,10 +120,15 @@ export class TetrisGame {
   }
 
   public start(): void {
+    this.externalPaused = false;
+    this.userPaused = false;
     this.isPaused = false;
+    this.inputController?.resetState();
     this.board.reset();
     this.levelManager.reset();
     this.score = 0;
+    this.holdType = null;
+    this.canHold = true;
     this.softDropping = false;
     this.lockDelayStart = null;
     this.visualRotationOffset = 0;
@@ -110,6 +140,7 @@ export class TetrisGame {
     this.nextType = this.levelManager.nextPieceType();
     this.spawnNextPiece();
     this.updateHud();
+    this.onPauseChangeCallback?.(false);
     this.onLevelStartCallback?.(true);
     this.startLoop();
   }
@@ -118,11 +149,15 @@ export class TetrisGame {
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
     }
-    this.lastDropTime = performance.now();
-    this.rafId = requestAnimationFrame(now => this.frame(now));
+    const now = performance.now();
+    this.lastDropTime = now;
+    this.lastFrameTime = now;
+    this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
   }
 
   private frame(now: number): void {
+    const dt = this.lastFrameTime > 0 ? Math.min(0.1, (now - this.lastFrameTime) / 1000) : 0;
+    this.lastFrameTime = now;
     const phase = now / 1000;
     if (this.isGameOver) {
       const deathProgress = Math.min(1, (now - this.deathStartTime) / this.deathDurationMs);
@@ -130,6 +165,8 @@ export class TetrisGame {
         this.board,
         null,
         this.nextType,
+        this.holdType,
+        false,
         0,
         0,
         phase,
@@ -137,7 +174,8 @@ export class TetrisGame {
         this.score,
         [],
         0,
-        deathProgress
+        deathProgress,
+        false
       );
       if (deathProgress < 1) {
         this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
@@ -147,15 +185,34 @@ export class TetrisGame {
       return;
     }
     if (this.isPaused) {
+      this.renderer.render(
+        this.board,
+        this.activePiece,
+        this.nextType,
+        this.holdType,
+        !this.canHold,
+        0,
+        this.visualRotationOffset,
+        phase,
+        this.levelManager.getLevel(),
+        this.score,
+        this.clearingLines,
+        0,
+        0,
+        this.userPaused
+      );
       this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
       return;
     }
+    this.inputController?.update(dt);
     if (this.clearingLines.length > 0) {
       const clearProgress = Math.min(1, (now - this.clearStartTime) / this.clearDurationMs);
       this.renderer.render(
         this.board,
         null,
         this.nextType,
+        this.holdType,
+        !this.canHold,
         0,
         0,
         phase,
@@ -163,7 +220,8 @@ export class TetrisGame {
         this.score,
         this.clearingLines,
         clearProgress,
-        0
+        0,
+        false
       );
       if (clearProgress >= 1) {
         this.finishLineClear(now);
@@ -184,6 +242,8 @@ export class TetrisGame {
       this.board,
       this.activePiece,
       this.nextType,
+      this.holdType,
+      !this.canHold,
       fallProgress,
       this.visualRotationOffset,
       phase,
@@ -191,9 +251,25 @@ export class TetrisGame {
       this.score,
       [],
       0,
-      0
+      0,
+      false
     );
     this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
+  }
+
+  private spawnPieceOfType(type: TetrominoType): boolean {
+    const piece = new Tetromino(type, 3, -1);
+    if (!this.board.isValidPosition(piece, 0, 1)) {
+      this.endGame();
+      return false;
+    }
+    piece.y = 0;
+    this.activePiece = piece;
+    this.lockDelayStart = null;
+    this.visualRotationOffset = 0;
+    this.rotationAnimFrom = 0;
+    this.lastDropTime = performance.now();
+    return true;
   }
 
   private lastTickTimeFix(now: number, elapsed: number, interval: number): void {
@@ -263,20 +339,46 @@ export class TetrisGame {
   }
 
   private spawnNextPiece(): void {
-    const piece = new Tetromino(this.nextType, 3, -1);
-    if (!this.board.isValidPosition(piece, 0, 1)) {
-      this.endGame();
+    const incoming = this.nextType;
+    this.nextType = this.levelManager.nextPieceType();
+    this.canHold = true;
+    this.spawnPieceOfType(incoming);
+  }
+
+  private holdActivePiece(): void {
+    if (!this.activePiece || !this.canHold) {
       return;
     }
-    piece.y = 0;
-    this.activePiece = piece;
-    this.visualRotationOffset = 0;
-    this.rotationAnimFrom = 0;
-    this.nextType = this.levelManager.nextPieceType();
-    this.lastDropTime = performance.now();
+    const currentType = this.activePiece.type;
+    const savedType = this.holdType;
+    this.holdType = currentType;
+    this.canHold = false;
+    if (savedType === null) {
+      const incoming = this.nextType;
+      this.nextType = this.levelManager.nextPieceType();
+      this.spawnPieceOfType(incoming);
+    } else {
+      this.spawnPieceOfType(savedType);
+    }
   }
 
   private handleAction(action: TetrisAction): void {
+    if (this.externalPaused) {
+      return;
+    }
+    if (action === 'RESTART') {
+      this.start();
+      return;
+    }
+    if (action === 'PAUSE') {
+      if (!this.isGameOver) {
+        const wasPaused = this.isPaused;
+        this.userPaused = !this.userPaused;
+        this.syncPauseState(wasPaused);
+        this.onPauseChangeCallback?.(this.userPaused);
+      }
+      return;
+    }
     if (this.isPaused) {
       return;
     }
@@ -303,6 +405,8 @@ export class TetrisGame {
       this.tryRotate(1);
     } else if (action === 'ROTATE_CCW') {
       this.tryRotate(-1);
+    } else if (action === 'HOLD') {
+      this.holdActivePiece();
     } else if (action === 'SOFT_DROP_START') {
       this.softDropping = true;
     } else if (action === 'SOFT_DROP_END') {

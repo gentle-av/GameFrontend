@@ -102,3 +102,15 @@
     width: auto;
   }
 }
+
+.tetris-hold-canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  height: auto;
+  transition: opacity 0.15s ease;
+}
+
+.tetris-hold-canvas.is-locked {
+  opacity: 0.42;
+}

@@ -11,6 +11,7 @@ export class ChessMatchLifecycle {
         this.ctx.clearTransient(false);
         this.ctx.tracker.detach();
         this.ctx.scorer.reset();
+        this.ctx.setGameOverBanner(null);
         this.ctx.setCurrentLevel(PUZZLE_TRAINING_LEVEL);
         this.ctx.setPalette(pickRandomChessPalette(this.ctx.getPalette().id));
         this.ctx.setFinished(false);
@@ -22,6 +23,7 @@ export class ChessMatchLifecycle {
         this.ctx.puzzleRunner.stop();
         this.ctx.clearTransient(false);
         this.ctx.tracker.detach();
+        this.ctx.setGameOverBanner(null);
         const attached = this.ctx.pvpRunner.attach(match, myUserId);
         this.ctx.setCurrentLevel(PVP_ONLINE_LEVEL);
         this.ctx.setPalette(pickRandomChessPalette(this.ctx.getPalette().id));
@@ -62,6 +64,7 @@ export class ChessMatchLifecycle {
         this.ctx.puzzleRunner.stop();
         this.ctx.pvpRunner.clear();
         this.ctx.clearTransient(false);
+        this.ctx.setGameOverBanner(null);
         this.ctx.setCurrentLevel(selectedLevel);
         this.ctx.setPalette(pickRandomChessPalette(this.ctx.getPalette().id));
         this.ctx.rules.reset();
@@ -94,6 +97,7 @@ export class ChessMatchLifecycle {
         this.ctx.puzzleRunner.stop();
         this.ctx.pvpRunner.clear();
         this.ctx.clearTransient(false);
+        this.ctx.setGameOverBanner(null);
         this.ctx.setPalette(pickRandomChessPalette(this.ctx.getPalette().id));
         this.ctx.animator.reset();
         const playerColor = session.player_color === 'b' ? 'b' : 'w';
@@ -172,6 +176,7 @@ export class ChessMatchLifecycle {
         this.ctx.clearTransient(false);
         this.ctx.tracker.detach();
         this.ctx.scorer.reset();
+        this.ctx.setGameOverBanner(null);
         this.ctx.setCurrentLevel(item.level === TWO_PLAYERS_LEVEL
             ? TWO_PLAYERS_LEVEL
             : Math.min(MAX_CHESS_LEVEL, Math.max(1, item.level)));

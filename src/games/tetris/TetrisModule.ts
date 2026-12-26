@@ -76,6 +76,29 @@ export class TetrisModule extends BaseGameModule {
     container.appendChild(canvas);
   }
 
+  public unmount(): void {
+    if (this.game) {
+      this.game.destroy();
+      this.game = null;
+    }
+    super.unmount();
+    this.helpModal = null;
+  }
+
+  private createStatRow(parent: HTMLElement, label: string): HTMLElement {
+    const row = document.createElement('div');
+    row.className = 'tetris-stat-row';
+    const title = document.createElement('span');
+    title.className = 'tetris-panel-label';
+    title.textContent = label;
+    const value = document.createElement('strong');
+    value.className = 'tetris-stat-value';
+    value.textContent = '0';
+    row.append(title, value);
+    parent.appendChild(row);
+    return value;
+  }
+
   public mount(container: HTMLElement, context?: GameRuntimeContext): void {
     const initialBest = context?.stats?.user.best_score ?? 0;
     const app = document.createElement('div');
@@ -86,6 +109,14 @@ export class TetrisModule extends BaseGameModule {
     canvas.className = 'tetris-canvas';
     const side = document.createElement('aside');
     side.className = 'tetris-side';
+    const holdBox = document.createElement('div');
+    holdBox.className = 'tetris-panel';
+    const holdTitle = document.createElement('span');
+    holdTitle.className = 'tetris-panel-label';
+    holdTitle.textContent = 'Карман';
+    const holdCanvas = document.createElement('canvas');
+    holdCanvas.className = 'tetris-hold-canvas';
+    holdBox.append(holdTitle, holdCanvas);
     const nextBox = document.createElement('div');
     nextBox.className = 'tetris-panel';
     const nextTitle = document.createElement('span');
@@ -101,7 +132,7 @@ export class TetrisModule extends BaseGameModule {
     bestEl.textContent = initialBest.toString();
     const levelEl = this.createStatRow(statsBox, 'Уровень');
     const linesEl = this.createStatRow(statsBox, 'Линии');
-    side.append(nextBox, statsBox);
+    side.append(holdBox, nextBox, statsBox);
     layout.append(canvas, side);
     const restartBtn = document.createElement('button');
     restartBtn.type = 'button';
@@ -114,6 +145,7 @@ export class TetrisModule extends BaseGameModule {
     this.game = new TetrisGame(
       canvas,
       nextCanvas,
+      holdCanvas,
       scoreEl,
       bestEl,
       levelEl,
@@ -135,6 +167,11 @@ export class TetrisModule extends BaseGameModule {
           this.music?.resetHistory();
         }
         void this.music?.playNextTrack(1.0);
+      },
+      paused => {
+        if (!this.helpModal?.isOpen()) {
+          this.music?.setPaused(paused);
+        }
       }
     );
     const muteBtn = createMusicMuteButton(this.music);
@@ -161,29 +198,6 @@ export class TetrisModule extends BaseGameModule {
       extraActions.append(muteBtn, infoBtn);
     }
     this.game.start();
-  }
-
-  public unmount(): void {
-    if (this.game) {
-      this.game.destroy();
-      this.game = null;
-    }
-    super.unmount();
-    this.helpModal = null;
-  }
-
-  private createStatRow(parent: HTMLElement, label: string): HTMLElement {
-    const row = document.createElement('div');
-    row.className = 'tetris-stat-row';
-    const title = document.createElement('span');
-    title.className = 'tetris-panel-label';
-    title.textContent = label;
-    const value = document.createElement('strong');
-    value.className = 'tetris-stat-value';
-    value.textContent = '0';
-    row.append(title, value);
-    parent.appendChild(row);
-    return value;
   }
 
   private createHelpEntries(): HelpEntry[] {
@@ -217,6 +231,11 @@ export class TetrisModule extends BaseGameModule {
         name: 'Ускорение и мгновенный сброс',
         stats: 'J — мягкий спуск • Enter — сброс',
         description: 'Удержание J ускоряет падение (+1 очко за клетку). Enter мгновенно опускает фигуру вниз (+2 очка за клетку), а после окончания игры запускает новую партию.'
+      },
+      {
+        name: 'Карман (Hold), пауза и рестарт',
+        stats: 'C / Shift — карман • P — пауза • R — новая игра',
+        description: 'C или Shift откладывает текущую фигуру в слот «Карман» или меняет её с уже сохранённой (повторный обмен доступен после фиксации фигуры). P ставит игру на паузу, R запускает новую партию.'
       },
       {
         section: 'Жесты на сенсорном экране',

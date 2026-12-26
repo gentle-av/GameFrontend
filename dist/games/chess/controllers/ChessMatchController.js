@@ -98,6 +98,9 @@ export class ChessMatchController {
             setLastMove: m => {
                 this.lastMove = m;
             },
+            setGameOverBanner: banner => {
+                this.gameOverBanner = banner;
+            },
             isFinished: () => this.finished,
             setFinished: f => {
                 this.finished = f;

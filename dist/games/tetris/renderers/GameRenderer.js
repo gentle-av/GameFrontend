@@ -5,7 +5,7 @@ import { LineClearRenderer } from './LineClearRenderer.js';
 import { NextPieceRenderer } from './NextPieceRenderer.js';
 import { PieceRenderer } from './PieceRenderer.js';
 export class GameRenderer {
-    constructor(canvas, nextCanvas) {
+    constructor(canvas, nextCanvas, holdCanvas) {
         this.cols = 10;
         this.rows = 20;
         this.cellSize = 28;
@@ -13,13 +13,16 @@ export class GameRenderer {
         this.dropImpactBlocks = [];
         this.canvas = canvas;
         this.nextCanvas = nextCanvas;
+        this.holdCanvas = holdCanvas;
         const ctx = canvas.getContext('2d');
         const nextCtx = nextCanvas.getContext('2d');
-        if (!ctx || !nextCtx) {
+        const holdCtx = holdCanvas.getContext('2d');
+        if (!ctx || !nextCtx || !holdCtx) {
             throw new Error('2D context unavailable');
         }
         this.ctx = ctx;
         this.nextCtx = nextCtx;
+        this.holdCtx = holdCtx;
         this.boardRenderer = new BoardRenderer();
         this.pieceRenderer = new PieceRenderer();
         this.lineClearRenderer = new LineClearRenderer(this.pieceRenderer);
@@ -46,12 +49,19 @@ export class GameRenderer {
             this.nextCanvas.width = nextPixel;
             this.nextCanvas.height = nextPixel;
         }
+        const holdRect = this.holdCanvas.getBoundingClientRect();
+        const holdDisplay = holdRect.width > 0 ? holdRect.width : 88;
+        const holdPixel = Math.round(holdDisplay * dpr);
+        if (this.holdCanvas.width !== holdPixel || this.holdCanvas.height !== holdPixel) {
+            this.holdCanvas.width = holdPixel;
+            this.holdCanvas.height = holdPixel;
+        }
     }
     triggerHardDropImpact(blocks) {
         this.dropImpactTimer = 1;
         this.dropImpactBlocks = blocks.map(b => ({ ...b }));
     }
-    render(board, activePiece, nextType, fallProgress, rotationAngle, phase, level, score, clearingLines, clearProgress, deathProgress) {
+    render(board, activePiece, nextType, holdType, holdLocked, fallProgress, rotationAngle, phase, level, score, clearingLines, clearProgress, deathProgress, isPaused = false) {
         const isDead = deathProgress > 0;
         const activePalette = activePiece ? PIECE_PALETTES[activePiece.type] : null;
         this.ctx.save();
@@ -86,8 +96,42 @@ export class GameRenderer {
         if (isDead) {
             this.gameOverRenderer.render(this.ctx, this.canvas.width, this.canvas.height, this.cellSize, score, deathProgress);
         }
+        else if (isPaused) {
+            this.renderPauseOverlay();
+        }
         this.ctx.restore();
         this.nextPieceRenderer.render(this.nextCtx, this.nextCanvas.width, nextType, phase);
+        this.holdCanvas.classList.toggle('is-locked', holdLocked);
+        if (holdType) {
+            this.nextPieceRenderer.render(this.holdCtx, this.holdCanvas.width, holdType, phase);
+        }
+        else {
+            this.holdCtx.clearRect(0, 0, this.holdCanvas.width, this.holdCanvas.height);
+        }
+    }
+    renderPauseOverlay() {
+        const width = this.canvas.width;
+        const height = this.canvas.height;
+        this.ctx.save();
+        this.ctx.fillStyle = 'rgba(12, 13, 14, 0.58)';
+        this.ctx.fillRect(0, 0, width, height);
+        const titleSize = Math.round(this.cellSize * 1.15);
+        this.ctx.font = `900 ${titleSize}px Georgia, "Times New Roman", serif`;
+        this.ctx.textAlign = 'center';
+        this.ctx.textBaseline = 'middle';
+        this.ctx.lineJoin = 'round';
+        this.ctx.lineWidth = Math.max(2, this.cellSize * 0.12);
+        this.ctx.strokeStyle = '#1d2021';
+        this.ctx.strokeText('ПАУЗА', width / 2, height * 0.45);
+        this.ctx.fillStyle = '#fabd2f';
+        this.ctx.fillText('ПАУЗА', width / 2, height * 0.45);
+        const subSize = Math.round(this.cellSize * 0.48);
+        this.ctx.font = `700 ${subSize}px system-ui, sans-serif`;
+        this.ctx.lineWidth = Math.max(1.5, this.cellSize * 0.07);
+        this.ctx.strokeText('Нажмите P, чтобы продолжить', width / 2, height * 0.45 + titleSize * 1.05);
+        this.ctx.fillStyle = '#ebdbb2';
+        this.ctx.fillText('Нажмите P, чтобы продолжить', width / 2, height * 0.45 + titleSize * 1.05);
+        this.ctx.restore();
     }
     renderLockedGrid(board, phase, deathProgress) {
         const grid = board.getGrid();
