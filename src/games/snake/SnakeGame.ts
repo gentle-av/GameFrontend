@@ -55,6 +55,7 @@ export class SnakeGame {
   private pauseStartedAt: number = 0;
   private onGameOverCallback?: (score: number, level: number) => void;
   private onLevelStartCallback?: (isNewRun: boolean) => void;
+  private burrows: Point[] = [];
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -177,6 +178,7 @@ export class SnakeGame {
     );
     this.iceTiles = features.iceTiles;
     this.portals = features.portals;
+    this.burrows = features.burrows;
     this.artifact = null;
     this.shieldCharges = 0;
     this.wallWarning = null;
@@ -207,6 +209,7 @@ export class SnakeGame {
       this.score,
       this.iceTiles,
       this.portals,
+      this.burrows,
       this.artifact,
       this.popups,
       now,
@@ -243,6 +246,7 @@ export class SnakeGame {
         this.score,
         this.iceTiles,
         this.portals,
+        this.burrows,
         this.artifact,
         this.popups,
         now,
@@ -289,6 +293,7 @@ export class SnakeGame {
       this.score,
       this.iceTiles,
       this.portals,
+      this.burrows,
       this.artifact,
       this.popups,
       now,
@@ -357,7 +362,8 @@ export class SnakeGame {
       wrapped = true;
     }
     const portalDest = this.resolvePortalDestination(candidate);
-    const nextHead = portalDest ?? candidate;
+    const burrowDest = portalDest ? null : this.resolveBurrowDestination(candidate);
+    const nextHead = portalDest ?? burrowDest ?? candidate;
     const obstacleIndex = this.obstacles.findIndex(
       wall => wall.x === nextHead.x && wall.y === nextHead.y
     );
@@ -391,8 +397,11 @@ export class SnakeGame {
         return;
       }
     }
-    const jumped = wrapped || Boolean(portalDest);
+    const jumped = wrapped || Boolean(portalDest) || Boolean(burrowDest);
     this.snake.move(jumped ? nextHead : undefined);
+    if (burrowDest) {
+      this.addPopup(nextHead.x, nextHead.y, 'НОРА!', '#fe8019');
+    }
     if (wrapped && this.snake.getLength() > 3) {
       this.snake.shrink(1);
       this.addPopup(nextHead.x, nextHead.y, 'ПОРТАЛ СТЕНЫ -1', '#83a598');
@@ -434,6 +443,7 @@ export class SnakeGame {
       );
       this.iceTiles = features.iceTiles;
       this.portals = features.portals;
+      this.burrows = features.burrows;
       this.artifact = null;
       this.wallWarning = null;
       this.nextWallShiftAt = now + 15000;
@@ -447,6 +457,22 @@ export class SnakeGame {
     }
     this.food.spawn(this.snake, this.getBlockedPoints());
     this.updateHud();
+  }
+
+  private resolveBurrowDestination(point: Point): Point | null {
+    const entered = this.burrows.some(b => b.x === point.x && b.y === point.y);
+    if (!entered || this.burrows.length < 2) {
+      return null;
+    }
+    const others = this.burrows.filter(b => b.x !== point.x || b.y !== point.y);
+    const safeExits = others.filter(
+      b =>
+        !this.snake.occupies(b) &&
+        !this.obstacles.some(w => w.x === b.x && w.y === b.y)
+    );
+    const pool = safeExits.length > 0 ? safeExits : others;
+    const chosen = pool[Math.floor(Math.random() * pool.length)];
+    return { ...chosen };
   }
 
   private handleArtifactCollected(artifact: SnakeArtifact, now: number): void {
@@ -578,7 +604,7 @@ export class SnakeGame {
   }
 
   private getBlockedPoints(): Point[] {
-    const pts: Point[] = [...this.obstacles];
+    const pts: Point[] = [...this.obstacles, ...this.burrows];
     for (const portal of this.portals) {
       pts.push(portal.entry, portal.exit);
     }

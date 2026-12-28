@@ -62,7 +62,7 @@ export class BoardGenerator {
     level: number,
     safeSpawn: Point[],
     obstacles: Point[]
-  ): { iceTiles: Point[]; portals: SnakePortalPair[] } {
+  ): { iceTiles: Point[]; portals: SnakePortalPair[]; burrows: Point[] } {
     const blocked = new Set<string>([
       ...safeSpawn.map(p => `${p.x},${p.y}`),
       ...obstacles.map(p => `${p.x},${p.y}`)
@@ -77,7 +77,58 @@ export class BoardGenerator {
     const iceTiles = level >= 3 ? this.generateIcePatches(level, blocked) : [];
     iceTiles.forEach(p => blocked.add(`${p.x},${p.y}`));
     const portals = level >= 2 ? this.generatePortals(level, blocked, obstacles) : [];
-    return { iceTiles, portals };
+    const burrows = this.generateBurrows(level, safeSpawn, blocked, obstacles);
+    return { iceTiles, portals, burrows };
+  }
+
+  private generateBurrows(
+    level: number,
+    safeSpawn: Point[],
+    blocked: Set<string>,
+    obstacles: Point[]
+  ): Point[] {
+    const count = Math.min(5, 3 + Math.floor((level - 1) / 3));
+    const obstacleSet = new Set(obstacles.map(o => `${o.x},${o.y}`));
+    const head = safeSpawn[0] ?? { x: 10, y: 10 };
+    const burrows: Point[] = [];
+    for (let i = 0; i < count; i++) {
+      let placed: Point | null = null;
+      for (let attempt = 0; attempt < 90; attempt++) {
+        const x = 2 + Math.floor(Math.random() * (this.tileCount - 4));
+        const y = 2 + Math.floor(Math.random() * (this.tileCount - 4));
+        if (blocked.has(`${x},${y}`)) {
+          continue;
+        }
+        if (Math.hypot(x - head.x, y - head.y) < 7) {
+          continue;
+        }
+        if (burrows.some(b => Math.hypot(b.x - x, b.y - y) < 4)) {
+          continue;
+        }
+        const openNeighbors = [
+          { x: x + 1, y },
+          { x: x - 1, y },
+          { x, y: y + 1 },
+          { x, y: y - 1 }
+        ].filter(
+          n =>
+            n.x >= 1 &&
+            n.x < this.tileCount - 1 &&
+            n.y >= 1 &&
+            n.y < this.tileCount - 1 &&
+            !obstacleSet.has(`${n.x},${n.y}`)
+        );
+        if (openNeighbors.length >= 3) {
+          placed = { x, y };
+          break;
+        }
+      }
+      if (placed) {
+        blocked.add(`${placed.x},${placed.y}`);
+        burrows.push(placed);
+      }
+    }
+    return burrows.length >= 3 ? burrows : [];
   }
 
   private isAllReachable(walls: Point[], start: Point): boolean {

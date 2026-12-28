@@ -32,6 +32,7 @@ export class SnakeGame {
         this.inputController = null;
         this.isPaused = false;
         this.pauseStartedAt = 0;
+        this.burrows = [];
         this.scoreElement = scoreElement;
         this.bestScoreElement = bestScoreElement;
         this.levelElement = levelElement;
@@ -125,6 +126,7 @@ export class SnakeGame {
         const features = this.boardGenerator.generateFeatures(this.levelManager.getLevel(), this.snake.getSegments(), this.obstacles);
         this.iceTiles = features.iceTiles;
         this.portals = features.portals;
+        this.burrows = features.burrows;
         this.artifact = null;
         this.shieldCharges = 0;
         this.wallWarning = null;
@@ -143,7 +145,7 @@ export class SnakeGame {
         this.updateHud();
         this.updateEffectIndicator(now);
         this.onLevelStartCallback?.(true);
-        this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), this.lastProgress, 0, this.levelManager.getLevel(), this.obstacles, null, this.score, this.iceTiles, this.portals, this.artifact, this.popups, now, this.isWrapWallsLevel(), this.wallWarning, this.shieldCharges > 0);
+        this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), this.lastProgress, 0, this.levelManager.getLevel(), this.obstacles, null, this.score, this.iceTiles, this.portals, this.burrows, this.artifact, this.popups, now, this.isWrapWallsLevel(), this.wallWarning, this.shieldCharges > 0);
         this.startLoop();
     }
     startLoop() {
@@ -159,7 +161,7 @@ export class SnakeGame {
             this.popups = this.popups.filter(p => now - p.startTime < p.durationMs);
             const deathElapsed = now - this.deathStartTime;
             const deathProgress = Math.min(1, Math.max(0, deathElapsed / this.deathDurationMs));
-            this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), this.lastProgress, deathProgress, this.levelManager.getLevel(), this.obstacles, this.impactPoint, this.score, this.iceTiles, this.portals, this.artifact, this.popups, now, wrapWalls, null, false);
+            this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), this.lastProgress, deathProgress, this.levelManager.getLevel(), this.obstacles, this.impactPoint, this.score, this.iceTiles, this.portals, this.burrows, this.artifact, this.popups, now, wrapWalls, null, false);
             if (deathProgress < 1) {
                 this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
             }
@@ -188,7 +190,7 @@ export class SnakeGame {
             }
         }
         this.lastProgress = (now - this.lastTickTime) / this.getCurrentTickInterval(now);
-        this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), this.lastProgress, 0, this.levelManager.getLevel(), this.obstacles, null, this.score, this.iceTiles, this.portals, this.artifact, this.popups, now, wrapWalls, this.wallWarning, this.shieldCharges > 0);
+        this.renderer.render(this.snake, this.food, this.levelManager.getPalette(), this.lastProgress, 0, this.levelManager.getLevel(), this.obstacles, null, this.score, this.iceTiles, this.portals, this.burrows, this.artifact, this.popups, now, wrapWalls, this.wallWarning, this.shieldCharges > 0);
         this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
     }
     updateDynamicWalls(now) {
@@ -243,7 +245,8 @@ export class SnakeGame {
             wrapped = true;
         }
         const portalDest = this.resolvePortalDestination(candidate);
-        const nextHead = portalDest ?? candidate;
+        const burrowDest = portalDest ? null : this.resolveBurrowDestination(candidate);
+        const nextHead = portalDest ?? burrowDest ?? candidate;
         const obstacleIndex = this.obstacles.findIndex(wall => wall.x === nextHead.x && wall.y === nextHead.y);
         const hitSelf = this.snake.checkSelfCollision(nextHead);
         if (obstacleIndex !== -1) {
@@ -276,8 +279,11 @@ export class SnakeGame {
                 return;
             }
         }
-        const jumped = wrapped || Boolean(portalDest);
+        const jumped = wrapped || Boolean(portalDest) || Boolean(burrowDest);
         this.snake.move(jumped ? nextHead : undefined);
+        if (burrowDest) {
+            this.addPopup(nextHead.x, nextHead.y, 'НОРА!', '#fe8019');
+        }
         if (wrapped && this.snake.getLength() > 3) {
             this.snake.shrink(1);
             this.addPopup(nextHead.x, nextHead.y, 'ПОРТАЛ СТЕНЫ -1', '#83a598');
@@ -313,6 +319,7 @@ export class SnakeGame {
             const features = this.boardGenerator.generateFeatures(this.levelManager.getLevel(), this.snake.getSegments(), this.obstacles);
             this.iceTiles = features.iceTiles;
             this.portals = features.portals;
+            this.burrows = features.burrows;
             this.artifact = null;
             this.wallWarning = null;
             this.nextWallShiftAt = now + 15000;
@@ -326,6 +333,18 @@ export class SnakeGame {
         }
         this.food.spawn(this.snake, this.getBlockedPoints());
         this.updateHud();
+    }
+    resolveBurrowDestination(point) {
+        const entered = this.burrows.some(b => b.x === point.x && b.y === point.y);
+        if (!entered || this.burrows.length < 2) {
+            return null;
+        }
+        const others = this.burrows.filter(b => b.x !== point.x || b.y !== point.y);
+        const safeExits = others.filter(b => !this.snake.occupies(b) &&
+            !this.obstacles.some(w => w.x === b.x && w.y === b.y));
+        const pool = safeExits.length > 0 ? safeExits : others;
+        const chosen = pool[Math.floor(Math.random() * pool.length)];
+        return { ...chosen };
     }
     handleArtifactCollected(artifact, now) {
         this.artifact = null;
@@ -446,7 +465,7 @@ export class SnakeGame {
         return this.iceTiles.some(tile => tile.x === point.x && tile.y === point.y);
     }
     getBlockedPoints() {
-        const pts = [...this.obstacles];
+        const pts = [...this.obstacles, ...this.burrows];
         for (const portal of this.portals) {
             pts.push(portal.entry, portal.exit);
         }

@@ -76,6 +76,7 @@ export class GameRenderer {
     score: number = 0,
     iceTiles: Point[] = [],
     portals: SnakePortalPair[] = [],
+    burrows: Point[] = [],
     artifact: SnakeArtifact | null = null,
     popups: FloatingPopup[] = [],
     now: number = performance.now(),
@@ -105,6 +106,7 @@ export class GameRenderer {
       this.artifactRenderer.renderWallWarning(this.ctx, wallWarning, this.gridSize, phase);
     }
     this.artifactRenderer.renderIce(this.ctx, iceTiles, this.gridSize, phase);
+    this.artifactRenderer.renderBurrows(this.ctx, burrows, this.gridSize, phase);
     this.artifactRenderer.renderPortals(this.ctx, portals, this.gridSize, phase);
     this.foodRenderer.render(this.ctx, foodPos, this.gridSize, phase);
     if (artifact) {

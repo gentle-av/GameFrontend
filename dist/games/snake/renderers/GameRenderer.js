@@ -39,7 +39,7 @@ export class GameRenderer {
     triggerBite() {
         this.biteTimer = 1;
     }
-    render(snake, food, palette, progress = 1, deathProgress = 0, level = 1, obstacles = [], impactPoint = null, score = 0, iceTiles = [], portals = [], artifact = null, popups = [], now = performance.now(), wrapWalls = false, wallWarning = null, hasShield = false) {
+    render(snake, food, palette, progress = 1, deathProgress = 0, level = 1, obstacles = [], impactPoint = null, score = 0, iceTiles = [], portals = [], burrows = [], artifact = null, popups = [], now = performance.now(), wrapWalls = false, wallWarning = null, hasShield = false) {
         const isDead = deathProgress > 0 || impactPoint !== null;
         const visualLength = snake.getVisualLength(progress);
         this.ctx.save();
@@ -52,6 +52,7 @@ export class GameRenderer {
             this.artifactRenderer.renderWallWarning(this.ctx, wallWarning, this.gridSize, phase);
         }
         this.artifactRenderer.renderIce(this.ctx, iceTiles, this.gridSize, phase);
+        this.artifactRenderer.renderBurrows(this.ctx, burrows, this.gridSize, phase);
         this.artifactRenderer.renderPortals(this.ctx, portals, this.gridSize, phase);
         this.foodRenderer.render(this.ctx, foodPos, this.gridSize, phase);
         if (artifact) {

@@ -77,6 +77,54 @@ export class ArtifactRenderer {
     ctx.restore();
   }
 
+  public renderBurrows(
+    ctx: CanvasRenderingContext2D,
+    burrows: Point[],
+    gridSize: number,
+    phase: number
+  ): void {
+    if (burrows.length === 0) {
+      return;
+    }
+    const half = gridSize / 2;
+    ctx.save();
+    for (let i = 0; i < burrows.length; i++) {
+      const cx = burrows[i].x * gridSize + half;
+      const cy = burrows[i].y * gridSize + half;
+      const pulse = 1 + Math.sin(phase * 2.5 + i * 1.3) * 0.04;
+      const rx = gridSize * 0.44 * pulse;
+      const ry = gridSize * 0.36 * pulse;
+      ctx.fillStyle = '#504945';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + gridSize * 0.04, rx * 1.08, ry * 1.12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#7c6f64';
+      ctx.lineWidth = Math.max(1.4, gridSize * 0.065);
+      ctx.stroke();
+      const holeGrad = ctx.createRadialGradient(
+        cx,
+        cy - ry * 0.15,
+        rx * 0.08,
+        cx,
+        cy + ry * 0.05,
+        rx * 0.85
+      );
+      holeGrad.addColorStop(0, '#090a0b');
+      holeGrad.addColorStop(0.7, '#141617');
+      holeGrad.addColorStop(1, '#282828');
+      ctx.fillStyle = holeGrad;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + gridSize * 0.02, rx * 0.82, ry * 0.78, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(214, 93, 14, 0.45)';
+      ctx.lineWidth = Math.max(1, gridSize * 0.045);
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + gridSize * 0.02, rx * 0.84, ry * 0.8, 0, 0.15, Math.PI - 0.15);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   public renderArtifact(
     ctx: CanvasRenderingContext2D,
     artifact: SnakeArtifact,
