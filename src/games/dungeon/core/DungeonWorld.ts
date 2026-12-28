@@ -13,6 +13,7 @@ import {
   DungeonCrystal,
   DungeonGate,
   DungeonItem,
+  DungeonLogEntry,
   DungeonRubble,
   DungeonRunePuzzle,
   DungeonTrap,
@@ -76,6 +77,7 @@ export class DungeonWorld {
   private arenaTotems: DungeonArenaTotem[] = [];
   private crystals: DungeonCrystal[] = [];
   private eventResolver: RoomEventResolver = new RoomEventResolver();
+  private eventLog: DungeonLogEntry[] = [];
 
   constructor(audio: DungeonAudio | null = null) {
     this.audio = audio;
@@ -125,11 +127,32 @@ export class DungeonWorld {
     this.isDead = false;
     this.deathReason = null;
     this.floatingTexts = [];
+    this.eventLog = [];
     this.projectiles = [];
     this.secretRoom = null;
     this.player = this.createInitialPlayer();
     this.audio?.resetMusicHistory();
     this.buildFloor();
+  }
+
+  private recordEventLog(text: string, color: string): void {
+    const clean = text.trim();
+    if (!clean || clean === '...') {
+      return;
+    }
+    this.eventLog.push({
+      floor: this.floor,
+      turn: this.turnCount,
+      text: clean,
+      color
+    });
+    if (this.eventLog.length > 200) {
+      this.eventLog.shift();
+    }
+  }
+
+  public getEventLog(): DungeonLogEntry[] {
+    return [...this.eventLog];
   }
 
   private buildFloor(): void {
@@ -444,11 +467,13 @@ export class DungeonWorld {
     const bonusSuffix = perkLogs.length > 0 ? ' • ' + perkLogs.join(', ') : '';
     if (this.floorTimeLimitMs !== null) {
       const sec = Math.round(this.floorTimeLimitMs / 1000);
+      const alarmText = '⏱ ЭТАЖ ' + this.floor + ' НА ВРЕМЯ • ' + sec + 'С!' + bonusSuffix;
       this.audio?.playTimedFloorAlarm();
+      this.recordEventLog(alarmText, '#fb4934');
       this.floatingTexts.push({
         x: this.player.x,
         y: this.player.y,
-        text: '⏱ ЭТАЖ ' + this.floor + ' НА ВРЕМЯ • ' + sec + 'С!' + bonusSuffix,
+        text: alarmText,
         color: '#fb4934',
         startTime: now,
         durationMs: 1800
@@ -617,6 +642,7 @@ export class DungeonWorld {
       this.visibility[cell.y][cell.x] = 'EXPLORED';
     }
     this.audio?.playSfx('open_secret_room', 0.9);
+    this.recordEventLog('ТАЙНАЯ КОМНАТА ОТКРЫТА!', '#d3869b');
     this.floatingTexts.push({
       x: this.player.x,
       y: this.player.y,
@@ -688,6 +714,7 @@ export class DungeonWorld {
     if (this.visibility[y]?.[x] !== 'VISIBLE') {
       return;
     }
+    this.recordEventLog(text, color);
     this.floatingTexts.push({
       x,
       y,

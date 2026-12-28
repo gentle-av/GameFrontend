@@ -11,6 +11,7 @@ import { EnemyRenderer } from './renderers/EnemyRenderer.js';
 import { ItemRenderer } from './renderers/ItemRenderer.js';
 import { PlayerRenderer } from './renderers/PlayerRenderer.js';
 import { RoomEventRenderer } from './renderers/RoomEventRenderer.js';
+import { DungeonLogModal } from './ui/DungeonLogModal.js';
 
 export class DungeonModule extends BaseGameModule {
   public readonly id = 'dungeon';
@@ -18,6 +19,7 @@ export class DungeonModule extends BaseGameModule {
   private game: DungeonGame | null = null;
   private helpModal: GameHelpModal | null = null;
   private audio: DungeonAudio | null = null;
+  private logModal: DungeonLogModal | null = null;
 
   protected override createMusicPlayer(): DungeonAudio {
     return new DungeonAudio({
@@ -326,6 +328,8 @@ export class DungeonModule extends BaseGameModule {
     heroBtn.setAttribute('aria-label', 'Сменить героя');
     heroBtn.textContent = '🧙';
     heroBtn.addEventListener('click', () => {
+      this.helpModal?.close();
+      this.logModal?.close();
       this.game?.setPaused(true);
       heroOverlay.classList.remove('hidden');
     });
@@ -345,31 +349,57 @@ export class DungeonModule extends BaseGameModule {
       this.audio?.toggleMute();
       updateMuteBtn();
     });
+    const logBtn = document.createElement('button');
+    logBtn.type = 'button';
+    logBtn.className = 'game-modal-action-btn';
+    logBtn.title = 'Журнал сообщений';
+    logBtn.setAttribute('aria-label', 'Журнал сообщений');
+    logBtn.textContent = '📜';
     const infoBtn = document.createElement('button');
     infoBtn.type = 'button';
     infoBtn.className = 'game-modal-action-btn';
     infoBtn.title = 'Герой и противники';
     infoBtn.setAttribute('aria-label', 'Герой и противники');
     infoBtn.textContent = '?';
+    const syncPause = (): void => {
+      const anyModalOpen =
+        Boolean(this.helpModal?.isOpen()) ||
+        Boolean(this.logModal?.isOpen()) ||
+        !heroOverlay.classList.contains('hidden');
+      this.game?.setPaused(anyModalOpen);
+    };
+    this.logModal = new DungeonLogModal(app, isOpen => {
+      logBtn.classList.toggle('active', isOpen);
+      syncPause();
+    });
     this.helpModal = new GameHelpModal(
       app,
       'Герой и бестиарий',
       this.createHelpEntries(context?.keybindings),
       isOpen => {
-        this.game?.setPaused(isOpen || !heroOverlay.classList.contains('hidden'));
         infoBtn.classList.toggle('active', isOpen);
+        syncPause();
       }
     );
+    logBtn.addEventListener('click', () => {
+      if (this.logModal?.isOpen()) {
+        this.logModal.close();
+      } else {
+        this.helpModal?.close();
+        this.logModal?.open(this.game?.getEventLog() ?? []);
+      }
+    });
     infoBtn.addEventListener('click', () => {
       if (this.helpModal?.isOpen()) {
         this.helpModal.close();
       } else {
+        this.logModal?.close();
         this.helpModal?.open();
       }
     });
     const extraActions = document.getElementById('game-modal-extra-actions');
     if (extraActions) {
-      extraActions.append(heroBtn, muteBtn, infoBtn);
+      extraActions.append(heroBtn, muteBtn, logBtn, infoBtn);
     }
   }
 
@@ -381,6 +411,7 @@ export class DungeonModule extends BaseGameModule {
     super.unmount();
     this.audio = null;
     this.helpModal = null;
+    this.logModal = null;
   }
 
   private createStatBox(parent: HTMLElement, label: string): { box: HTMLElement; value: HTMLElement } {

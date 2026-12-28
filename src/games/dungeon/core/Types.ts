@@ -174,3 +174,10 @@ export interface DungeonCrystal {
   broken: boolean;
   alerted: boolean;
 }
+
+export interface DungeonLogEntry {
+  floor: number;
+  turn: number;
+  text: string;
+  color: string;
+}

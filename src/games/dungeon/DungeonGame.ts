@@ -2,10 +2,10 @@ import { KeybindingsStore } from '../../settings/KeybindingsStore.js';
 import { DungeonAudio } from './audio/DungeonAudio.js';
 import { DungeonWorld } from './core/DungeonWorld.js';
 import { getHeroPreset } from './core/HeroPresets.js';
-import { DungeonAction, HeroClassId } from './core/Types.js';
 import { InputController } from './input/InputController.js';
 import { GameRenderer } from './renderers/GameRenderer.js';
 import { PlayerRenderer } from './renderers/PlayerRenderer.js';
+import { DungeonAction, DungeonLogEntry, HeroClassId } from './core/Types.js';
 
 export interface DungeonDeathModalElements {
   overlay: HTMLElement;
@@ -97,6 +97,10 @@ export class DungeonGame {
       this.deathModal.overlay.classList.add('hidden');
       this.onChangeHeroRequested?.();
     });
+  }
+
+  public getEventLog(): DungeonLogEntry[] {
+    return this.world.getEventLog();
   }
 
   public setBestScore(best: number): void {

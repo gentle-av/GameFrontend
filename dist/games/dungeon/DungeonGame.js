@@ -45,6 +45,9 @@ export class DungeonGame {
             this.onChangeHeroRequested?.();
         });
     }
+    getEventLog() {
+        return this.world.getEventLog();
+    }
     setBestScore(best) {
         this.bestScore = Math.max(this.bestScore, best);
         this.bestScoreElement.textContent = this.bestScore.toString();

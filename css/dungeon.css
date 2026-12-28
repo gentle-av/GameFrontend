@@ -542,3 +542,83 @@
 .dungeon-stat-value {
   white-space: nowrap;
 }
+
+.dungeon-log-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 21;
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  background-color: #1d2021;
+  border-radius: 8px;
+}
+
+.dungeon-log-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-height: 100%;
+  padding: 12px;
+  background-color: #1d2021;
+  border: 2px solid #504945;
+  border-radius: 8px;
+}
+
+.dungeon-log-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid #3c3836;
+}
+
+.dungeon-log-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #fabd2f;
+}
+
+.dungeon-log-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.dungeon-log-entry {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 10px;
+  background-color: #282828;
+  border: 1px solid #3c3836;
+  border-radius: 6px;
+  font-size: 0.84rem;
+}
+
+.dungeon-log-meta {
+  flex-shrink: 0;
+  font-family: monospace;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #928374;
+}
+
+.dungeon-log-text {
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.dungeon-log-empty {
+  padding: 20px;
+  text-align: center;
+  font-size: 0.88rem;
+  color: #a89984;
+}
