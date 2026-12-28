@@ -643,3 +643,28 @@
     display: none;
   }
 }
+
+.dungeon-stat-hp-high {
+  border-color: #b8bb26;
+}
+
+.dungeon-stat-hp-high .dungeon-stat-value {
+  color: #b8bb26;
+}
+
+.dungeon-stat-hp-mid {
+  border-color: #fabd2f;
+}
+
+.dungeon-stat-hp-mid .dungeon-stat-value {
+  color: #fabd2f;
+}
+
+.dungeon-stat-hp-urgent {
+  border-color: #fb4934;
+  animation: dungeon-timer-urgent 0.9s infinite ease-in-out;
+}
+
+.dungeon-stat-hp-urgent .dungeon-stat-value {
+  color: #fb4934;
+}

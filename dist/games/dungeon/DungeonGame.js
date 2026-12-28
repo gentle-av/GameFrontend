@@ -201,6 +201,13 @@ export class DungeonGame {
         const exitKeyTag = player.hasKey ? ' • 🔑' : '';
         const gateKeyTag = player.gateKeys > 0 ? ' • 🗝' + player.gateKeys : '';
         this.hpElement.textContent = player.hp + '/' + player.maxHp;
+        const hpBox = this.hpElement.parentElement;
+        if (hpBox) {
+            const ratio = player.maxHp > 0 ? player.hp / player.maxHp : 0;
+            hpBox.classList.toggle('dungeon-stat-hp-high', ratio > 0.6);
+            hpBox.classList.toggle('dungeon-stat-hp-mid', ratio > 0.3 && ratio <= 0.6);
+            hpBox.classList.toggle('dungeon-stat-hp-urgent', player.hp > 0 && ratio <= 0.3);
+        }
         this.statsElement.textContent = '⚔' + player.atk + ' 🛡' + player.def + gateKeyTag + exitKeyTag;
         this.floorElement.textContent = this.world.getFloor().toString();
         this.scoreElement.textContent = currentScore.toString();
