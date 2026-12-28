@@ -4,6 +4,7 @@ import { EnemyRenderer } from './EnemyRenderer.js';
 import { GameOverRenderer } from './GameOverRenderer.js';
 import { ItemRenderer } from './ItemRenderer.js';
 import { PlayerRenderer } from './PlayerRenderer.js';
+import { RoomEventRenderer } from './RoomEventRenderer.js';
 export class GameRenderer {
     constructor(canvas, cols, rows) {
         this.gridSize = 27;
@@ -23,6 +24,7 @@ export class GameRenderer {
         this.playerRenderer = new PlayerRenderer();
         this.enemyRenderer = new EnemyRenderer();
         this.itemRenderer = new ItemRenderer();
+        this.roomEventRenderer = new RoomEventRenderer();
         this.effectsRenderer = new EffectsRenderer();
         this.gameOverRenderer = new GameOverRenderer();
         this.setupResolution();
@@ -105,6 +107,27 @@ export class GameRenderer {
         world.getTraps().forEach(trap => {
             if (visibility[trap.y][trap.x] !== 'HIDDEN') {
                 this.itemRenderer.renderTrap(this.ctx, trap, this.gridSize, phase);
+            }
+        });
+        world.getAltars().forEach(altar => {
+            if (visibility[altar.y][altar.x] !== 'HIDDEN') {
+                this.roomEventRenderer.renderAltar(this.ctx, altar, this.gridSize, phase);
+            }
+        });
+        world.getRunePuzzles().forEach(puzzle => {
+            const anyVisible = puzzle.runes.some(r => visibility[r.y][r.x] !== 'HIDDEN');
+            if (anyVisible) {
+                this.roomEventRenderer.renderRunePuzzle(this.ctx, puzzle, this.gridSize, now);
+            }
+        });
+        world.getArenaTotems().forEach(totem => {
+            if (visibility[totem.y][totem.x] !== 'HIDDEN') {
+                this.roomEventRenderer.renderArenaTotem(this.ctx, totem, this.gridSize, phase);
+            }
+        });
+        world.getCrystals().forEach(crystal => {
+            if (!crystal.broken && visibility[crystal.y][crystal.x] !== 'HIDDEN') {
+                this.roomEventRenderer.renderCrystal(this.ctx, crystal, this.gridSize, phase);
             }
         });
         world.getCrates().forEach(crate => {

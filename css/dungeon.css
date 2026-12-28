@@ -530,3 +530,15 @@
     padding: 12px 16px;
   }
 }
+
+.dungeon-stat {
+  min-width: 0;
+}
+
+.dungeon-stat-wide {
+  flex: 1.75;
+}
+
+.dungeon-stat-value {
+  white-space: nowrap;
+}

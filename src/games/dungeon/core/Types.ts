@@ -130,3 +130,47 @@ export interface RoomRect {
   w: number;
   h: number;
 }
+export type AltarKind = 'BLOOD' | 'BLINDNESS' | 'TIME';
+
+export interface DungeonAltar {
+  id: number;
+  kind: AltarKind;
+  x: number;
+  y: number;
+  used: boolean;
+}
+
+export interface RuneTile {
+  order: number;
+  x: number;
+  y: number;
+  activated: boolean;
+}
+
+export interface DungeonRunePuzzle {
+  id: number;
+  room: RoomRect;
+  runes: RuneTile[];
+  nextOrder: number;
+  solved: boolean;
+  hintStartTime: number;
+}
+
+export interface DungeonArenaTotem {
+  id: number;
+  x: number;
+  y: number;
+  room: RoomRect;
+  state: 'IDLE' | 'ACTIVE' | 'CLEARED';
+  gateIds: number[];
+  enemyIds: number[];
+}
+
+export interface DungeonCrystal {
+  id: number;
+  x: number;
+  y: number;
+  room: RoomRect;
+  broken: boolean;
+  alerted: boolean;
+}

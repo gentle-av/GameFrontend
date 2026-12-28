@@ -2,14 +2,19 @@ import { EnemyAiController } from '../ai/EnemyAiController.js';
 import { VisionCalculator } from '../ai/VisionCalculator.js';
 import { DungeonAudio } from '../audio/DungeonAudio.js';
 import { CombatContext, CombatResolver } from '../combat/CombatResolver.js';
+import { RoomEventContext, RoomEventResolver } from '../combat/RoomEventResolver.js';
 import { DungeonGenerator } from '../generation/DungeonGenerator.js';
 import { getHeroPreset } from './HeroPresets.js';
 import {
   DungeonAction,
+  DungeonAltar,
+  DungeonArenaTotem,
   DungeonCrate,
+  DungeonCrystal,
   DungeonGate,
   DungeonItem,
   DungeonRubble,
+  DungeonRunePuzzle,
   DungeonTrap,
   EnemyEntity,
   FloatingText,
@@ -65,6 +70,12 @@ export class DungeonWorld {
   private trapsGenerated: number = 0;
   private trapsTriggered: number = 0;
   private suppressInitialMusic: boolean = false;
+  private baseHeroVisionRadius: number = 4.6;
+  private altars: DungeonAltar[] = [];
+  private runePuzzles: DungeonRunePuzzle[] = [];
+  private arenaTotems: DungeonArenaTotem[] = [];
+  private crystals: DungeonCrystal[] = [];
+  private eventResolver: RoomEventResolver = new RoomEventResolver();
 
   constructor(audio: DungeonAudio | null = null) {
     this.audio = audio;
@@ -82,6 +93,7 @@ export class DungeonWorld {
 
   private createInitialPlayer(): PlayerState {
     const preset = getHeroPreset(this.selectedHeroClass);
+    this.baseHeroVisionRadius = preset.visionRadius;
     return {
       x: 1,
       y: 1,
@@ -138,7 +150,12 @@ export class DungeonWorld {
     this.player.prevY = generated.playerStart.y;
     this.player.hasKey = false;
     this.player.gateKeys = 0;
+    this.player.visionRadius = this.baseHeroVisionRadius;
     this.playerLunge = { x: 0, y: 0 };
+    this.altars = generated.altars;
+    this.runePuzzles = generated.runePuzzles;
+    this.arenaTotems = generated.arenaTotems;
+    this.crystals = generated.crystals;
     if (this.floor % 3 === 0) {
       const cycle = Math.floor(this.floor / 3) - 1;
       const baseSeconds = Math.max(90, 150 - cycle * 10);
@@ -259,6 +276,7 @@ export class DungeonWorld {
       this.turnCount += 1;
       this.addFloatingText(this.player.x, this.player.y, '...', '#a89984', now);
       this.runEnemyTurns(now);
+      this.eventResolver.updateArenaProgress(this.createRoomEventContext(), now);
       this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.player.visionRadius);
       return true;
     }
@@ -274,12 +292,23 @@ export class DungeonWorld {
     }
     const targetX = this.player.x + delta.x;
     const targetY = this.player.y + delta.y;
+    const targetCrystal = this.crystals.find(c => !c.broken && c.x === targetX && c.y === targetY);
+    if (targetCrystal) {
+      this.turnCount += 1;
+      this.playerLunge = { x: delta.x * 0.4, y: delta.y * 0.4 };
+      this.eventResolver.hitCrystalByPlayer(targetCrystal, this.createRoomEventContext(), now);
+      this.runEnemyTurns(now);
+      this.eventResolver.updateArenaProgress(this.createRoomEventContext(), now);
+      this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.player.visionRadius);
+      return true;
+    }
     const targetEnemy = this.enemies.find(enemy => enemy.x === targetX && enemy.y === targetY);
     if (targetEnemy) {
       this.turnCount += 1;
       this.playerLunge = { x: delta.x * 0.45, y: delta.y * 0.45 };
       this.combat.attackEnemy(targetEnemy, this.createCombatContext(), now);
       this.runEnemyTurns(now);
+      this.eventResolver.updateArenaProgress(this.createRoomEventContext(), now);
       this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.player.visionRadius);
       return true;
     }
@@ -289,6 +318,7 @@ export class DungeonWorld {
       this.playerLunge = { x: delta.x * 0.4, y: delta.y * 0.4 };
       this.combat.hitCrate(targetCrate, this.createCombatContext(), now);
       this.runEnemyTurns(now);
+      this.eventResolver.updateArenaProgress(this.createRoomEventContext(), now);
       this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.player.visionRadius);
       return true;
     }
@@ -298,6 +328,7 @@ export class DungeonWorld {
       this.playerLunge = { x: delta.x * 0.4, y: delta.y * 0.4 };
       this.combat.hitRubble(targetRubble, this.createCombatContext(), now);
       this.runEnemyTurns(now);
+      this.eventResolver.updateArenaProgress(this.createRoomEventContext(), now);
       this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.player.visionRadius);
       return true;
     }
@@ -309,6 +340,7 @@ export class DungeonWorld {
       }
       this.turnCount += 1;
       this.runEnemyTurns(now);
+      this.eventResolver.updateArenaProgress(this.createRoomEventContext(), now);
       this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.player.visionRadius);
       return true;
     }
@@ -320,6 +352,7 @@ export class DungeonWorld {
     this.player.y = targetY;
     this.combat.collectItemAt(targetX, targetY, this.createCombatContext(), now);
     this.triggerTrapAt(targetX, targetY, now);
+    this.eventResolver.handlePlayerStep(this.createRoomEventContext(), now);
     if (targetX === this.exitPos.x && targetY === this.exitPos.y) {
       if (this.player.hasKey) {
         this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.player.visionRadius);
@@ -329,8 +362,56 @@ export class DungeonWorld {
       this.addFloatingText(targetX, targetY, 'НУЖЕН КЛЮЧ', '#fabd2f', now);
     }
     this.runEnemyTurns(now);
+    this.eventResolver.updateArenaProgress(this.createRoomEventContext(), now);
     this.vision.updateVisibility(this.visibility, this.tiles, this.player, this.player.visionRadius);
     return true;
+  }
+
+  private createRoomEventContext(): RoomEventContext {
+    return {
+      tiles: this.tiles,
+      visibility: this.visibility,
+      player: this.player,
+      enemies: this.enemies,
+      items: this.items,
+      gates: this.gates,
+      altars: this.altars,
+      runePuzzles: this.runePuzzles,
+      arenaTotems: this.arenaTotems,
+      crystals: this.crystals,
+      exitPos: this.exitPos,
+      floor: this.floor,
+      addScore: pts => {
+        this.score += pts;
+      },
+      addTimeSeconds: seconds => {
+        if (this.floorTimeLimitMs !== null) {
+          this.floorTimeLeftMs += seconds * 1000;
+        }
+      },
+      onFloatingText: (x, y, text, color, time) =>
+        this.addFloatingText(x, y, text, color, time),
+      onAltarSound: () => this.audio?.playSfx('heal', 0.9),
+      onRuneSound: success => this.audio?.playSfx(success ? 'key_inner_door' : 'damage', 0.85),
+      onArenaLockSound: () => this.audio?.playSfx('open_inner_door', 0.95),
+      onCrystalBreakSound: () => this.audio?.playSfx('break_crate', 0.9)
+    };
+  }
+
+  public getAltars(): DungeonAltar[] {
+    return this.altars;
+  }
+
+  public getRunePuzzles(): DungeonRunePuzzle[] {
+    return this.runePuzzles;
+  }
+
+  public getArenaTotems(): DungeonArenaTotem[] {
+    return this.arenaTotems;
+  }
+
+  public getCrystals(): DungeonCrystal[] {
+    return this.crystals;
   }
 
   public completeFloorDescent(now: number): void {
@@ -344,7 +425,11 @@ export class DungeonWorld {
       this.player.def += 1;
       perkLogs.push('+1 ЗАЩ');
     } else if (this.player.heroClass === 'RANGER' && (this.floor - 1) % 2 === 0) {
-      this.player.visionRadius = Math.min(7.5, Number((this.player.visionRadius + 0.3).toFixed(1)));
+      this.baseHeroVisionRadius = Math.min(
+        7.5,
+        Number((this.baseHeroVisionRadius + 0.3).toFixed(1))
+      );
+      this.player.visionRadius = this.baseHeroVisionRadius;
       perkLogs.push('🔦' + this.player.visionRadius);
     } else if (this.player.heroClass === 'DWARF' && (this.floor - 1) % 2 === 0) {
       this.player.maxHp += 3;
@@ -554,6 +639,7 @@ export class DungeonWorld {
         crates: this.crates,
         rubble: this.rubble,
         gates: this.gates,
+        crystals: this.crystals,
         exitPos: this.exitPos,
         isPlayerDead: () => this.isDead,
         onDamagePlayer: (rawAtk, time) =>
@@ -569,7 +655,11 @@ export class DungeonWorld {
         onEnemyHitRubble: (enemy, rubble, time) =>
           this.combat.enemyHitRubble(enemy, rubble, combatCtx, time),
         onEnemyInteractGate: (enemy, gate, time) =>
-          this.combat.enemyInteractGate(enemy, gate, combatCtx, time)
+          this.combat.enemyInteractGate(enemy, gate, combatCtx, time),
+        onEnemyHitCrystal: (enemy, crystal, time) => {
+          void enemy;
+          this.eventResolver.hitCrystalByEnemy(crystal, this.createRoomEventContext(), time);
+        }
       },
       now
     );

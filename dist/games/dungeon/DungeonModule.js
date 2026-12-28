@@ -7,6 +7,7 @@ import { DungeonBoardRenderer } from './renderers/DungeonBoardRenderer.js';
 import { EnemyRenderer } from './renderers/EnemyRenderer.js';
 import { ItemRenderer } from './renderers/ItemRenderer.js';
 import { PlayerRenderer } from './renderers/PlayerRenderer.js';
+import { RoomEventRenderer } from './renderers/RoomEventRenderer.js';
 export class DungeonModule extends BaseGameModule {
     constructor() {
         super(...arguments);
@@ -217,7 +218,9 @@ export class DungeonModule extends BaseGameModule {
         const hud = document.createElement('div');
         hud.className = 'dungeon-hud';
         const hpEl = this.createStatBox(hud, 'Здоровье').value;
-        const statsEl = this.createStatBox(hud, 'Снаряжение').value;
+        const gearStat = this.createStatBox(hud, 'Снаряжение');
+        gearStat.box.classList.add('dungeon-stat-wide');
+        const statsEl = gearStat.value;
         const floorEl = this.createStatBox(hud, 'Этаж').value;
         const timerStat = this.createStatBox(hud, 'Время');
         timerStat.box.classList.add('hidden');
@@ -336,6 +339,7 @@ export class DungeonModule extends BaseGameModule {
         const enemyRenderer = new EnemyRenderer();
         const itemRenderer = new ItemRenderer();
         const playerRenderer = new PlayerRenderer();
+        const roomEventRenderer = new RoomEventRenderer();
         const drawEnemy = (ctx, size, kind) => {
             enemyRenderer.render(ctx, {
                 id: 1,
@@ -357,9 +361,18 @@ export class DungeonModule extends BaseGameModule {
             itemRenderer.render(ctx, { id: 1, kind, x: 0, y: 0 }, size, 1.2);
         };
         const heroEntries = HERO_PRESETS.map((preset, index) => ({
-            section: index === 0 ? `Герои на выбор (управление: ${left} ${down} ${up} ${right} • смена: 🧙)` : undefined,
-            name: `${preset.name} • ${preset.role}`,
-            stats: `❤ ${preset.hp} • ⚔ ${preset.atk} • 🛡 ${preset.def} • 🔦 ${preset.visionRadius}`,
+            section: index === 0
+                ? 'Герои на выбор (управление: ' + left + ' ' + down + ' ' + up + ' ' + right + ' • смена: 🧙)'
+                : undefined,
+            name: preset.name + ' • ' + preset.role,
+            stats: '❤ ' +
+                preset.hp +
+                ' • ⚔ ' +
+                preset.atk +
+                ' • 🛡 ' +
+                preset.def +
+                ' • 🔦 ' +
+                preset.visionRadius,
             description: preset.perk,
             render: (ctx, size) => {
                 playerRenderer.render(ctx, {
@@ -475,15 +488,72 @@ export class DungeonModule extends BaseGameModule {
                 render: (ctx, size) => drawItem(ctx, size, 'CURSED_SHIELD')
             },
             {
+                section: 'Проклятые алтари (в пустых комнатах)',
+                name: 'Алтарь крови',
+                stats: 'Цена: -30% текущего HP (мин. 1 HP) • Награда: +1 АТК или +1 ЗАЩ',
+                description: 'Багровый жертвенник в пустой комнате. При шаге на него забирает часть здоровья в обмен на постоянное усиление характеристик.',
+                render: (ctx, size) => {
+                    roomEventRenderer.renderAltar(ctx, { id: 1, kind: 'BLOOD', x: 0, y: 0, used: false }, size, 1.2);
+                }
+            },
+            {
+                name: 'Алтарь слепоты',
+                stats: 'Цена: -1.5 обзора на текущий этаж • Награда: открывает ключ на карте',
+                description: 'Окутывает героя тенью до конца этажа, но мгновенно снимает туман войны вокруг золотого ключа или выхода.',
+                render: (ctx, size) => {
+                    roomEventRenderer.renderAltar(ctx, { id: 2, kind: 'BLINDNESS', x: 0, y: 0, used: false }, size, 1.2);
+                }
+            },
+            {
+                name: 'Алтарь времени',
+                stats: 'Только на этажах с таймером • +30с, но призывает 2 врагов',
+                description: 'Продлевает обратный отсчёт на 30 секунд, но тут же вызывает двух скелетов.',
+                render: (ctx, size) => {
+                    roomEventRenderer.renderAltar(ctx, { id: 3, kind: 'TIME', x: 0, y: 0, used: false }, size, 1.2);
+                }
+            },
+            {
+                section: 'Испытания в комнатах',
+                name: 'Руническая последовательность',
+                stats: '3 руны (1 -> 2 -> 3) • Награда: Пиршество, клинок или щит',
+                description: 'При входе в комнату руны вспыхивают, показывая порядок. Наступите на них по очереди, чтобы получить награду.',
+                render: (ctx, size) => {
+                    roomEventRenderer.renderRunePuzzle(ctx, {
+                        id: 1,
+                        room: { x: 0, y: 0, w: 3, h: 3 },
+                        runes: [{ order: 1, x: 0, y: 0, activated: false }],
+                        nextOrder: 1,
+                        solved: false,
+                        hintStartTime: 0
+                    }, size, 0);
+                }
+            },
+            {
+                name: 'Тотем-арена',
+                stats: 'Запирает комнату решётками • Награда: ключ от решётки + зелье',
+                description: 'Активация тотема захлопывает все выходы из комнаты и призывает врагов. После победы над ними решётки исчезают.',
+                render: (ctx, size) => {
+                    roomEventRenderer.renderArenaTotem(ctx, { id: 1, x: 0, y: 0, room: { x: 0, y: 0, w: 3, h: 3 }, state: 'IDLE', gateIds: [], enemyIds: [] }, size, 1.2);
+                }
+            },
+            {
+                name: 'Хрупкий кристалл',
+                stats: 'Ломается с 1 удара • Награда: Пиршество или Острый клинок',
+                description: 'При входе в комнату страж пытается разбить кристалл раньше героя. Успейте нанести удар первым, чтобы забрать добычу.',
+                render: (ctx, size) => {
+                    roomEventRenderer.renderCrystal(ctx, { id: 1, x: 0, y: 0, room: { x: 0, y: 0, w: 3, h: 3 }, broken: false, alerted: false }, size, 1.2);
+                }
+            },
+            {
                 section: 'Уровни на время и запирающие ловушки (каждый 3-й этаж)',
                 name: 'Этажи с таймером',
-                stats: `Этаж 3, 6, 9... • ${timerRangeText} • Истечение = поражение`,
+                stats: 'Этаж 3, 6, 9... • ' + timerRangeText + ' • Истечение = поражение',
                 description: 'На каждом третьем этаже включается обратный отсчёт. Если не успеть спуститься по лестнице до нуля — герой погибнет.'
             },
             {
                 name: 'Нажимная плита-ловушка',
                 stats: 'Срабатывает при наступлении • Запирает решётку',
-                description: 'Красная руническая плита в коридоре. При срабатывании захлопывает открытую решётку обратно и переносит новый ключ в случайную комнату.',
+                description: 'Красная руническая плита в коридоре. При срабатывании захлопывает открытую решётку обратно и переносит новый ключ в самую дальнюю достижимую комнату.',
                 render: (ctx, size) => {
                     itemRenderer.renderTrap(ctx, { id: 1, x: 0, y: 0, triggered: false }, size, 1.2);
                 }
@@ -491,7 +561,7 @@ export class DungeonModule extends BaseGameModule {
             {
                 name: 'Запирающая печать',
                 stats: 'Забирает 1 ключ из инвентаря и возвращает его в глубину',
-                description: 'Фиолетовая руна в комнатах на уровнях с таймером. При подборе изымает ключ от решётки (или золотой ключ) и прячет его в другой комнате.',
+                description: 'Фиолетовая руна в комнатах на уровнях с таймером. При подборе изымает ключ от решётки (или золотой ключ) и прячет его в самой дальней достижимой комнате.',
                 render: (ctx, size) => drawItem(ctx, size, 'CURSED_SEAL')
             },
             {

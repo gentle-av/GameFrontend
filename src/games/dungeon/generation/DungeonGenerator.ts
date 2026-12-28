@@ -1,8 +1,12 @@
 import {
+  DungeonAltar,
+  DungeonArenaTotem,
   DungeonCrate,
+  DungeonCrystal,
   DungeonGate,
   DungeonItem,
   DungeonRubble,
+  DungeonRunePuzzle,
   DungeonTrap,
   EnemyEntity,
   Point,
@@ -11,6 +15,7 @@ import {
   TileType
 } from '../core/Types.js';
 import { DungeonPopulator } from './DungeonPopulator.js';
+import { RoomEventPopulator } from './RoomEventPopulator.js';
 
 export interface GeneratedFloor {
   tiles: TileType[][];
@@ -22,18 +27,22 @@ export interface GeneratedFloor {
   rubble: DungeonRubble[];
   gates: DungeonGate[];
   traps: DungeonTrap[];
+  altars: DungeonAltar[];
+  runePuzzles: DungeonRunePuzzle[];
+  arenaTotems: DungeonArenaTotem[];
+  crystals: DungeonCrystal[];
   secretRoom: SecretRoomInfo | null;
 }
 
 export class DungeonGenerator {
-  private readonly cols: number;
-  private readonly rows: number;
-  private populator: DungeonPopulator = new DungeonPopulator();
-  private nextObstacleId: number = 5000;
+  private cols: number;
+  private rows: number;
+  private populator: DungeonPopulator;
 
   constructor(cols: number, rows: number) {
     this.cols = cols;
     this.rows = rows;
+    this.populator = new DungeonPopulator();
   }
 
   public generate(floor: number): GeneratedFloor {
@@ -60,6 +69,17 @@ export class DungeonGenerator {
       occupied
     );
     const traps = this.placeTimedTraps(tiles, rooms, floor, playerStart, occupied);
+    const eventPopulator = new RoomEventPopulator();
+    const { altars, runePuzzles, arenaTotems, crystals } = eventPopulator.populate(
+      tiles,
+      rooms,
+      floor,
+      occupied,
+      gateKeys,
+      [],
+      gates,
+      traps
+    );
     const { enemies, items, crates } = this.populator.populate(
       tiles,
       rooms,
@@ -70,18 +90,108 @@ export class DungeonGenerator {
     if (floor % 3 === 0) {
       this.placeCursedSeals(tiles, rooms, floor, occupied, items);
     }
+    const allItems = [...gateKeys, ...items];
     return {
       tiles,
       playerStart,
       exitPos,
       enemies,
-      items: [...gateKeys, ...items],
+      items: allItems,
       crates,
       rubble,
       gates,
       traps,
+      altars,
+      runePuzzles,
+      arenaTotems,
+      crystals,
       secretRoom
     };
+  }
+
+  private carveSecretRoom(
+    tiles: TileType[][],
+    rooms: RoomRect[],
+    floor: number,
+    occupied: Set<string>
+  ): SecretRoomInfo | null {
+    const candidates: Array<{ door: Point; cells: Point[] }> = [];
+    for (let i = 1; i < rooms.length - 1; i++) {
+      const room = rooms[i];
+      for (let rx = room.x + 1; rx < room.x + room.w - 1; rx++) {
+        this.tryCollectSecretCandidate(tiles, rx, room.y - 1, 0, -1, candidates);
+        this.tryCollectSecretCandidate(tiles, rx, room.y + room.h, 0, 1, candidates);
+      }
+      for (let ry = room.y + 1; ry < room.y + room.h - 1; ry++) {
+        this.tryCollectSecretCandidate(tiles, room.x - 1, ry, -1, 0, candidates);
+        this.tryCollectSecretCandidate(tiles, room.x + room.w, ry, 1, 0, candidates);
+      }
+    }
+    if (candidates.length === 0) {
+      return null;
+    }
+    const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+    for (const cell of chosen.cells) {
+      tiles[cell.y][cell.x] = 'FLOOR';
+    }
+    occupied.add(`${chosen.door.x},${chosen.door.y}`);
+    const stashPos = chosen.cells[chosen.cells.length - 1];
+    occupied.add(`${stashPos.x},${stashPos.y}`);
+    const hasLadderKey = floor % 2 === 1 || Math.random() < 0.65;
+    return {
+      doorPos: chosen.door,
+      cells: chosen.cells,
+      isOpen: false,
+      hasLadderKey
+    };
+  }
+
+  private tryCollectSecretCandidate(
+    tiles: TileType[][],
+    doorX: number,
+    doorY: number,
+    dx: number,
+    dy: number,
+    out: Array<{ door: Point; cells: Point[] }>
+  ): void {
+    const c1x = doorX + dx;
+    const c1y = doorY + dy;
+    const c2x = doorX + dx * 2;
+    const c2y = doorY + dy * 2;
+    const checkPoints: Point[] = [
+      { x: doorX, y: doorY },
+      { x: c1x, y: c1y },
+      { x: c2x, y: c2y }
+    ];
+    for (const pt of checkPoints) {
+      if (pt.x < 2 || pt.y < 2 || pt.x >= this.cols - 2 || pt.y >= this.rows - 2) {
+        return;
+      }
+      if (tiles[pt.y][pt.x] !== 'WALL') {
+        return;
+      }
+    }
+    const perpX = dy !== 0 ? 1 : 0;
+    const perpY = dx !== 0 ? 1 : 0;
+    const sideChecks: Point[] = [
+      { x: c1x + perpX, y: c1y + perpY },
+      { x: c1x - perpX, y: c1y - perpY },
+      { x: c2x + perpX, y: c2y + perpY },
+      { x: c2x - perpX, y: c2y - perpY },
+      { x: c2x + dx, y: c2y + dy }
+    ];
+    for (const pt of sideChecks) {
+      if (tiles[pt.y][pt.x] !== 'WALL') {
+        return;
+      }
+    }
+    out.push({
+      door: { x: doorX, y: doorY },
+      cells: [
+        { x: c1x, y: c1y },
+        { x: c2x, y: c2y }
+      ]
+    });
   }
 
   private placeTimedTraps(
@@ -95,44 +205,32 @@ export class DungeonGenerator {
       return [];
     }
     const traps: DungeonTrap[] = [];
-    const trapCount = Math.min(4, 2 + Math.floor(floor / 6));
-    const roomCells = new Set<string>();
-    rooms.forEach(room => {
-      for (let ry = room.y; ry < room.y + room.h; ry++) {
-        for (let rx = room.x; rx < room.x + room.w; rx++) {
-          roomCells.add(`${rx},${ry}`);
-        }
-      }
-    });
     const candidates: Point[] = [];
-    for (let y = 2; y < this.rows - 2; y++) {
-      for (let x = 2; x < this.cols - 2; x++) {
-        const key = `${x},${y}`;
-        if (tiles[y][x] !== 'FLOOR' || occupied.has(key)) {
+    for (let y = 1; y < this.rows - 1; y++) {
+      for (let x = 1; x < this.cols - 1; x++) {
+        if (tiles[y][x] !== 'FLOOR' || occupied.has(`${x},${y}`)) {
           continue;
         }
-        if (Math.abs(x - playerStart.x) + Math.abs(y - playerStart.y) < 5) {
+        if (Math.hypot(x - playerStart.x, y - playerStart.y) < 4) {
           continue;
         }
-        if (!roomCells.has(key)) {
+        const inRoom = rooms.some(
+          r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h
+        );
+        if (!inRoom) {
           candidates.push({ x, y });
         }
       }
     }
     const shuffled = candidates.sort(() => Math.random() - 0.5);
-    for (const pt of shuffled) {
-      if (traps.length >= trapCount) {
-        break;
-      }
-      const tooClose = traps.some(t => Math.abs(t.x - pt.x) + Math.abs(t.y - pt.y) < 4);
-      if (tooClose) {
-        continue;
-      }
-      occupied.add(`${pt.x},${pt.y}`);
+    const trapCount = Math.min(shuffled.length, 2 + Math.floor(floor / 6));
+    for (let i = 0; i < trapCount; i++) {
+      const pos = shuffled[i];
+      occupied.add(`${pos.x},${pos.y}`);
       traps.push({
-        id: this.nextObstacleId++,
-        x: pt.x,
-        y: pt.y,
+        id: 5000 + i,
+        x: pos.x,
+        y: pos.y,
         triggered: false
       });
     }
@@ -146,184 +244,28 @@ export class DungeonGenerator {
     occupied: Set<string>,
     items: DungeonItem[]
   ): void {
-    const sealCount = Math.min(3, 1 + Math.floor(floor / 6));
-    for (let i = 0; i < sealCount; i++) {
-      const room = rooms[1 + ((i * 2 + 1) % Math.max(1, rooms.length - 1))];
-      const candidates: Point[] = [];
+    const candidates: Point[] = [];
+    for (let i = 1; i < rooms.length - 1; i++) {
+      const room = rooms[i];
       for (let ry = room.y; ry < room.y + room.h; ry++) {
         for (let rx = room.x; rx < room.x + room.w; rx++) {
-          const key = `${rx},${ry}`;
-          if (tiles[ry][rx] === 'FLOOR' && !occupied.has(key)) {
+          if (tiles[ry][rx] === 'FLOOR' && !occupied.has(`${rx},${ry}`)) {
             candidates.push({ x: rx, y: ry });
           }
         }
       }
-      if (candidates.length === 0) {
-        continue;
-      }
-      const spot = candidates[Math.floor(Math.random() * candidates.length)];
-      occupied.add(`${spot.x},${spot.y}`);
+    }
+    const shuffled = candidates.sort(() => Math.random() - 0.5);
+    const sealCount = Math.min(shuffled.length, 1 + Math.floor(floor / 6));
+    for (let i = 0; i < sealCount; i++) {
+      const pos = shuffled[i];
+      occupied.add(`${pos.x},${pos.y}`);
       items.push({
-        id: this.nextObstacleId++,
+        id: 9000 + i,
         kind: 'CURSED_SEAL',
-        x: spot.x,
-        y: spot.y
+        x: pos.x,
+        y: pos.y
       });
-    }
-  }
-
-  private carveSecretRoom(
-    tiles: TileType[][],
-    rooms: RoomRect[],
-    floor: number,
-    occupied: Set<string>
-  ): SecretRoomInfo | null {
-    const dirs: Point[] = [
-      { x: 1, y: 0 },
-      { x: -1, y: 0 },
-      { x: 0, y: 1 },
-      { x: 0, y: -1 }
-    ];
-    const candidateRooms = rooms.slice(1).sort(() => Math.random() - 0.5);
-    for (const room of candidateRooms) {
-      const shuffledDirs = [...dirs].sort(() => Math.random() - 0.5);
-      for (const dir of shuffledDirs) {
-        const wallAnchors: Point[] = [];
-        if (dir.x === 1) {
-          for (let y = room.y; y < room.y + room.h; y++) {
-            wallAnchors.push({ x: room.x + room.w, y });
-          }
-        } else if (dir.x === -1) {
-          for (let y = room.y; y < room.y + room.h; y++) {
-            wallAnchors.push({ x: room.x - 1, y });
-          }
-        } else if (dir.y === 1) {
-          for (let x = room.x; x < room.x + room.w; x++) {
-            wallAnchors.push({ x, y: room.y + room.h });
-          }
-        } else {
-          for (let x = room.x; x < room.x + room.w; x++) {
-            wallAnchors.push({ x, y: room.y - 1 });
-          }
-        }
-        for (const door of wallAnchors.sort(() => Math.random() - 0.5)) {
-          if (
-            door.x <= 1 ||
-            door.x >= this.cols - 2 ||
-            door.y <= 1 ||
-            door.y >= this.rows - 2 ||
-            tiles[door.y][door.x] !== 'WALL'
-          ) {
-            continue;
-          }
-          const c1: Point = { x: door.x + dir.x, y: door.y + dir.y };
-          const perp: Point = { x: dir.y, y: dir.x };
-          const c2: Point = { x: c1.x + perp.x, y: c1.y + perp.y };
-          const c3: Point = { x: c1.x + dir.x, y: c1.y + dir.y };
-          const desiredCells = [c1, c2, c3].filter(
-            pt => pt.x > 0 && pt.x < this.cols - 1 && pt.y > 0 && pt.y < this.rows - 1
-          );
-          if (desiredCells.length < 2) {
-            continue;
-          }
-          const valid = desiredCells.every(cell => {
-            if (tiles[cell.y][cell.x] !== 'WALL') {
-              return false;
-            }
-            for (let ny = cell.y - 1; ny <= cell.y + 1; ny++) {
-              for (let nx = cell.x - 1; nx <= cell.x + 1; nx++) {
-                if (nx === door.x && ny === door.y) {
-                  continue;
-                }
-                const isSecretSelf = desiredCells.some(sc => sc.x === nx && sc.y === ny);
-                if (!isSecretSelf && tiles[ny]?.[nx] === 'FLOOR') {
-                  return false;
-                }
-              }
-            }
-            return true;
-          });
-          if (!valid) {
-            continue;
-          }
-          desiredCells.forEach(cell => {
-            tiles[cell.y][cell.x] = 'FLOOR';
-          });
-          occupied.add(`${door.x},${door.y}`);
-          const hasLadderKey = floor >= 2 && Math.random() < 0.45;
-          return {
-            doorPos: door,
-            cells: desiredCells,
-            isOpen: false,
-            hasLadderKey
-          };
-        }
-      }
-    }
-    return null;
-  }
-
-  private carveRooms(tiles: TileType[][]): RoomRect[] {
-    const rooms: RoomRect[] = [];
-    const targetRooms = 11;
-    for (let attempt = 0; attempt < 260 && rooms.length < targetRooms; attempt++) {
-      const w = 4 + Math.floor(Math.random() * 4);
-      const h = 4 + Math.floor(Math.random() * 3);
-      const x = 1 + Math.floor(Math.random() * (this.cols - w - 2));
-      const y = 1 + Math.floor(Math.random() * (this.rows - h - 2));
-      const candidate: RoomRect = { x, y, w, h };
-      const overlaps = rooms.some(
-        other =>
-          candidate.x - 1 < other.x + other.w &&
-          candidate.x + candidate.w + 1 > other.x &&
-          candidate.y - 1 < other.y + other.h &&
-          candidate.y + candidate.h + 1 > other.y
-      );
-      if (!overlaps) {
-        rooms.push(candidate);
-        for (let ry = y; ry < y + h; ry++) {
-          for (let rx = x; rx < x + w; rx++) {
-            tiles[ry][rx] = 'FLOOR';
-          }
-        }
-      }
-    }
-    if (rooms.length < 2) {
-      const fallbackA: RoomRect = { x: 2, y: 2, w: 5, h: 5 };
-      const fallbackB: RoomRect = { x: this.cols - 8, y: this.rows - 8, w: 5, h: 5 };
-      [fallbackA, fallbackB].forEach(room => {
-        for (let ry = room.y; ry < room.y + room.h; ry++) {
-          for (let rx = room.x; rx < room.x + room.w; rx++) {
-            tiles[ry][rx] = 'FLOOR';
-          }
-        }
-      });
-      return [fallbackA, fallbackB];
-    }
-    rooms.sort((a, b) => a.x - b.x);
-    return rooms;
-  }
-
-  private connectRooms(tiles: TileType[][], rooms: RoomRect[]): void {
-    for (let i = 1; i < rooms.length; i++) {
-      const a = this.roomCenter(rooms[i - 1]);
-      const b = this.roomCenter(rooms[i]);
-      this.carveTunnel(tiles, a, b, i % 2 === 0);
-    }
-  }
-
-  private carveBypassCorridors(tiles: TileType[][], rooms: RoomRect[]): void {
-    if (rooms.length >= 4) {
-      this.carveTunnel(tiles, this.roomCenter(rooms[0]), this.roomCenter(rooms[3]), false);
-    }
-    if (rooms.length >= 7) {
-      const midIndex = Math.floor(rooms.length / 2);
-      this.carveTunnel(
-        tiles,
-        this.roomCenter(rooms[midIndex]),
-        this.roomCenter(rooms[rooms.length - 1]),
-        true
-      );
     }
   }
 
@@ -338,129 +280,104 @@ export class DungeonGenerator {
     const rubble: DungeonRubble[] = [];
     const gates: DungeonGate[] = [];
     const gateKeys: DungeonItem[] = [];
-    const roomCells = new Set<string>();
-    rooms.forEach(room => {
-      for (let ry = room.y; ry < room.y + room.h; ry++) {
-        for (let rx = room.x; rx < room.x + room.w; rx++) {
-          roomCells.add(`${rx},${ry}`);
-        }
-      }
-    });
-    const chokePoints: Point[] = [];
-    for (let y = 2; y < this.rows - 2; y++) {
-      for (let x = 2; x < this.cols - 2; x++) {
-        const key = `${x},${y}`;
-        if (tiles[y][x] !== 'FLOOR' || roomCells.has(key) || occupied.has(key)) {
+    const corridorChokes: Point[] = [];
+    for (let y = 1; y < this.rows - 1; y++) {
+      for (let x = 1; x < this.cols - 1; x++) {
+        if (tiles[y][x] !== 'FLOOR') {
           continue;
         }
-        const vertChoke =
-          tiles[y - 1][x] === 'WALL' &&
-          tiles[y + 1][x] === 'WALL' &&
-          tiles[y][x - 1] === 'FLOOR' &&
-          tiles[y][x + 1] === 'FLOOR';
-        const horizChoke =
-          tiles[y][x - 1] === 'WALL' &&
-          tiles[y][x + 1] === 'WALL' &&
-          tiles[y - 1][x] === 'FLOOR' &&
-          tiles[y + 1][x] === 'FLOOR';
-        if (vertChoke || horizChoke) {
-          chokePoints.push({ x, y });
+        const key = `${x},${y}`;
+        if (occupied.has(key)) {
+          continue;
+        }
+        if (
+          Math.hypot(x - playerStart.x, y - playerStart.y) < 3.5 ||
+          Math.hypot(x - exitPos.x, y - exitPos.y) < 2.5
+        ) {
+          continue;
+        }
+        const inRoom = rooms.some(
+          r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h
+        );
+        if (inRoom) {
+          continue;
+        }
+        const nWall = tiles[y - 1][x] === 'WALL';
+        const sWall = tiles[y + 1][x] === 'WALL';
+        const wWall = tiles[y][x - 1] === 'WALL';
+        const eWall = tiles[y][x + 1] === 'WALL';
+        if ((nWall && sWall && !wWall && !eWall) || (wWall && eWall && !nWall && !sWall)) {
+          corridorChokes.push({ x, y });
         }
       }
     }
-    const shuffled = chokePoints.sort(() => Math.random() - 0.5);
-    const maxRubble = Math.min(2 + Math.floor(floor / 2), 4);
-    const maxGates = Math.min(2 + Math.floor(floor / 3), 3);
-    const rubbleHp = 10 + floor * 4;
+    const shuffled = corridorChokes.sort(() => Math.random() - 0.5);
+    const chosen: Point[] = [];
     for (const pt of shuffled) {
-      const key = `${pt.x},${pt.y}`;
-      if (occupied.has(key)) {
-        continue;
-      }
-      const tooClose = [...rubble, ...gates].some(
-        obs => Math.abs(obs.x - pt.x) + Math.abs(obs.y - pt.y) < 4
-      );
-      if (tooClose) {
-        continue;
-      }
-      if (rubble.length < maxRubble) {
-        occupied.add(key);
-        rubble.push({
-          id: this.nextObstacleId++,
-          x: pt.x,
-          y: pt.y,
-          hp: rubbleHp,
-          maxHp: rubbleHp
-        });
+      if (chosen.every(c => Math.hypot(c.x - pt.x, c.y - pt.y) >= 4)) {
+        chosen.push(pt);
       }
     }
-    const activeBlockers = new Set<string>();
-    for (const pt of shuffled) {
-      if (gates.length >= maxGates) {
-        break;
-      }
-      const key = `${pt.x},${pt.y}`;
-      if (occupied.has(key)) {
-        continue;
-      }
-      if (Math.abs(pt.x - playerStart.x) + Math.abs(pt.y - playerStart.y) < 6) {
-        continue;
-      }
-      const tooClose = [...rubble, ...gates].some(
-        obs => Math.abs(obs.x - pt.x) + Math.abs(obs.y - pt.y) < 4
-      );
-      if (tooClose) {
-        continue;
-      }
-      activeBlockers.add(key);
-      const reachableBeforeGate = this.collectReachableCells(tiles, playerStart, activeBlockers);
-      if (reachableBeforeGate.has(`${exitPos.x},${exitPos.y}`)) {
-        activeBlockers.delete(key);
-        continue;
-      }
-      const keyCandidates: Point[] = [];
-      reachableBeforeGate.forEach(cellKey => {
-        if (occupied.has(cellKey) || !roomCells.has(cellKey)) {
-          return;
+    const maxObstacles = Math.min(chosen.length, 3 + Math.floor(floor / 2));
+    const baseHp = 10 + floor * 2;
+    let nextId = 1;
+    for (let i = 0; i < maxObstacles; i++) {
+      const pos = chosen[i];
+      if (i % 2 === 0 && gates.length < 2) {
+        const keySpot = this.findReachableKeySpot(
+          tiles,
+          playerStart,
+          pos,
+          gates,
+          rubble,
+          occupied
+        );
+        if (keySpot) {
+          occupied.add(`${pos.x},${pos.y}`);
+          occupied.add(`${keySpot.x},${keySpot.y}`);
+          gates.push({
+            id: nextId++,
+            x: pos.x,
+            y: pos.y,
+            isOpen: false
+          });
+          gateKeys.push({
+            id: 2000 + nextId,
+            kind: 'GATE_KEY',
+            x: keySpot.x,
+            y: keySpot.y
+          });
+          continue;
         }
-        const [cx, cy] = cellKey.split(',').map(Number);
-        keyCandidates.push({ x: cx, y: cy });
-      });
-      if (keyCandidates.length === 0) {
-        activeBlockers.delete(key);
-        continue;
       }
-      const keySpot = keyCandidates[Math.floor(Math.random() * keyCandidates.length)];
-      occupied.add(key);
-      occupied.add(`${keySpot.x},${keySpot.y}`);
-      gates.push({
-        id: this.nextObstacleId++,
-        x: pt.x,
-        y: pt.y,
-        isOpen: false
-      });
-      gateKeys.push({
-        id: this.nextObstacleId++,
-        kind: 'GATE_KEY',
-        x: keySpot.x,
-        y: keySpot.y
+      occupied.add(`${pos.x},${pos.y}`);
+      rubble.push({
+        id: nextId++,
+        x: pos.x,
+        y: pos.y,
+        hp: baseHp,
+        maxHp: baseHp
       });
     }
     return { rubble, gates, gateKeys };
   }
 
-  private collectReachableCells(
+  private findReachableKeySpot(
     tiles: TileType[][],
     start: Point,
-    blocked: Set<string>
-  ): Set<string> {
-    const visited = new Set<string>();
-    const startKey = `${start.x},${start.y}`;
-    if (blocked.has(startKey)) {
-      return visited;
-    }
+    newGate: Point,
+    existingGates: DungeonGate[],
+    existingRubble: DungeonRubble[],
+    occupied: Set<string>
+  ): Point | null {
+    const blocked = new Set<string>([
+      `${newGate.x},${newGate.y}`,
+      ...existingGates.map(g => `${g.x},${g.y}`),
+      ...existingRubble.map(r => `${r.x},${r.y}`)
+    ]);
+    const visited = new Set<string>([`${start.x},${start.y}`]);
     const queue: Point[] = [start];
-    visited.add(startKey);
+    const reachable: Point[] = [];
     const dirs: Point[] = [
       { x: 1, y: 0 },
       { x: -1, y: 0 },
@@ -469,69 +386,152 @@ export class DungeonGenerator {
     ];
     while (queue.length > 0) {
       const curr = queue.shift()!;
-      for (const d of dirs) {
-        const nx = curr.x + d.x;
-        const ny = curr.y + d.y;
-        const nKey = `${nx},${ny}`;
+      for (const dir of dirs) {
+        const nx = curr.x + dir.x;
+        const ny = curr.y + dir.y;
+        const key = `${nx},${ny}`;
         if (
-          nx > 0 &&
-          nx < this.cols - 1 &&
-          ny > 0 &&
-          ny < this.rows - 1 &&
-          tiles[ny][nx] === 'FLOOR' &&
-          !blocked.has(nKey) &&
-          !visited.has(nKey)
+          nx < 1 ||
+          nx >= this.cols - 1 ||
+          ny < 1 ||
+          ny >= this.rows - 1 ||
+          visited.has(key) ||
+          blocked.has(key)
         ) {
-          visited.add(nKey);
+          continue;
+        }
+        if (tiles[ny][nx] === 'FLOOR') {
+          visited.add(key);
           queue.push({ x: nx, y: ny });
+          if (!occupied.has(key) && Math.hypot(nx - start.x, ny - start.y) >= 2.5) {
+            reachable.push({ x: nx, y: ny });
+          }
         }
       }
     }
-    return visited;
+    if (reachable.length === 0) {
+      return null;
+    }
+    return reachable[Math.floor(Math.random() * reachable.length)];
   }
 
-  private carveTunnel(tiles: TileType[][], a: Point, b: Point, verticalFirst: boolean): void {
-    let cx = a.x;
-    let cy = a.y;
-    if (verticalFirst) {
-      while (cy !== b.y) {
-        tiles[cy][cx] = 'FLOOR';
-        cy += cy < b.y ? 1 : -1;
-      }
-      while (cx !== b.x) {
-        tiles[cy][cx] = 'FLOOR';
-        cx += cx < b.x ? 1 : -1;
-      }
-    } else {
-      while (cx !== b.x) {
-        tiles[cy][cx] = 'FLOOR';
-        cx += cx < b.x ? 1 : -1;
-      }
-      while (cy !== b.y) {
-        tiles[cy][cx] = 'FLOOR';
-        cy += cy < b.y ? 1 : -1;
+  private carveRooms(tiles: TileType[][]): RoomRect[] {
+    const rooms: RoomRect[] = [];
+    const targetRooms = 11;
+    const maxAttempts = 80;
+    for (let attempt = 0; attempt < maxAttempts && rooms.length < targetRooms; attempt++) {
+      const w = Math.floor(Math.random() * 4) + 4;
+      const h = Math.floor(Math.random() * 3) + 4;
+      const x = Math.floor(Math.random() * (this.cols - w - 2)) + 1;
+      const y = Math.floor(Math.random() * (this.rows - h - 2)) + 1;
+      const candidate: RoomRect = { x, y, w, h };
+      const overlaps = rooms.some(
+        room =>
+          candidate.x - 1 < room.x + room.w &&
+          candidate.x + candidate.w + 1 > room.x &&
+          candidate.y - 1 < room.y + room.h &&
+          candidate.y + candidate.h + 1 > room.y
+      );
+      if (!overlaps) {
+        this.carveRoom(tiles, candidate);
+        rooms.push(candidate);
       }
     }
-    tiles[cy][cx] = 'FLOOR';
+    if (rooms.length < 2) {
+      const fallbackA: RoomRect = { x: 2, y: 2, w: 6, h: 5 };
+      const fallbackB: RoomRect = { x: this.cols - 9, y: this.rows - 8, w: 6, h: 5 };
+      this.carveRoom(tiles, fallbackA);
+      this.carveRoom(tiles, fallbackB);
+      rooms.push(fallbackA, fallbackB);
+    }
+    return rooms;
+  }
+
+  private carveRoom(tiles: TileType[][], room: RoomRect): void {
+    for (let ry = room.y; ry < room.y + room.h; ry++) {
+      for (let rx = room.x; rx < room.x + room.w; rx++) {
+        tiles[ry][rx] = 'FLOOR';
+      }
+    }
+  }
+
+  private connectRooms(tiles: TileType[][], rooms: RoomRect[]): void {
+    for (let i = 1; i < rooms.length; i++) {
+      const prev = this.roomCenter(rooms[i - 1]);
+      const curr = this.roomCenter(rooms[i]);
+      if (Math.random() < 0.5) {
+        this.carveHorizontalTunnel(tiles, prev.x, curr.x, prev.y);
+        this.carveVerticalTunnel(tiles, prev.y, curr.y, curr.x);
+      } else {
+        this.carveVerticalTunnel(tiles, prev.y, curr.y, prev.x);
+        this.carveHorizontalTunnel(tiles, prev.x, curr.x, curr.y);
+      }
+    }
+  }
+
+  private carveBypassCorridors(tiles: TileType[][], rooms: RoomRect[]): void {
+    if (rooms.length < 3) {
+      return;
+    }
+    const extraLinks = Math.max(2, Math.floor(rooms.length / 3));
+    for (let i = 0; i < extraLinks; i++) {
+      const idxA = Math.floor(Math.random() * rooms.length);
+      let idxB = (idxA + 2 + Math.floor(Math.random() * Math.max(1, rooms.length - 3))) % rooms.length;
+      if (idxA === idxB) {
+        idxB = (idxA + 1) % rooms.length;
+      }
+      const centerA = this.roomCenter(rooms[idxA]);
+      const centerB = this.roomCenter(rooms[idxB]);
+      if (Math.random() < 0.5) {
+        this.carveHorizontalTunnel(tiles, centerA.x, centerB.x, centerA.y);
+        this.carveVerticalTunnel(tiles, centerA.y, centerB.y, centerB.x);
+      } else {
+        this.carveVerticalTunnel(tiles, centerA.y, centerB.y, centerA.x);
+        this.carveHorizontalTunnel(tiles, centerA.x, centerB.x, centerB.y);
+      }
+    }
   }
 
   private addRoomPillars(tiles: TileType[][], rooms: RoomRect[]): void {
     for (let i = 1; i < rooms.length - 1; i++) {
       const room = rooms[i];
-      if (room.w >= 5 && room.h >= 5) {
-        const px = room.x + Math.floor(room.w / 2);
-        const py = room.y + Math.floor(room.h / 2);
-        tiles[py][px] = 'WALL';
+      if (room.w >= 6 && room.h >= 5 && Math.random() < 0.55) {
+        const center = this.roomCenter(room);
+        tiles[center.y][center.x] = 'WALL';
       }
     }
   }
 
-  private roomCenter(room: RoomRect): Point {
-    const cx = Math.floor(room.x + room.w / 2);
-    const cy = Math.floor(room.y + room.h / 2);
-    if (room.w >= 5 && room.h >= 5) {
-      return { x: cx - 1, y: cy };
+  private carveHorizontalTunnel(
+    tiles: TileType[][],
+    x1: number,
+    x2: number,
+    y: number
+  ): void {
+    const start = Math.min(x1, x2);
+    const end = Math.max(x1, x2);
+    for (let x = start; x <= end; x++) {
+      tiles[y][x] = 'FLOOR';
     }
-    return { x: cx, y: cy };
+  }
+
+  private carveVerticalTunnel(
+    tiles: TileType[][],
+    y1: number,
+    y2: number,
+    x: number
+  ): void {
+    const start = Math.min(y1, y2);
+    const end = Math.max(y1, y2);
+    for (let y = start; y <= end; y++) {
+      tiles[y][x] = 'FLOOR';
+    }
+  }
+
+  private roomCenter(room: RoomRect): Point {
+    return {
+      x: Math.floor(room.x + room.w / 2),
+      y: Math.floor(room.y + room.h / 2)
+    };
   }
 }

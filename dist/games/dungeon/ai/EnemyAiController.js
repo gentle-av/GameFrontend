@@ -9,6 +9,21 @@ export class EnemyAiController {
             if (ctx.isPlayerDead()) {
                 break;
             }
+            const activeCrystal = ctx.crystals.find(c => !c.broken &&
+                c.alerted &&
+                Math.hypot(c.x - enemy.x, c.y - enemy.y) <= 7.5 &&
+                this.vision.hasLineOfSight(ctx.tiles, enemy.x, enemy.y, c.x, c.y));
+            if (activeCrystal) {
+                if (Math.abs(activeCrystal.x - enemy.x) + Math.abs(activeCrystal.y - enemy.y) === 1) {
+                    enemy.lungeX = (activeCrystal.x - enemy.x) * 0.4;
+                    enemy.lungeY = (activeCrystal.y - enemy.y) * 0.4;
+                    ctx.onEnemyHitCrystal(enemy, activeCrystal, now);
+                    continue;
+                }
+                if (this.moveTowardTarget(enemy, { x: activeCrystal.x, y: activeCrystal.y }, false, ctx, now)) {
+                    continue;
+                }
+            }
             const isVisible = ctx.visibility[enemy.y][enemy.x] === 'VISIBLE';
             if (!isVisible) {
                 if (enemy.kind === 'SLIME' && Math.random() < 0.35) {
@@ -252,6 +267,9 @@ export class EnemyAiController {
             return false;
         }
         if (!phaseWalls && ctx.gates.some(g => g.x === x && g.y === y && !g.isOpen)) {
+            return false;
+        }
+        if (!phaseWalls && ctx.crystals.some(c => !c.broken && c.x === x && c.y === y)) {
             return false;
         }
         if (ctx.player.x === x && ctx.player.y === y) {
