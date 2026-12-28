@@ -227,7 +227,9 @@ export class DungeonModule extends BaseGameModule {
         const timerStat = this.createStatBox(hud, 'Время');
         timerStat.box.classList.add('hidden');
         const scoreEl = this.createStatBox(hud, 'Счёт').value;
-        const bestEl = this.createStatBox(hud, 'Рекорд').value;
+        const bestStat = this.createStatBox(hud, 'Рекорд');
+        bestStat.box.classList.add('dungeon-stat-best');
+        const bestEl = bestStat.value;
         bestEl.textContent = initialBest.toString();
         const gameArea = document.createElement('div');
         gameArea.className = 'dungeon-game-area';

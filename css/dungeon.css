@@ -622,3 +622,24 @@
   font-size: 0.88rem;
   color: #a89984;
 }
+
+@media (max-width: 768px) {
+  .dungeon-hud {
+    display: flex;
+    width: 100%;
+    gap: 6px;
+  }
+
+  .dungeon-hud > * {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .dungeon-hud > .dungeon-stat-wide {
+    flex: 1.35 1 0;
+  }
+
+  .dungeon-stat-best {
+    display: none;
+  }
+}
