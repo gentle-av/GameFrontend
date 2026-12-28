@@ -398,6 +398,10 @@ export class DungeonModule extends BaseGameModule {
     const down = keybindings?.getLabel('global.down') ?? 'J';
     const up = keybindings?.getLabel('global.up') ?? 'K';
     const right = keybindings?.getLabel('global.right') ?? 'L';
+    const isMobile =
+      typeof window !== 'undefined' &&
+      (window.innerWidth <= 920 || window.innerHeight <= 540 || navigator.maxTouchPoints > 0);
+    const timerRangeText = isMobile ? '300с -> 180с' : '150с -> 90с';
     const enemyRenderer = new EnemyRenderer();
     const itemRenderer = new ItemRenderer();
     const playerRenderer = new PlayerRenderer();
@@ -555,7 +559,7 @@ export class DungeonModule extends BaseGameModule {
       {
         section: 'Уровни на время и запирающие ловушки (каждый 3-й этаж)',
         name: 'Этажи с таймером',
-        stats: 'Этаж 3, 6, 9... • 150с -> 90с • Истечение = поражение',
+        stats: `Этаж 3, 6, 9... • ${timerRangeText} • Истечение = поражение`,
         description: 'На каждом третьем этаже включается обратный отсчёт. Если не успеть спуститься по лестнице до нуля — герой погибнет.'
       },
       {

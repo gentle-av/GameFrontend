@@ -212,3 +212,9 @@
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+@media (max-width: 920px), (max-height: 540px), (pointer: coarse) {
+  .auth-btn-controls {
+    display: none;
+  }
+}

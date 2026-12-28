@@ -13,7 +13,7 @@ export class AuthBarView {
         }
         const controlsBtn = document.createElement('button');
         controlsBtn.type = 'button';
-        controlsBtn.className = 'auth-btn';
+        controlsBtn.className = 'auth-btn auth-btn-controls';
         controlsBtn.textContent = 'Управление';
         controlsBtn.addEventListener('click', () => this.onOpenControls());
         const statsBtn = document.createElement('button');

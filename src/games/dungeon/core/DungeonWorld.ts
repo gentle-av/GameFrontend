@@ -141,7 +141,11 @@ export class DungeonWorld {
     this.playerLunge = { x: 0, y: 0 };
     if (this.floor % 3 === 0) {
       const cycle = Math.floor(this.floor / 3) - 1;
-      const seconds = Math.max(90, 150 - cycle * 10);
+      const baseSeconds = Math.max(90, 150 - cycle * 10);
+      const isMobile =
+        typeof window !== 'undefined' &&
+        (window.innerWidth <= 920 || window.innerHeight <= 540 || navigator.maxTouchPoints > 0);
+      const seconds = isMobile ? baseSeconds * 2 : baseSeconds;
       this.floorTimeLimitMs = seconds * 1000;
       this.floorTimeLeftMs = this.floorTimeLimitMs;
     } else {
@@ -165,6 +169,61 @@ export class DungeonWorld {
       return true;
     }
     return false;
+  }
+
+  private findFarthestReachableItemSpot(startX: number, startY: number): Point | null {
+    const closedGates = new Set(
+      this.gates.filter(gate => !gate.isOpen).map(gate => `${gate.x},${gate.y}`)
+    );
+    const rubbleCells = new Set(this.rubble.map(rock => `${rock.x},${rock.y}`));
+    const occupied = new Set<string>([
+      `${this.player.x},${this.player.y}`,
+      `${this.exitPos.x},${this.exitPos.y}`,
+      ...this.items.map(item => `${item.x},${item.y}`),
+      ...this.crates.map(crate => `${crate.x},${crate.y}`),
+      ...this.traps.map(trap => `${trap.x},${trap.y}`),
+      ...closedGates,
+      ...rubbleCells
+    ]);
+    const visited = new Set<string>([`${startX},${startY}`]);
+    const queue: Array<{ x: number; y: number; dist: number }> = [{ x: startX, y: startY, dist: 0 }];
+    const candidates: Array<{ x: number; y: number; dist: number }> = [];
+    const dirs: Point[] = [
+      { x: 1, y: 0 },
+      { x: -1, y: 0 },
+      { x: 0, y: 1 },
+      { x: 0, y: -1 }
+    ];
+    while (queue.length > 0) {
+      const current = queue.shift()!;
+      const key = `${current.x},${current.y}`;
+      if (current.dist > 0 && !occupied.has(key)) {
+        candidates.push({ x: current.x, y: current.y, dist: current.dist });
+      }
+      for (const dir of dirs) {
+        const nx = current.x + dir.x;
+        const ny = current.y + dir.y;
+        const nKey = `${nx},${ny}`;
+        if (nx < 1 || ny < 1 || nx >= this.cols - 1 || ny >= this.rows - 1) {
+          continue;
+        }
+        if (visited.has(nKey) || this.tiles[ny][nx] !== 'FLOOR') {
+          continue;
+        }
+        if (closedGates.has(nKey) || rubbleCells.has(nKey)) {
+          continue;
+        }
+        visited.add(nKey);
+        queue.push({ x: nx, y: ny, dist: current.dist + 1 });
+      }
+    }
+    if (candidates.length === 0) {
+      return null;
+    }
+    candidates.sort((a, b) => b.dist - a.dist);
+    const poolSize = Math.max(1, Math.ceil(candidates.length * 0.2));
+    const chosen = candidates[Math.floor(Math.random() * poolSize)];
+    return { x: chosen.x, y: chosen.y };
   }
 
   public isTimedFloor(): boolean {
@@ -449,30 +508,10 @@ export class DungeonWorld {
   }
 
   private spawnRelocatedKey(kind: 'KEY' | 'GATE_KEY'): void {
-    const candidates: Point[] = [];
-    for (let y = 2; y < this.rows - 2; y++) {
-      for (let x = 2; x < this.cols - 2; x++) {
-        if (this.tiles[y][x] !== 'FLOOR') {
-          continue;
-        }
-        if (Math.abs(x - this.player.x) + Math.abs(y - this.player.y) < 5) {
-          continue;
-        }
-        const busy =
-          (x === this.exitPos.x && y === this.exitPos.y) ||
-          this.items.some(it => it.x === x && it.y === y) ||
-          this.crates.some(c => c.x === x && c.y === y) ||
-          this.rubble.some(r => r.x === x && r.y === y) ||
-          this.gates.some(g => g.x === x && g.y === y);
-        if (!busy) {
-          candidates.push({ x, y });
-        }
-      }
-    }
-    if (candidates.length === 0) {
+    const spot = this.findFarthestReachableItemSpot(this.player.x, this.player.y);
+    if (!spot) {
       return;
     }
-    const spot = candidates[Math.floor(Math.random() * candidates.length)];
     this.items.push({
       id: Math.floor(Math.random() * 100000) + 20000,
       kind,
