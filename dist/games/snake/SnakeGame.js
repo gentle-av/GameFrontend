@@ -5,7 +5,7 @@ import { Snake } from './core/Snake.js';
 import { InputController } from './input/InputController.js';
 import { GameRenderer } from './renderers/GameRenderer.js';
 export class SnakeGame {
-    constructor(canvas, scoreElement, bestScoreElement, levelElement, effectBadgeElement, effectTextElement, effectBarElement, restartButton, initialBestScore = 0, onGameOver, onLevelStart) {
+    constructor(canvas, scoreElement, bestScoreElement, levelElement, effectBadgeElement, effectTextElement, effectBarElement, restartButton, initialBestScore = 0, onGameOver, onLevelStart, keybindings) {
         this.tileCount = 20;
         this.gridSize = 20;
         this.bestScore = 0;
@@ -51,7 +51,7 @@ export class SnakeGame {
             if (!this.isPaused && this.isGameOver) {
                 this.start();
             }
-        });
+        }, keybindings);
         this.restartButton.addEventListener('click', () => this.start());
     }
     handleDirectionInput(direction) {

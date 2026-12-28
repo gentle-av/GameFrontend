@@ -61,7 +61,7 @@ export class GameRenderer {
         this.dropImpactTimer = 1;
         this.dropImpactBlocks = blocks.map(b => ({ ...b }));
     }
-    render(board, activePiece, nextType, holdType, holdLocked, fallProgress, rotationAngle, phase, level, score, clearingLines, clearProgress, deathProgress, isPaused = false) {
+    render(board, activePiece, nextType, holdType, holdLocked, fallProgress, rotationAngle, phase, level, score, clearingLines, clearProgress, deathProgress, isPaused = false, pauseKeyLabel = 'P') {
         const isDead = deathProgress > 0;
         const activePalette = activePiece ? PIECE_PALETTES[activePiece.type] : null;
         this.ctx.save();
@@ -97,7 +97,7 @@ export class GameRenderer {
             this.gameOverRenderer.render(this.ctx, this.canvas.width, this.canvas.height, this.cellSize, score, deathProgress);
         }
         else if (isPaused) {
-            this.renderPauseOverlay();
+            this.renderPauseOverlay(pauseKeyLabel);
         }
         this.ctx.restore();
         this.nextPieceRenderer.render(this.nextCtx, this.nextCanvas.width, nextType, phase);
@@ -109,7 +109,7 @@ export class GameRenderer {
             this.holdCtx.clearRect(0, 0, this.holdCanvas.width, this.holdCanvas.height);
         }
     }
-    renderPauseOverlay() {
+    renderPauseOverlay(pauseKeyLabel) {
         const width = this.canvas.width;
         const height = this.canvas.height;
         this.ctx.save();
@@ -128,9 +128,9 @@ export class GameRenderer {
         const subSize = Math.round(this.cellSize * 0.48);
         this.ctx.font = `700 ${subSize}px system-ui, sans-serif`;
         this.ctx.lineWidth = Math.max(1.5, this.cellSize * 0.07);
-        this.ctx.strokeText('Нажмите P, чтобы продолжить', width / 2, height * 0.45 + titleSize * 1.05);
+        this.ctx.strokeText(`Нажмите ${pauseKeyLabel}, чтобы продолжить`, width / 2, height * 0.45 + titleSize * 1.05);
         this.ctx.fillStyle = '#ebdbb2';
-        this.ctx.fillText('Нажмите P, чтобы продолжить', width / 2, height * 0.45 + titleSize * 1.05);
+        this.ctx.fillText(`Нажмите ${pauseKeyLabel}, чтобы продолжить`, width / 2, height * 0.45 + titleSize * 1.05);
         this.ctx.restore();
     }
     renderLockedGrid(board, phase, deathProgress) {

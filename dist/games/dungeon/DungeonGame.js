@@ -4,7 +4,7 @@ import { InputController } from './input/InputController.js';
 import { GameRenderer } from './renderers/GameRenderer.js';
 import { PlayerRenderer } from './renderers/PlayerRenderer.js';
 export class DungeonGame {
-    constructor(canvas, hudElement, hpElement, statsElement, floorElement, timerBoxElement, timerElement, scoreElement, bestScoreElement, deathModal, initialBestScore = 0, onGameOver, onChangeHero, audio = null) {
+    constructor(canvas, hudElement, hpElement, statsElement, floorElement, timerBoxElement, timerElement, scoreElement, bestScoreElement, deathModal, initialBestScore = 0, onGameOver, onChangeHero, audio = null, keybindings) {
         this.portraitRenderer = new PlayerRenderer();
         this.bestScore = 0;
         this.inputController = null;
@@ -38,7 +38,7 @@ export class DungeonGame {
             if (!this.isPaused && this.world.isGameOver()) {
                 this.start();
             }
-        });
+        }, keybindings);
         this.deathModal.restartButton.addEventListener('click', () => this.start());
         this.deathModal.changeHeroButton.addEventListener('click', () => {
             this.deathModal.overlay.classList.add('hidden');

@@ -1,3 +1,4 @@
+import { KeybindingsStore } from '../../settings/KeybindingsStore.js';
 import { BaseGameModule } from '../../portal/core/BaseGameModule.js';
 import { GameRuntimeContext } from '../../portal/core/GameModule.js';
 import { GameHelpModal, HelpEntry } from '../../portal/ui/GameHelpModal.js';
@@ -308,7 +309,8 @@ export class DungeonModule extends BaseGameModule {
         this.game?.setPaused(true);
         heroOverlay.classList.remove('hidden');
       },
-      this.audio
+      this.audio,
+      context?.keybindings
     );
     this.game.setPaused(true);
     this.audio.setPaused(false);
@@ -345,10 +347,15 @@ export class DungeonModule extends BaseGameModule {
     infoBtn.title = 'Герой и противники';
     infoBtn.setAttribute('aria-label', 'Герой и противники');
     infoBtn.textContent = '?';
-    this.helpModal = new GameHelpModal(app, 'Герой и бестиарий', this.createHelpEntries(), isOpen => {
-      this.game?.setPaused(isOpen || !heroOverlay.classList.contains('hidden'));
-      infoBtn.classList.toggle('active', isOpen);
-    });
+    this.helpModal = new GameHelpModal(
+      app,
+      'Герой и бестиарий',
+      this.createHelpEntries(context?.keybindings),
+      isOpen => {
+        this.game?.setPaused(isOpen || !heroOverlay.classList.contains('hidden'));
+        infoBtn.classList.toggle('active', isOpen);
+      }
+    );
     infoBtn.addEventListener('click', () => {
       if (this.helpModal?.isOpen()) {
         this.helpModal.close();
@@ -386,7 +393,11 @@ export class DungeonModule extends BaseGameModule {
     return { box, value };
   }
 
-  private createHelpEntries(): HelpEntry[] {
+  private createHelpEntries(keybindings?: KeybindingsStore): HelpEntry[] {
+    const left = keybindings?.getLabel('global.left') ?? 'H';
+    const down = keybindings?.getLabel('global.down') ?? 'J';
+    const up = keybindings?.getLabel('global.up') ?? 'K';
+    const right = keybindings?.getLabel('global.right') ?? 'L';
     const enemyRenderer = new EnemyRenderer();
     const itemRenderer = new ItemRenderer();
     const playerRenderer = new PlayerRenderer();
@@ -417,7 +428,7 @@ export class DungeonModule extends BaseGameModule {
       itemRenderer.render(ctx, { id: 1, kind, x: 0, y: 0 }, size, 1.2);
     };
     const heroEntries: HelpEntry[] = HERO_PRESETS.map((preset, index) => ({
-      section: index === 0 ? 'Герои на выбор (управление: H J K L • смена: 🧙)' : undefined,
+      section: index === 0 ? `Герои на выбор (управление: ${left} ${down} ${up} ${right} • смена: 🧙)` : undefined,
       name: `${preset.name} • ${preset.role}`,
       stats: `❤ ${preset.hp} • ⚔ ${preset.atk} • 🛡 ${preset.def} • 🔦 ${preset.visionRadius}`,
       description: preset.perk,

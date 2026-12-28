@@ -1,3 +1,4 @@
+import { KeybindingsStore } from '../../settings/KeybindingsStore.js';
 import { Board } from './core/Board.js';
 import { LevelManager } from './core/LevelManager.js';
 import { Tetromino } from './core/Tetromino.js';
@@ -43,6 +44,7 @@ export class TetrisGame {
   private externalPaused: boolean = false;
   private userPaused: boolean = false;
   private onPauseChangeCallback?: (paused: boolean) => void;
+  private keybindings?: KeybindingsStore;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -56,7 +58,8 @@ export class TetrisGame {
     initialBestScore: number = 0,
     onGameOver?: (score: number, level: number, lines: number) => void,
     onLevelStart?: (isNewRun: boolean) => void,
-    onPauseChange?: (paused: boolean) => void
+    onPauseChange?: (paused: boolean) => void,
+    keybindings?: KeybindingsStore
   ) {
     this.scoreElement = scoreElement;
     this.bestScoreElement = bestScoreElement;
@@ -67,10 +70,15 @@ export class TetrisGame {
     this.onGameOverCallback = onGameOver;
     this.onLevelStartCallback = onLevelStart;
     this.onPauseChangeCallback = onPauseChange;
+    this.keybindings = keybindings;
     this.board = new Board();
     this.levelManager = new LevelManager();
     this.renderer = new GameRenderer(canvas, nextCanvas, holdCanvas);
-    this.inputController = new InputController(action => this.handleAction(action), canvas);
+    this.inputController = new InputController(
+      action => this.handleAction(action),
+      canvas,
+      keybindings
+    );
     this.restartButton.addEventListener('click', () => this.start());
   }
 
@@ -159,6 +167,7 @@ export class TetrisGame {
     const dt = this.lastFrameTime > 0 ? Math.min(0.1, (now - this.lastFrameTime) / 1000) : 0;
     this.lastFrameTime = now;
     const phase = now / 1000;
+    const pauseLabel = this.keybindings?.getLabel('tetris.pause') ?? 'P';
     if (this.isGameOver) {
       const deathProgress = Math.min(1, (now - this.deathStartTime) / this.deathDurationMs);
       this.renderer.render(
@@ -175,7 +184,8 @@ export class TetrisGame {
         [],
         0,
         deathProgress,
-        false
+        false,
+        pauseLabel
       );
       if (deathProgress < 1) {
         this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
@@ -199,7 +209,8 @@ export class TetrisGame {
         this.clearingLines,
         0,
         0,
-        this.userPaused
+        this.userPaused,
+        pauseLabel
       );
       this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
       return;
@@ -221,7 +232,8 @@ export class TetrisGame {
         this.clearingLines,
         clearProgress,
         0,
-        false
+        false,
+        pauseLabel
       );
       if (clearProgress >= 1) {
         this.finishLineClear(now);
@@ -252,7 +264,8 @@ export class TetrisGame {
       [],
       0,
       0,
-      false
+      false,
+      pauseLabel
     );
     this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
   }

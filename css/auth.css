@@ -51,33 +51,37 @@
 @media (max-width: 640px) {
   #portal-header {
     flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
     gap: 8px;
   }
 
   .portal-title-group {
-    width: 100%;
+    flex: 1 1 auto;
     justify-content: space-between;
+    min-width: 0;
   }
 
   .portal-auth-bar {
-    width: 100%;
-    justify-content: flex-end;
+    flex: 1 1 100%;
+    justify-content: space-between;
     gap: 6px;
   }
 
   .auth-user-badge {
-    margin-right: auto;
     padding: 5px 10px;
     font-size: 0.82rem;
-    max-width: 130px;
+    max-width: 120px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   .auth-btn {
-    padding: 5px 10px;
-    font-size: 0.82rem;
+    flex: 1 1 auto;
+    padding: 5px 8px;
+    font-size: 0.8rem;
+    text-align: center;
   }
 }
 

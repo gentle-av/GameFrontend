@@ -1,5 +1,5 @@
 export class PortalApp {
-    constructor(registry, lobbyView, modalHost, authStore, authModal, statsApi, presenceTracker, onlineWidget, pvpService) {
+    constructor(registry, lobbyView, modalHost, authStore, authModal, statsApi, presenceTracker, onlineWidget, pvpService, keybindingsStore) {
         this.pendingGameId = null;
         this.pendingPvpMatchId = null;
         this.registry = registry;
@@ -11,6 +11,7 @@ export class PortalApp {
         this.presenceTracker = presenceTracker;
         this.onlineWidget = onlineWidget;
         this.pvpService = pvpService;
+        this.keybindingsStore = keybindingsStore;
         this.authStore.subscribe((user) => {
             this.handleAuthStateChange(user);
         });
@@ -70,6 +71,7 @@ export class PortalApp {
         }
         const context = {
             stats: initialStats,
+            keybindings: this.keybindingsStore,
             pvpService: this.pvpService,
             currentUserId: Number(this.authStore.getUser()?.userId ?? 0),
             pendingPvpMatchId: matchToOpen,
@@ -90,6 +92,7 @@ export class PortalApp {
             if (this.modalHost.getActiveGame()) {
                 this.modalHost.close();
             }
+            this.keybindingsStore.resetToDefaultsLocal();
             this.presenceTracker.stop();
             this.onlineWidget.stop();
             this.pvpService.stop();
@@ -97,6 +100,7 @@ export class PortalApp {
             return;
         }
         this.authModal.close();
+        void this.keybindingsStore.loadForUser();
         this.presenceTracker.start('portal');
         this.onlineWidget.start();
         this.pvpService.start();

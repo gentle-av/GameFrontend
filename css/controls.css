@@ -1,0 +1,125 @@
+.controls-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1150;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 12px;
+  background-color: rgba(15, 16, 17, 0.86);
+  backdrop-filter: blur(4px);
+}
+
+.controls-modal-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 760px;
+  max-height: 94dvh;
+  padding: 14px 16px;
+  background-color: #1d2021;
+  border: 2px solid #504945;
+  border-radius: 14px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85);
+}
+
+.controls-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 8px;
+  border-bottom: 2px solid #3c3836;
+}
+
+.controls-modal-title {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #fabd2f;
+}
+
+.controls-section {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.controls-section-title {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #fe8019;
+}
+
+.controls-section-title:first-child {
+  margin-top: 0;
+}
+
+.controls-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  background-color: #282828;
+  border: 1px solid #3c3836;
+  border-radius: 7px;
+}
+
+.controls-action-label {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #ebdbb2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.controls-key-btn {
+  min-width: 88px;
+  padding: 4px 8px;
+  font-family: monospace;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #fabd2f;
+  background-color: #1d2021;
+  border: 2px solid #504945;
+  border-radius: 6px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    border-color 0.12s ease,
+    background-color 0.12s ease;
+}
+
+.controls-key-btn:hover {
+  border-color: #fe8019;
+}
+
+.controls-key-btn.is-listening {
+  color: #1d2021;
+  background-color: #fe8019;
+  border-color: #fabd2f;
+}
+
+.controls-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 2px solid #3c3836;
+}
+
+@media (max-width: 640px) {
+  .controls-section {
+    grid-template-columns: 1fr;
+  }
+}

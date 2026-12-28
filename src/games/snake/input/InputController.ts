@@ -1,3 +1,4 @@
+import { KeybindingsStore } from '../../../settings/KeybindingsStore.js';
 import { Direction } from '../core/Types.js';
 
 export class InputController {
@@ -6,13 +7,16 @@ export class InputController {
   private swipeStartY: number | null = null;
   private readonly swipeThreshold: number = 24;
   private abortController: AbortController = new AbortController();
+  private keybindings?: KeybindingsStore;
 
   constructor(
     onDirectionChange: (direction: Direction) => void,
     swipeTarget?: HTMLElement | null,
-    onRestart?: () => void
+    onRestart?: () => void,
+    keybindings?: KeybindingsStore
   ) {
     this.onDirectionChange = onDirectionChange;
+    this.keybindings = keybindings;
     const { signal } = this.abortController;
     window.addEventListener(
       'keydown',
@@ -79,13 +83,20 @@ export class InputController {
   }
 
   private handleKeyDown(event: KeyboardEvent): void {
-    const keyMap: Record<string, Direction> = {
-      KeyK: 'UP',
-      KeyJ: 'DOWN',
-      KeyH: 'LEFT',
-      KeyL: 'RIGHT'
-    };
-    const direction = keyMap[event.code];
+    const upCode = this.keybindings?.getCode('global.up') ?? 'KeyK';
+    const downCode = this.keybindings?.getCode('global.down') ?? 'KeyJ';
+    const leftCode = this.keybindings?.getCode('global.left') ?? 'KeyH';
+    const rightCode = this.keybindings?.getCode('global.right') ?? 'KeyL';
+    let direction: Direction | null = null;
+    if (event.code === upCode) {
+      direction = 'UP';
+    } else if (event.code === downCode) {
+      direction = 'DOWN';
+    } else if (event.code === leftCode) {
+      direction = 'LEFT';
+    } else if (event.code === rightCode) {
+      direction = 'RIGHT';
+    }
     if (direction) {
       event.preventDefault();
       this.onDirectionChange(direction);

@@ -1,11 +1,12 @@
 export class LobbyView {
-    constructor(container, onSelectGame, canHandleNavigation = () => true) {
+    constructor(container, onSelectGame, canHandleNavigation = () => true, keybindings) {
         this.modules = [];
         this.cards = [];
         this.selectedIndex = -1;
         this.container = container;
         this.onSelectGame = onSelectGame;
         this.canHandleNavigation = canHandleNavigation;
+        this.keybindings = keybindings;
         window.addEventListener('keydown', (event) => this.handleKeyDown(event));
     }
     render(modules) {
@@ -97,10 +98,14 @@ export class LobbyView {
             }
             return;
         }
-        const isMoveKey = event.code === 'KeyH' ||
-            event.code === 'KeyJ' ||
-            event.code === 'KeyK' ||
-            event.code === 'KeyL';
+        const leftCode = this.keybindings?.getCode('global.left') ?? 'KeyH';
+        const downCode = this.keybindings?.getCode('global.down') ?? 'KeyJ';
+        const upCode = this.keybindings?.getCode('global.up') ?? 'KeyK';
+        const rightCode = this.keybindings?.getCode('global.right') ?? 'KeyL';
+        const isMoveKey = event.code === leftCode ||
+            event.code === downCode ||
+            event.code === upCode ||
+            event.code === rightCode;
         if (!isMoveKey) {
             return;
         }
@@ -112,18 +117,18 @@ export class LobbyView {
         const cols = this.getColumnCount();
         const total = this.cards.length;
         let nextIndex = this.selectedIndex;
-        if (event.code === 'KeyL') {
+        if (event.code === rightCode) {
             nextIndex = Math.min(total - 1, this.selectedIndex + 1);
         }
-        else if (event.code === 'KeyH') {
+        else if (event.code === leftCode) {
             nextIndex = Math.max(0, this.selectedIndex - 1);
         }
-        else if (event.code === 'KeyJ') {
+        else if (event.code === downCode) {
             if (this.selectedIndex + cols < total) {
                 nextIndex = this.selectedIndex + cols;
             }
         }
-        else if (event.code === 'KeyK') {
+        else if (event.code === upCode) {
             if (this.selectedIndex - cols >= 0) {
                 nextIndex = this.selectedIndex - cols;
             }

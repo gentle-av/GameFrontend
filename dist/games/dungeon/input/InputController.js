@@ -1,5 +1,5 @@
 export class InputController {
-    constructor(onAction, touchTarget, onZoomChange, onRestart) {
+    constructor(onAction, touchTarget, onZoomChange, onRestart, keybindings) {
         this.swipeStartX = null;
         this.swipeStartY = null;
         this.pointerDownX = null;
@@ -12,6 +12,7 @@ export class InputController {
         this.abortController = new AbortController();
         this.onAction = onAction;
         this.onZoomChange = onZoomChange;
+        this.keybindings = keybindings;
         const { signal } = this.abortController;
         window.addEventListener('keydown', (event) => {
             if (event.key === 'Enter' && onRestart) {
@@ -35,30 +36,45 @@ export class InputController {
         }
     }
     handleKeyDown(event) {
-        if (event.code === 'Equal' || event.code === 'NumpadAdd') {
+        const zoomInCode = this.keybindings?.getCode('dungeon.zoomIn') ?? 'Equal';
+        const zoomOutCode = this.keybindings?.getCode('dungeon.zoomOut') ?? 'Minus';
+        const zoomResetCode = this.keybindings?.getCode('dungeon.zoomReset') ?? 'Digit0';
+        if (event.code === zoomInCode || event.code === 'NumpadAdd') {
             event.preventDefault();
             this.onZoomChange?.(1.15);
             return;
         }
-        if (event.code === 'Minus' || event.code === 'NumpadSubtract') {
+        if (event.code === zoomOutCode || event.code === 'NumpadSubtract') {
             event.preventDefault();
             this.onZoomChange?.(1 / 1.15);
             return;
         }
-        if (event.code === 'Digit0' || event.code === 'Numpad0') {
+        if (event.code === zoomResetCode || event.code === 'Numpad0') {
             event.preventDefault();
             this.onZoomChange?.(1, true);
             return;
         }
-        const keyMap = {
-            KeyK: 'UP',
-            KeyJ: 'DOWN',
-            KeyH: 'LEFT',
-            KeyL: 'RIGHT',
-            Space: 'WAIT',
-            Period: 'WAIT'
-        };
-        const action = keyMap[event.code];
+        const upCode = this.keybindings?.getCode('global.up') ?? 'KeyK';
+        const downCode = this.keybindings?.getCode('global.down') ?? 'KeyJ';
+        const leftCode = this.keybindings?.getCode('global.left') ?? 'KeyH';
+        const rightCode = this.keybindings?.getCode('global.right') ?? 'KeyL';
+        const waitCode = this.keybindings?.getCode('dungeon.wait') ?? 'Space';
+        let action = null;
+        if (event.code === upCode) {
+            action = 'UP';
+        }
+        else if (event.code === downCode) {
+            action = 'DOWN';
+        }
+        else if (event.code === leftCode) {
+            action = 'LEFT';
+        }
+        else if (event.code === rightCode) {
+            action = 'RIGHT';
+        }
+        else if (event.code === waitCode || event.code === 'Period') {
+            action = 'WAIT';
+        }
         if (action) {
             event.preventDefault();
             this.emit(action);

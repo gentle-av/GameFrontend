@@ -1,10 +1,11 @@
 export class InputController {
-    constructor(onDirectionChange, swipeTarget, onRestart) {
+    constructor(onDirectionChange, swipeTarget, onRestart, keybindings) {
         this.swipeStartX = null;
         this.swipeStartY = null;
         this.swipeThreshold = 24;
         this.abortController = new AbortController();
         this.onDirectionChange = onDirectionChange;
+        this.keybindings = keybindings;
         const { signal } = this.abortController;
         window.addEventListener('keydown', (event) => {
             if (event.key === 'Enter' && onRestart) {
@@ -54,13 +55,23 @@ export class InputController {
         target.addEventListener('pointercancel', resetSwipe, { signal });
     }
     handleKeyDown(event) {
-        const keyMap = {
-            KeyK: 'UP',
-            KeyJ: 'DOWN',
-            KeyH: 'LEFT',
-            KeyL: 'RIGHT'
-        };
-        const direction = keyMap[event.code];
+        const upCode = this.keybindings?.getCode('global.up') ?? 'KeyK';
+        const downCode = this.keybindings?.getCode('global.down') ?? 'KeyJ';
+        const leftCode = this.keybindings?.getCode('global.left') ?? 'KeyH';
+        const rightCode = this.keybindings?.getCode('global.right') ?? 'KeyL';
+        let direction = null;
+        if (event.code === upCode) {
+            direction = 'UP';
+        }
+        else if (event.code === downCode) {
+            direction = 'DOWN';
+        }
+        else if (event.code === leftCode) {
+            direction = 'LEFT';
+        }
+        else if (event.code === rightCode) {
+            direction = 'RIGHT';
+        }
         if (direction) {
             event.preventDefault();
             this.onDirectionChange(direction);

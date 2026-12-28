@@ -21,6 +21,8 @@ import { OnlineUsersWidget } from './presence/ui/OnlineUsersWidget.js';
 import { StatsApiClient } from './stats/api/StatsApiClient.js';
 import { StatsModal } from './stats/ui/StatsModal.js';
 import { GoModule } from './games/go/GoModule.js';
+import { ControlsSettingsModal } from './settings/ControlsSettingsModal.js';
+import { KeybindingsStore } from './settings/KeybindingsStore.js';
 function createHeaderPresenceHost() {
     const header = document.getElementById('portal-header');
     const titleEl = document.getElementById('portal-title');
@@ -47,6 +49,8 @@ async function bootstrap() {
     const api = new ApiClient();
     const authStore = new AuthSessionStore(api);
     const authModal = new AuthModal(authStore);
+    const keybindingsStore = new KeybindingsStore(api);
+    const controlsModal = new ControlsSettingsModal(keybindingsStore);
     const presenceTracker = new PresenceTracker(new PresenceApiClient(api));
     const pvpService = new ChessPvpService(authStore, api);
     let portalRef = null;
@@ -64,6 +68,8 @@ async function bootstrap() {
     if (authBar) {
         new AuthBarView(authBar, authStore, () => {
             void statsModal.open();
+        }, () => {
+            controlsModal.open();
         });
     }
     const registry = new GameRegistry();
@@ -76,13 +82,13 @@ async function bootstrap() {
     const lobbyView = new LobbyView(lobby, gameId => {
         void portalRef?.launchGame(gameId);
     }, () => {
-        const hasOpenOverlay = Boolean(document.querySelector('.auth-modal-backdrop:not(.hidden), .stats-modal-backdrop:not(.hidden)'));
+        const hasOpenOverlay = Boolean(document.querySelector('.auth-modal-backdrop:not(.hidden), .stats-modal-backdrop:not(.hidden), .controls-modal-backdrop:not(.hidden)'));
         return modal.classList.contains('hidden') && !hasOpenOverlay;
-    });
+    }, keybindingsStore);
     const modalHost = new GameModalHost(modal, modalTitle, stage, closeBtn, () => {
         portalRef?.handleModalClosed();
     });
-    const portal = new PortalApp(registry, lobbyView, modalHost, authStore, authModal, statsApi, presenceTracker, onlineWidget, pvpService);
+    const portal = new PortalApp(registry, lobbyView, modalHost, authStore, authModal, statsApi, presenceTracker, onlineWidget, pvpService, keybindingsStore);
     portalRef = portal;
     portal.init();
 }

@@ -1,8 +1,10 @@
 import { ChessPvpService } from '../../games/chess/pvp/ChessPvpService.js';
+import { KeybindingsStore } from '../../settings/KeybindingsStore.js';
 import { GameStatsBundle, ScoreSubmission } from '../../stats/api/StatsApiClient.js';
 
 export interface GameRuntimeContext {
   stats: GameStatsBundle | null;
+  keybindings?: KeybindingsStore;
   pvpService?: ChessPvpService;
   currentUserId?: number;
   pendingPvpMatchId?: number | null;

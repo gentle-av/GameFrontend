@@ -93,7 +93,8 @@ export class GameRenderer {
     clearingLines: ClearingLine[],
     clearProgress: number,
     deathProgress: number,
-    isPaused: boolean = false
+    isPaused: boolean = false,
+    pauseKeyLabel: string = 'P'
   ): void {
     const isDead = deathProgress > 0;
     const activePalette = activePiece ? PIECE_PALETTES[activePiece.type] : null;
@@ -154,7 +155,7 @@ export class GameRenderer {
         deathProgress
       );
     } else if (isPaused) {
-      this.renderPauseOverlay();
+      this.renderPauseOverlay(pauseKeyLabel);
     }
     this.ctx.restore();
     this.nextPieceRenderer.render(this.nextCtx, this.nextCanvas.width, nextType, phase);
@@ -166,7 +167,7 @@ export class GameRenderer {
     }
   }
 
-  private renderPauseOverlay(): void {
+  private renderPauseOverlay(pauseKeyLabel: string): void {
     const width = this.canvas.width;
     const height = this.canvas.height;
     this.ctx.save();
@@ -185,9 +186,9 @@ export class GameRenderer {
     const subSize = Math.round(this.cellSize * 0.48);
     this.ctx.font = `700 ${subSize}px system-ui, sans-serif`;
     this.ctx.lineWidth = Math.max(1.5, this.cellSize * 0.07);
-    this.ctx.strokeText('Нажмите P, чтобы продолжить', width / 2, height * 0.45 + titleSize * 1.05);
+    this.ctx.strokeText(`Нажмите ${pauseKeyLabel}, чтобы продолжить`, width / 2, height * 0.45 + titleSize * 1.05);
     this.ctx.fillStyle = '#ebdbb2';
-    this.ctx.fillText('Нажмите P, чтобы продолжить', width / 2, height * 0.45 + titleSize * 1.05);
+    this.ctx.fillText(`Нажмите ${pauseKeyLabel}, чтобы продолжить`, width / 2, height * 0.45 + titleSize * 1.05);
     this.ctx.restore();
   }
 

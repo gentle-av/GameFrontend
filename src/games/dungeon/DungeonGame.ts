@@ -1,3 +1,4 @@
+import { KeybindingsStore } from '../../settings/KeybindingsStore.js';
 import { DungeonAudio } from './audio/DungeonAudio.js';
 import { DungeonWorld } from './core/DungeonWorld.js';
 import { getHeroPreset } from './core/HeroPresets.js';
@@ -62,7 +63,8 @@ export class DungeonGame {
     initialBestScore: number = 0,
     onGameOver?: (score: number, floor: number) => void,
     onChangeHero?: () => void,
-    audio: DungeonAudio | null = null
+    audio: DungeonAudio | null = null,
+    keybindings?: KeybindingsStore
   ) {
     this.hudElement = hudElement;
     this.hpElement = hpElement;
@@ -87,7 +89,8 @@ export class DungeonGame {
         if (!this.isPaused && this.world.isGameOver()) {
           this.start();
         }
-      }
+      },
+      keybindings
     );
     this.deathModal.restartButton.addEventListener('click', () => this.start());
     this.deathModal.changeHeroButton.addEventListener('click', () => {

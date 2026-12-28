@@ -1,8 +1,9 @@
 export class AuthBarView {
-    constructor(container, authStore, onOpenStats) {
+    constructor(container, authStore, onOpenStats, onOpenControls) {
         this.container = container;
         this.authStore = authStore;
         this.onOpenStats = onOpenStats;
+        this.onOpenControls = onOpenControls;
         this.authStore.subscribe(user => this.render(user));
     }
     render(user) {
@@ -10,6 +11,11 @@ export class AuthBarView {
         if (!user) {
             return;
         }
+        const controlsBtn = document.createElement('button');
+        controlsBtn.type = 'button';
+        controlsBtn.className = 'auth-btn';
+        controlsBtn.textContent = 'Управление';
+        controlsBtn.addEventListener('click', () => this.onOpenControls());
         const statsBtn = document.createElement('button');
         statsBtn.type = 'button';
         statsBtn.className = 'auth-btn';
@@ -25,7 +31,7 @@ export class AuthBarView {
         logoutBtn.addEventListener('click', () => {
             void this.authStore.logout();
         });
-        this.container.append(statsBtn, badge, logoutBtn);
+        this.container.append(controlsBtn, statsBtn, badge, logoutBtn);
     }
 }
 //# sourceMappingURL=AuthBarView.js.map

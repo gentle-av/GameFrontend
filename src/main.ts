@@ -21,6 +21,8 @@ import { OnlineUsersWidget } from './presence/ui/OnlineUsersWidget.js';
 import { StatsApiClient } from './stats/api/StatsApiClient.js';
 import { StatsModal } from './stats/ui/StatsModal.js';
 import { GoModule } from './games/go/GoModule.js';
+import { ControlsSettingsModal } from './settings/ControlsSettingsModal.js';
+import { KeybindingsStore } from './settings/KeybindingsStore.js';
 
 function createHeaderPresenceHost(): HTMLElement | null {
   const header = document.getElementById('portal-header');
@@ -49,6 +51,8 @@ async function bootstrap(): Promise<void> {
   const api = new ApiClient();
   const authStore = new AuthSessionStore(api);
   const authModal = new AuthModal(authStore);
+  const keybindingsStore = new KeybindingsStore(api);
+  const controlsModal = new ControlsSettingsModal(keybindingsStore);
   const presenceTracker = new PresenceTracker(new PresenceApiClient(api));
   const pvpService = new ChessPvpService(authStore, api);
   let portalRef: PortalApp | null = null;
@@ -70,9 +74,16 @@ async function bootstrap(): Promise<void> {
   const statsModal = new StatsModal(statsApi, authStore, chessSessionApi);
   await authStore.checkSession();
   if (authBar) {
-    new AuthBarView(authBar, authStore, () => {
-      void statsModal.open();
-    });
+    new AuthBarView(
+      authBar,
+      authStore,
+      () => {
+        void statsModal.open();
+      },
+      () => {
+        controlsModal.open();
+      }
+    );
   }
   const registry = new GameRegistry();
   registry.register(new SnakeModule());
@@ -89,11 +100,12 @@ async function bootstrap(): Promise<void> {
     () => {
       const hasOpenOverlay = Boolean(
         document.querySelector(
-          '.auth-modal-backdrop:not(.hidden), .stats-modal-backdrop:not(.hidden)'
+          '.auth-modal-backdrop:not(.hidden), .stats-modal-backdrop:not(.hidden), .controls-modal-backdrop:not(.hidden)'
         )
       );
       return modal.classList.contains('hidden') && !hasOpenOverlay;
-    }
+    },
+    keybindingsStore
   );
   const modalHost = new GameModalHost(modal, modalTitle, stage, closeBtn, () => {
     portalRef?.handleModalClosed();
@@ -107,7 +119,8 @@ async function bootstrap(): Promise<void> {
     statsApi,
     presenceTracker,
     onlineWidget,
-    pvpService
+    pvpService,
+    keybindingsStore
   );
   portalRef = portal;
   portal.init();

@@ -1,3 +1,4 @@
+import { KeybindingsStore } from '../../../settings/KeybindingsStore.js';
 import { DungeonAction } from '../core/Types.js';
 
 export class InputController {
@@ -13,15 +14,18 @@ export class InputController {
   private lastPinchDist: number | null = null;
   private wasPinching: boolean = false;
   private abortController: AbortController = new AbortController();
+  private keybindings?: KeybindingsStore;
 
   constructor(
     onAction: (action: DungeonAction) => void,
     touchTarget?: HTMLElement | null,
     onZoomChange?: (scaleFactor: number, reset?: boolean) => void,
-    onRestart?: () => void
+    onRestart?: () => void,
+    keybindings?: KeybindingsStore
   ) {
     this.onAction = onAction;
     this.onZoomChange = onZoomChange;
+    this.keybindings = keybindings;
     const { signal } = this.abortController;
     window.addEventListener(
       'keydown',
@@ -52,30 +56,41 @@ export class InputController {
   }
 
   private handleKeyDown(event: KeyboardEvent): void {
-    if (event.code === 'Equal' || event.code === 'NumpadAdd') {
+    const zoomInCode = this.keybindings?.getCode('dungeon.zoomIn') ?? 'Equal';
+    const zoomOutCode = this.keybindings?.getCode('dungeon.zoomOut') ?? 'Minus';
+    const zoomResetCode = this.keybindings?.getCode('dungeon.zoomReset') ?? 'Digit0';
+    if (event.code === zoomInCode || event.code === 'NumpadAdd') {
       event.preventDefault();
       this.onZoomChange?.(1.15);
       return;
     }
-    if (event.code === 'Minus' || event.code === 'NumpadSubtract') {
+    if (event.code === zoomOutCode || event.code === 'NumpadSubtract') {
       event.preventDefault();
       this.onZoomChange?.(1 / 1.15);
       return;
     }
-    if (event.code === 'Digit0' || event.code === 'Numpad0') {
+    if (event.code === zoomResetCode || event.code === 'Numpad0') {
       event.preventDefault();
       this.onZoomChange?.(1, true);
       return;
     }
-    const keyMap: Record<string, DungeonAction> = {
-      KeyK: 'UP',
-      KeyJ: 'DOWN',
-      KeyH: 'LEFT',
-      KeyL: 'RIGHT',
-      Space: 'WAIT',
-      Period: 'WAIT'
-    };
-    const action = keyMap[event.code];
+    const upCode = this.keybindings?.getCode('global.up') ?? 'KeyK';
+    const downCode = this.keybindings?.getCode('global.down') ?? 'KeyJ';
+    const leftCode = this.keybindings?.getCode('global.left') ?? 'KeyH';
+    const rightCode = this.keybindings?.getCode('global.right') ?? 'KeyL';
+    const waitCode = this.keybindings?.getCode('dungeon.wait') ?? 'Space';
+    let action: DungeonAction | null = null;
+    if (event.code === upCode) {
+      action = 'UP';
+    } else if (event.code === downCode) {
+      action = 'DOWN';
+    } else if (event.code === leftCode) {
+      action = 'LEFT';
+    } else if (event.code === rightCode) {
+      action = 'RIGHT';
+    } else if (event.code === waitCode || event.code === 'Period') {
+      action = 'WAIT';
+    }
     if (action) {
       event.preventDefault();
       this.emit(action);

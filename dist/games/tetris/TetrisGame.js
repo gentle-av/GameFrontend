@@ -4,7 +4,7 @@ import { Tetromino } from './core/Tetromino.js';
 import { InputController } from './input/InputController.js';
 import { GameRenderer } from './renderers/GameRenderer.js';
 export class TetrisGame {
-    constructor(canvas, nextCanvas, holdCanvas, scoreElement, bestScoreElement, levelElement, linesElement, restartButton, initialBestScore = 0, onGameOver, onLevelStart, onPauseChange) {
+    constructor(canvas, nextCanvas, holdCanvas, scoreElement, bestScoreElement, levelElement, linesElement, restartButton, initialBestScore = 0, onGameOver, onLevelStart, onPauseChange, keybindings) {
         this.bestScore = 0;
         this.inputController = null;
         this.activePiece = null;
@@ -40,10 +40,11 @@ export class TetrisGame {
         this.onGameOverCallback = onGameOver;
         this.onLevelStartCallback = onLevelStart;
         this.onPauseChangeCallback = onPauseChange;
+        this.keybindings = keybindings;
         this.board = new Board();
         this.levelManager = new LevelManager();
         this.renderer = new GameRenderer(canvas, nextCanvas, holdCanvas);
-        this.inputController = new InputController(action => this.handleAction(action), canvas);
+        this.inputController = new InputController(action => this.handleAction(action), canvas, keybindings);
         this.restartButton.addEventListener('click', () => this.start());
     }
     setBestScore(best) {
@@ -125,9 +126,10 @@ export class TetrisGame {
         const dt = this.lastFrameTime > 0 ? Math.min(0.1, (now - this.lastFrameTime) / 1000) : 0;
         this.lastFrameTime = now;
         const phase = now / 1000;
+        const pauseLabel = this.keybindings?.getLabel('tetris.pause') ?? 'P';
         if (this.isGameOver) {
             const deathProgress = Math.min(1, (now - this.deathStartTime) / this.deathDurationMs);
-            this.renderer.render(this.board, null, this.nextType, this.holdType, false, 0, 0, phase, this.levelManager.getLevel(), this.score, [], 0, deathProgress, false);
+            this.renderer.render(this.board, null, this.nextType, this.holdType, false, 0, 0, phase, this.levelManager.getLevel(), this.score, [], 0, deathProgress, false, pauseLabel);
             if (deathProgress < 1) {
                 this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
             }
@@ -137,14 +139,14 @@ export class TetrisGame {
             return;
         }
         if (this.isPaused) {
-            this.renderer.render(this.board, this.activePiece, this.nextType, this.holdType, !this.canHold, 0, this.visualRotationOffset, phase, this.levelManager.getLevel(), this.score, this.clearingLines, 0, 0, this.userPaused);
+            this.renderer.render(this.board, this.activePiece, this.nextType, this.holdType, !this.canHold, 0, this.visualRotationOffset, phase, this.levelManager.getLevel(), this.score, this.clearingLines, 0, 0, this.userPaused, pauseLabel);
             this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
             return;
         }
         this.inputController?.update(dt);
         if (this.clearingLines.length > 0) {
             const clearProgress = Math.min(1, (now - this.clearStartTime) / this.clearDurationMs);
-            this.renderer.render(this.board, null, this.nextType, this.holdType, !this.canHold, 0, 0, phase, this.levelManager.getLevel(), this.score, this.clearingLines, clearProgress, 0, false);
+            this.renderer.render(this.board, null, this.nextType, this.holdType, !this.canHold, 0, 0, phase, this.levelManager.getLevel(), this.score, this.clearingLines, clearProgress, 0, false, pauseLabel);
             if (clearProgress >= 1) {
                 this.finishLineClear(now);
             }
@@ -160,7 +162,7 @@ export class TetrisGame {
         }
         const fallProgress = (now - this.lastDropTime) / interval;
         this.updateRotationAnimation(now);
-        this.renderer.render(this.board, this.activePiece, this.nextType, this.holdType, !this.canHold, fallProgress, this.visualRotationOffset, phase, this.levelManager.getLevel(), this.score, [], 0, 0, false);
+        this.renderer.render(this.board, this.activePiece, this.nextType, this.holdType, !this.canHold, fallProgress, this.visualRotationOffset, phase, this.levelManager.getLevel(), this.score, [], 0, 0, false, pauseLabel);
         this.rafId = requestAnimationFrame(nextNow => this.frame(nextNow));
     }
     spawnPieceOfType(type) {

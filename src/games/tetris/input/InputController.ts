@@ -1,3 +1,5 @@
+import { KeybindingsStore } from '../../../settings/KeybindingsStore.js';
+
 export type TetrisAction =
   | 'LEFT'
   | 'RIGHT'
@@ -31,10 +33,16 @@ export class InputController {
   private readonly touchStartHandler: (e: TouchEvent) => void;
   private readonly touchMoveHandler: (e: TouchEvent) => void;
   private readonly touchEndHandler: (e: TouchEvent) => void;
+  private keybindings?: KeybindingsStore;
 
-  constructor(onAction: (action: TetrisAction) => void, canvas: HTMLCanvasElement) {
+  constructor(
+    onAction: (action: TetrisAction) => void,
+    canvas: HTMLCanvasElement,
+    keybindings?: KeybindingsStore
+  ) {
     this.onAction = onAction;
     this.canvas = canvas;
+    this.keybindings = keybindings;
     this.keyDownHandler = (e: KeyboardEvent) => this.handleKeyDown(e);
     this.keyUpHandler = (e: KeyboardEvent) => this.handleKeyUp(e);
     this.touchStartHandler = (e: TouchEvent) => this.handleTouchStart(e);
@@ -87,107 +95,110 @@ export class InputController {
 
   private handleKeyDown(e: KeyboardEvent): void {
     const code = e.code;
-    if (
-      code === 'KeyH' ||
-      code === 'KeyL' ||
-      code === 'KeyJ' ||
-      code === 'KeyK' ||
-      code === 'KeyX' ||
-      code === 'KeyZ' ||
-      code === 'KeyU' ||
-      code === 'ControlLeft' ||
-      code === 'KeyC' ||
-      code === 'ShiftLeft' ||
-      code === 'ShiftRight' ||
-      code === 'Space' ||
-      code === 'Enter' ||
-      code === 'KeyP' ||
-      code === 'KeyR'
-    ) {
+    const leftCode = this.keybindings?.getCode('global.left') ?? 'KeyH';
+    const rightCode = this.keybindings?.getCode('global.right') ?? 'KeyL';
+    const downCode = this.keybindings?.getCode('global.down') ?? 'KeyJ';
+    const upCode = this.keybindings?.getCode('global.up') ?? 'KeyK';
+    const rotCwCode = this.keybindings?.getCode('tetris.rotateCw') ?? 'Space';
+    const rotCcwCode = this.keybindings?.getCode('tetris.rotateCcw') ?? 'KeyU';
+    const hardDropCode = this.keybindings?.getCode('tetris.hardDrop') ?? 'Enter';
+    const holdCode = this.keybindings?.getCode('tetris.hold') ?? 'KeyC';
+    const pauseCode = this.keybindings?.getCode('tetris.pause') ?? 'KeyP';
+    const restartCode = this.keybindings?.getCode('tetris.restart') ?? 'KeyR';
+    if (code === leftCode) {
       e.preventDefault();
+      if (!e.repeat) {
+        this.onAction('LEFT');
+        this.dasDirection = 'LEFT';
+        this.dasTimer = 0;
+        this.arrTimer = 0;
+      }
+      return;
     }
-    switch (code) {
-      case 'KeyH':
-        if (!e.repeat) {
-          this.onAction('LEFT');
-          this.dasDirection = 'LEFT';
-          this.dasTimer = 0;
-          this.arrTimer = 0;
-        }
-        break;
-      case 'KeyL':
-        if (!e.repeat) {
-          this.onAction('RIGHT');
-          this.dasDirection = 'RIGHT';
-          this.dasTimer = 0;
-          this.arrTimer = 0;
-        }
-        break;
-      case 'KeyJ':
-        if (!this.softDropActive) {
-          this.softDropActive = true;
-          this.onAction('SOFT_DROP_START');
-        }
-        break;
-      case 'KeyK':
-      case 'KeyX':
-      case 'Space':
-        if (!e.repeat) {
-          this.onAction('ROTATE_CW');
-        }
-        break;
-      case 'KeyZ':
-      case 'KeyU':
-      case 'ControlLeft':
-        if (!e.repeat) {
-          this.onAction('ROTATE_CCW');
-        }
-        break;
-      case 'KeyC':
-      case 'ShiftLeft':
-      case 'ShiftRight':
-        if (!e.repeat) {
-          this.onAction('HOLD');
-        }
-        break;
-      case 'Enter':
-        if (!e.repeat) {
-          this.onAction('HARD_DROP');
-        }
-        break;
-      case 'KeyP':
-        if (!e.repeat) {
-          this.onAction('PAUSE');
-        }
-        break;
-      case 'KeyR':
-        if (!e.repeat) {
-          this.onAction('RESTART');
-        }
-        break;
+    if (code === rightCode) {
+      e.preventDefault();
+      if (!e.repeat) {
+        this.onAction('RIGHT');
+        this.dasDirection = 'RIGHT';
+        this.dasTimer = 0;
+        this.arrTimer = 0;
+      }
+      return;
+    }
+    if (code === downCode) {
+      e.preventDefault();
+      if (!this.softDropActive) {
+        this.softDropActive = true;
+        this.onAction('SOFT_DROP_START');
+      }
+      return;
+    }
+    if (code === rotCwCode || code === upCode || code === 'KeyX') {
+      e.preventDefault();
+      if (!e.repeat) {
+        this.onAction('ROTATE_CW');
+      }
+      return;
+    }
+    if (code === rotCcwCode || code === 'KeyZ' || code === 'ControlLeft') {
+      e.preventDefault();
+      if (!e.repeat) {
+        this.onAction('ROTATE_CCW');
+      }
+      return;
+    }
+    if (code === holdCode || code === 'ShiftLeft' || code === 'ShiftRight') {
+      e.preventDefault();
+      if (!e.repeat) {
+        this.onAction('HOLD');
+      }
+      return;
+    }
+    if (code === hardDropCode) {
+      e.preventDefault();
+      if (!e.repeat) {
+        this.onAction('HARD_DROP');
+      }
+      return;
+    }
+    if (code === pauseCode) {
+      e.preventDefault();
+      if (!e.repeat) {
+        this.onAction('PAUSE');
+      }
+      return;
+    }
+    if (code === restartCode) {
+      e.preventDefault();
+      if (!e.repeat) {
+        this.onAction('RESTART');
+      }
     }
   }
 
   private handleKeyUp(e: KeyboardEvent): void {
-    switch (e.code) {
-      case 'KeyH':
-        if (this.dasDirection === 'LEFT') {
-          this.dasDirection = null;
-          this.dasTimer = 0;
-        }
-        break;
-      case 'KeyL':
-        if (this.dasDirection === 'RIGHT') {
-          this.dasDirection = null;
-          this.dasTimer = 0;
-        }
-        break;
-      case 'KeyJ':
-        if (this.softDropActive) {
-          this.softDropActive = false;
-          this.onAction('SOFT_DROP_END');
-        }
-        break;
+    const leftCode = this.keybindings?.getCode('global.left') ?? 'KeyH';
+    const rightCode = this.keybindings?.getCode('global.right') ?? 'KeyL';
+    const downCode = this.keybindings?.getCode('global.down') ?? 'KeyJ';
+    if (e.code === leftCode) {
+      if (this.dasDirection === 'LEFT') {
+        this.dasDirection = null;
+        this.dasTimer = 0;
+      }
+      return;
+    }
+    if (e.code === rightCode) {
+      if (this.dasDirection === 'RIGHT') {
+        this.dasDirection = null;
+        this.dasTimer = 0;
+      }
+      return;
+    }
+    if (e.code === downCode) {
+      if (this.softDropActive) {
+        this.softDropActive = false;
+        this.onAction('SOFT_DROP_END');
+      }
     }
   }
 

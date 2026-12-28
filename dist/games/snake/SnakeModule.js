@@ -107,7 +107,7 @@ export class SnakeModule extends BaseGameModule {
                 this.music?.resetHistory();
             }
             void this.music?.playNextTrack(1.0);
-        });
+        }, context?.keybindings);
         const muteBtn = createMusicMuteButton(this.music);
         const infoBtn = document.createElement('button');
         infoBtn.type = 'button';
@@ -115,7 +115,7 @@ export class SnakeModule extends BaseGameModule {
         infoBtn.title = 'Правила игры';
         infoBtn.setAttribute('aria-label', 'Правила игры');
         infoBtn.textContent = '?';
-        this.helpModal = new GameHelpModal(app, 'Правила: Змейка', this.createHelpEntries(), isOpen => {
+        this.helpModal = new GameHelpModal(app, 'Правила: Змейка', this.createHelpEntries(context?.keybindings), isOpen => {
             this.game?.setPaused(isOpen);
             this.music?.setPaused(isOpen);
             infoBtn.classList.toggle('active', isOpen);
@@ -142,7 +142,11 @@ export class SnakeModule extends BaseGameModule {
         super.unmount();
         this.helpModal = null;
     }
-    createHelpEntries() {
+    createHelpEntries(keybindings) {
+        const left = keybindings?.getLabel('global.left') ?? 'H';
+        const down = keybindings?.getLabel('global.down') ?? 'J';
+        const up = keybindings?.getLabel('global.up') ?? 'K';
+        const right = keybindings?.getLabel('global.right') ?? 'L';
         const palette = {
             head: '#fe8019',
             body: '#d65d0e',
@@ -155,8 +159,8 @@ export class SnakeModule extends BaseGameModule {
             {
                 section: 'Управление',
                 name: 'Движение змеи',
-                stats: 'H J K L • Свайпы на экране',
-                description: 'Меняй направление движения (H — влево, J — вниз, K — вверх, L — вправо). Попытка развернуться на 180° штрафуется на 5 × уровень очков.',
+                stats: `${left} ${down} ${up} ${right} • Свайпы на экране`,
+                description: `Меняй направление движения (${left} — влево, ${down} — вниз, ${up} — вверх, ${right} — вправо). Попытка развернуться на 180° штрафуется на 5 × уровень очков.`,
                 render: (ctx, size) => {
                     const headRenderer = new SnakeHeadRenderer();
                     headRenderer.render(ctx, { x: 0, y: 0 }, 'RIGHT', palette, size, 0.4, 1, false, 8, 0);

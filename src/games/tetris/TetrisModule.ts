@@ -5,6 +5,7 @@ import { createMusicMuteButton } from '../../portal/ui/MusicMuteButton.js';
 import { BoardRenderer } from './renderers/BoardRenderer.js';
 import { PieceRenderer } from './renderers/PieceRenderer.js';
 import { TetrisGame } from './TetrisGame.js';
+import { KeybindingsStore } from '../../settings/KeybindingsStore.js';
 
 export class TetrisModule extends BaseGameModule {
   public readonly id = 'tetris';
@@ -172,7 +173,8 @@ export class TetrisModule extends BaseGameModule {
         if (!this.helpModal?.isOpen()) {
           this.music?.setPaused(paused);
         }
-      }
+      },
+      context?.keybindings
     );
     const muteBtn = createMusicMuteButton(this.music);
     const infoBtn = document.createElement('button');
@@ -181,11 +183,16 @@ export class TetrisModule extends BaseGameModule {
     infoBtn.title = 'Правила игры';
     infoBtn.setAttribute('aria-label', 'Правила игры');
     infoBtn.textContent = '?';
-    this.helpModal = new GameHelpModal(app, 'Правила: Тетрис', this.createHelpEntries(), isOpen => {
-      this.game?.setPaused(isOpen);
-      this.music?.setPaused(isOpen);
-      infoBtn.classList.toggle('active', isOpen);
-    });
+    this.helpModal = new GameHelpModal(
+      app,
+      'Правила: Тетрис',
+      this.createHelpEntries(context?.keybindings),
+      isOpen => {
+        this.game?.setPaused(isOpen);
+        this.music?.setPaused(isOpen);
+        infoBtn.classList.toggle('active', isOpen);
+      }
+    );
     infoBtn.addEventListener('click', () => {
       if (this.helpModal?.isOpen()) {
         this.helpModal.close();
@@ -200,13 +207,23 @@ export class TetrisModule extends BaseGameModule {
     this.game.start();
   }
 
-  private createHelpEntries(): HelpEntry[] {
+  private createHelpEntries(keybindings?: KeybindingsStore): HelpEntry[] {
+    const left = keybindings?.getLabel('global.left') ?? 'H';
+    const right = keybindings?.getLabel('global.right') ?? 'L';
+    const down = keybindings?.getLabel('global.down') ?? 'J';
+    const up = keybindings?.getLabel('global.up') ?? 'K';
+    const rotCw = keybindings?.getLabel('tetris.rotateCw') ?? 'Пробел';
+    const rotCcw = keybindings?.getLabel('tetris.rotateCcw') ?? 'U';
+    const hardDrop = keybindings?.getLabel('tetris.hardDrop') ?? 'Enter';
+    const hold = keybindings?.getLabel('tetris.hold') ?? 'C';
+    const pause = keybindings?.getLabel('tetris.pause') ?? 'P';
+    const restart = keybindings?.getLabel('tetris.restart') ?? 'R';
     return [
       {
         section: 'Управление на клавиатуре',
         name: 'Сдвиг и поворот',
-        stats: 'H / L — сдвиг • Пробел / K / X — по часовой • U / Z / Ctrl — против',
-        description: 'Перемещение фигуры по горизонтали (H/L) и вращение в обе стороны. При повороте у стены или других блоков фигура автоматически смещается в свободное место (Wall Kick).',
+        stats: `${left} / ${right} — сдвиг • ${rotCw} / ${up} / X — по часовой • ${rotCcw} / Z / Ctrl — против`,
+        description: `Перемещение фигуры по горизонтали (${left}/${right}) и вращение в обе стороны. При повороте у стены или других блоков фигура автоматически смещается в свободное место (Wall Kick).`,
         render: (ctx, size) => {
           const pieceRenderer = new PieceRenderer();
           const cell = size / 4;
@@ -229,13 +246,13 @@ export class TetrisModule extends BaseGameModule {
       },
       {
         name: 'Ускорение и мгновенный сброс',
-        stats: 'J — мягкий спуск • Enter — сброс',
-        description: 'Удержание J ускоряет падение (+1 очко за клетку). Enter мгновенно опускает фигуру вниз (+2 очка за клетку), а после окончания игры запускает новую партию.'
+        stats: `${down} — мягкий спуск • ${hardDrop} — сброс`,
+        description: `Удержание ${down} ускоряет падение (+1 очко за клетку). ${hardDrop} мгновенно опускает фигуру вниз (+2 очка за клетку), а после окончания игры запускает новую партию.`
       },
       {
         name: 'Карман (Hold), пауза и рестарт',
-        stats: 'C / Shift — карман • P — пауза • R — новая игра',
-        description: 'C или Shift откладывает текущую фигуру в слот «Карман» или меняет её с уже сохранённой (повторный обмен доступен после фиксации фигуры). P ставит игру на паузу, R запускает новую партию.'
+        stats: `${hold} / Shift — карман • ${pause} — пауза • ${restart} — новая игра`,
+        description: `${hold} или Shift откладывает текущую фигуру в слот «Карман» или меняет её с уже сохранённой (повторный обмен доступен после фиксации фигуры). ${pause} ставит игру на паузу, ${restart} запускает новую партию.`
       },
       {
         section: 'Жесты на сенсорном экране',
@@ -250,6 +267,7 @@ export class TetrisModule extends BaseGameModule {
         description: 'Фигуры выпадают перемешанными наборами по 7 разных штук (7-bag), поэтому не бывает долгих серий без нужной фигуры. После касания опоры есть 0.42 сек на подстройку позиции.'
       },
       {
+        section: 'Очистка линий и рост уровня',
         name: 'Очистка линий и рост уровня',
         stats: '100 / 300 / 500 / 800 × уровень',
         description: 'За 1, 2, 3 или 4 одновременно убранные линии начисляются базовые очки, умноженные на текущий уровень. Каждые 10 линий повышают уровень и ускоряют падение.'

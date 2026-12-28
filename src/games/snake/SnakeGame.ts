@@ -1,3 +1,4 @@
+import { KeybindingsStore } from '../../settings/KeybindingsStore.js';
 import { BoardGenerator } from './core/BoardGenerator.js';
 import { Food } from './core/Food.js';
 import { LevelManager } from './core/LevelManager.js';
@@ -66,7 +67,8 @@ export class SnakeGame {
     restartButton: HTMLButtonElement,
     initialBestScore: number = 0,
     onGameOver?: (score: number, level: number) => void,
-    onLevelStart?: (isNewRun: boolean) => void
+    onLevelStart?: (isNewRun: boolean) => void,
+    keybindings?: KeybindingsStore
   ) {
     this.scoreElement = scoreElement;
     this.bestScoreElement = bestScoreElement;
@@ -90,7 +92,8 @@ export class SnakeGame {
         if (!this.isPaused && this.isGameOver) {
           this.start();
         }
-      }
+      },
+      keybindings
     );
     this.restartButton.addEventListener('click', () => this.start());
   }
