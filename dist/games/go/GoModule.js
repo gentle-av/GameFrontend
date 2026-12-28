@@ -15,19 +15,19 @@ export class GoModule extends BaseGameModule {
     renderIcon(container) {
         const canvas = document.createElement('canvas');
         canvas.className = 'game-card-icon-canvas';
-        const dpr = window.devicePixelRatio || 1;
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
         const size = Math.round(128 * dpr);
         canvas.width = size;
         canvas.height = size;
+        container.appendChild(canvas);
         const previewRules = new GoRules(9);
         previewRules.playAt(2, 2);
         previewRules.playAt(6, 2);
         previewRules.playAt(6, 6);
         previewRules.playAt(2, 6);
         previewRules.playAt(4, 4);
-        const renderer = new GoBoardRenderer(canvas);
+        const renderer = new GoBoardRenderer(canvas, false);
         renderer.render(previewRules, null, false, null);
-        container.appendChild(canvas);
     }
     mount(container, context) {
         const ui = this.buildLayout(container);

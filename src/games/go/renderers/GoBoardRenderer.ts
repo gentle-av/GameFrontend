@@ -8,15 +8,17 @@ export class GoBoardRenderer {
   private margin: number = 28;
   private cellStep: number = 32;
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, autoResize: boolean = true) {
     this.canvas = canvas;
     const context = canvas.getContext('2d');
     if (!context) {
       throw new Error('2D context unavailable');
     }
     this.ctx = context;
-    this.setupResolution();
-    window.addEventListener('resize', () => this.setupResolution());
+    if (autoResize) {
+      this.setupResolution();
+      window.addEventListener('resize', () => this.setupResolution());
+    }
   }
 
   public setupResolution(): void {

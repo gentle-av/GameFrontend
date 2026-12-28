@@ -1,6 +1,6 @@
 const GTP_COLUMNS = 'ABCDEFGHJKLMNOPQRST';
 export class GoBoardRenderer {
-    constructor(canvas) {
+    constructor(canvas, autoResize = true) {
         this.margin = 28;
         this.cellStep = 32;
         this.canvas = canvas;
@@ -9,8 +9,10 @@ export class GoBoardRenderer {
             throw new Error('2D context unavailable');
         }
         this.ctx = context;
-        this.setupResolution();
-        window.addEventListener('resize', () => this.setupResolution());
+        if (autoResize) {
+            this.setupResolution();
+            window.addEventListener('resize', () => this.setupResolution());
+        }
     }
     setupResolution() {
         const rect = this.canvas.getBoundingClientRect();
