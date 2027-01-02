@@ -16,7 +16,9 @@ import { ChessHistoryModal } from './ui/ChessHistoryModal.js';
 import { ChessToolbarView } from './ui/ChessToolbarView.js';
 import { MoveNotationRenderer } from './ui/MoveNotationRenderer.js';
 export class ChessGame {
-    setOnTrackChange(cb) { this.onTrackChange = cb; }
+    setOnTrackChange(cb) {
+        this.onTrackChange = cb;
+    }
     constructor(ui, initialUnlockedLevel = 1, onMatchFinished) {
         this.playerColor = 'w';
         this.selectedLevel = 1;
@@ -55,6 +57,7 @@ export class ChessGame {
         this.orientation = new ChessBoardOrientation(side => {
             this.toolbar.updateColor(side, this.selectedLevel === TWO_PLAYERS_LEVEL);
             this.match.renderCaptured();
+            this.match.syncClockDisplay();
         });
         this.analysisPanel = new ChessAnalysisPanel(ui.analysisPanelElement, uciMove => this.match.playAnalysisUciMove(uciMove, this.playerColor, this.selectedLevel, this.unlockedLevel));
         this.notationRenderer = new MoveNotationRenderer(ui.movesListElement, nodeId => this.match.navigate((r, a, l, f, c, two) => this.match.navigator.goToNode(nodeId, r, a, l, f, c, two), this.playerColor));
@@ -72,10 +75,15 @@ export class ChessGame {
             onRatingsUpdated: (ratings, delta) => this.toolbar.setRatings(ratings, delta),
             onAnalysisLoading: (historySan, playedSan, playedEval) => this.analysisPanel.setLoading(historySan, playedSan, playedEval),
             onAnalysisResult: (lines, historySan, bestSan, playedSan, playedEval, error) => this.analysisPanel.render(lines, historySan, bestSan, playedSan, playedEval, error),
-            onAnalysisClear: () => this.analysisPanel.setVisible(false)
+            onAnalysisClear: () => this.analysisPanel.setVisible(false),
+            onClockUpdated: (enabled, wMs, bMs, activeSide, flipped, isDaily) => this.toolbar.updateClocks(enabled, wMs, bMs, activeSide, flipped, isDaily)
         });
         this.toolbar = new ChessToolbarView(ui, {
             onLevelChange: level => this.changeLevel(level),
+            onTimeControlChange: presetId => {
+                this.match.setTimeControl(presetId);
+                this.startNewMatch(true);
+            },
             onPuzzleToggle: () => this.togglePuzzleMode(),
             onPuzzlePhaseChange: phase => this.changePuzzlePhase(phase),
             onPuzzleRetry: () => this.match.retryCurrentPuzzle(),
@@ -97,7 +105,7 @@ export class ChessGame {
             onNavPrev: () => this.match.navigate((r, a, l, f, c, two) => this.match.navigator.stepBackward(r, a, l, f, c, two), this.playerColor),
             onNavNext: () => this.match.navigate((r, a, l, f, c, two) => this.match.navigator.stepForward(r, a, l, f, c, two), this.playerColor),
             onNavLast: () => this.match.navigate((r, a, l, f, c, two) => this.match.navigator.goToLast(r, a, l, f, c, two), this.playerColor),
-            onOfferDraw: () => void this.match.offerDraw(this.playerColor, this.selectedLevel, this.unlockedLevel),
+            onOfferDraw: () => void this.match.offerDraw(this.playerColor, this.selectedLevel, this.unlockedLevel)
         });
         let baseStatusBeforeTyping = '';
         this.inputController = new ChessInputController(ui.canvas, ui.promotionOverlay, {

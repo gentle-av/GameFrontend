@@ -13,6 +13,9 @@ export class ChessLayoutBuilder {
     const levelSelect = document.createElement('select');
     levelSelect.className = 'chess-select';
     levelSelect.setAttribute('aria-label', 'Уровень соперника');
+    const timeControlSelect = document.createElement('select');
+    timeControlSelect.className = 'chess-select';
+    timeControlSelect.setAttribute('aria-label', 'Контроль времени');
     const puzzleToggleBtn = this.createActionButton(
       '🧩',
       'Задачи',
@@ -49,6 +52,7 @@ export class ChessLayoutBuilder {
     const colorBtn = this.createActionButton('♔', 'Белые', 'Выбрать цвет фигур');
     modeGroup.append(
       levelSelect,
+      timeControlSelect,
       puzzleToggleBtn,
       puzzlePhaseSelect,
       puzzleRetryBtn,
@@ -92,8 +96,13 @@ export class ChessLayoutBuilder {
     mainLayout.className = 'chess-main-layout';
     const boardColumn = document.createElement('div');
     boardColumn.className = 'chess-board-column';
+    const topRow = document.createElement('div');
+    topRow.className = 'chess-player-row';
     const capturedTop = document.createElement('div');
     capturedTop.className = 'chess-captured-bar';
+    const topClock = document.createElement('div');
+    topClock.className = 'chess-clock hidden';
+    topRow.append(capturedTop, topClock);
     const boardWrap = document.createElement('div');
     boardWrap.className = 'chess-board-wrap';
     const canvas = document.createElement('canvas');
@@ -102,9 +111,14 @@ export class ChessLayoutBuilder {
     const historyModal = this.buildHistoryOverlay();
     const hintToast = this.buildHintToast();
     boardWrap.append(canvas, promoOverlay, historyModal.overlay, hintToast.box);
+    const bottomRow = document.createElement('div');
+    bottomRow.className = 'chess-player-row';
     const capturedBottom = document.createElement('div');
     capturedBottom.className = 'chess-captured-bar';
-    boardColumn.append(capturedTop, boardWrap, capturedBottom);
+    const bottomClock = document.createElement('div');
+    bottomClock.className = 'chess-clock hidden';
+    bottomRow.append(capturedBottom, bottomClock);
+    boardColumn.append(topRow, boardWrap, bottomRow);
     const notationPanel = document.createElement('div');
     notationPanel.className = 'chess-notation-panel';
     const navBar = document.createElement('div');
@@ -134,7 +148,10 @@ export class ChessLayoutBuilder {
         canvas,
         capturedTopElement: capturedTop,
         capturedBottomElement: capturedBottom,
+        topClockElement: topClock,
+        bottomClockElement: bottomClock,
         levelSelect,
+        timeControlSelect,
         puzzleToggleButton: puzzleToggleBtn,
         puzzlePhaseSelect,
         puzzleRetryButton: puzzleRetryBtn,

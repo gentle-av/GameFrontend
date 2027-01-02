@@ -9,6 +9,8 @@ export class ChessMatchLifecycle {
     startPuzzleTraining(phase) {
         this.ctx.pvpRunner.clear();
         this.ctx.clearTransient(false);
+        this.ctx.clock.stop();
+        this.ctx.syncClockDisplay();
         this.ctx.tracker.detach();
         this.ctx.scorer.reset();
         this.ctx.setGameOverBanner(null);
@@ -22,6 +24,8 @@ export class ChessMatchLifecycle {
     startPvpMatch(match, myUserId) {
         this.ctx.puzzleRunner.stop();
         this.ctx.clearTransient(false);
+        this.ctx.clock.stop();
+        this.ctx.syncClockDisplay();
         this.ctx.tracker.detach();
         this.ctx.setGameOverBanner(null);
         const attached = this.ctx.pvpRunner.attach(match, myUserId);
@@ -64,6 +68,8 @@ export class ChessMatchLifecycle {
         this.ctx.puzzleRunner.stop();
         this.ctx.pvpRunner.clear();
         this.ctx.clearTransient(false);
+        this.ctx.clock.reset();
+        this.ctx.syncClockDisplay();
         this.ctx.setGameOverBanner(null);
         this.ctx.setCurrentLevel(selectedLevel);
         this.ctx.setPalette(pickRandomChessPalette(this.ctx.getPalette().id));
@@ -85,6 +91,8 @@ export class ChessMatchLifecycle {
             return;
         }
         if (playerColor === 'b') {
+            this.ctx.clock.startSide('w');
+            this.ctx.syncClockDisplay();
             this.ctx.onStatus('Ход бота...');
             void this.ctx.botRunner.triggerBotMove(this.ctx.rules, this.ctx.navigator, this.ctx.animator, this.ctx.analysis, playerColor, selectedLevel);
         }
@@ -97,6 +105,8 @@ export class ChessMatchLifecycle {
         this.ctx.puzzleRunner.stop();
         this.ctx.pvpRunner.clear();
         this.ctx.clearTransient(false);
+        this.ctx.clock.reset();
+        this.ctx.syncClockDisplay();
         this.ctx.setGameOverBanner(null);
         this.ctx.setPalette(pickRandomChessPalette(this.ctx.getPalette().id));
         this.ctx.animator.reset();
@@ -119,6 +129,8 @@ export class ChessMatchLifecycle {
             this.ctx.botRunner.finishMatch(this.ctx.rules, outcome, playerColor, level, unlockedLevel);
             return;
         }
+        this.ctx.clock.startSide(this.ctx.rules.getTurn());
+        this.ctx.syncClockDisplay();
         if (this.ctx.isTwoPlayers()) {
             this.ctx.tracker.markTurnStart();
             this.ctx.onStatus(`Партия восстановлена • ${this.statusFormatter.formatPlayerTurn(this.ctx.rules, playerColor, true)}`);
@@ -140,6 +152,8 @@ export class ChessMatchLifecycle {
             !this.ctx.hasMoves()) {
             return;
         }
+        this.ctx.clock.stop();
+        this.ctx.syncClockDisplay();
         if (this.ctx.pvpRunner.isActive()) {
             this.ctx.clearTransient(false);
             this.ctx.setFinished(true);
@@ -174,6 +188,8 @@ export class ChessMatchLifecycle {
         this.ctx.puzzleRunner.stop();
         this.ctx.pvpRunner.clear();
         this.ctx.clearTransient(false);
+        this.ctx.clock.stop();
+        this.ctx.syncClockDisplay();
         this.ctx.tracker.detach();
         this.ctx.scorer.reset();
         this.ctx.setGameOverBanner(null);

@@ -1,15 +1,20 @@
 import { CHESS_LEVELS, getChessLevelInfo, MAX_CHESS_LEVEL, PUZZLE_TRAINING_LEVEL, PVP_ONLINE_LEVEL, TWO_PLAYERS_LEVEL } from '../core/ChessLevels.js';
+import { formatClockMs, TIME_CONTROL_PRESETS } from '../core/ChessTimeControls.js';
 export class ChessToolbarView {
     constructor(elements, handlers) {
         this.ratings = { bot_elo: 800, pvp_elo: 800, puzzle_elo: 800 };
         this.lastSelectedLevel = 1;
         this.elements = elements;
         this.initPuzzlePhaseOptions();
+        this.initTimeControlOptions();
         this.elements.levelSelect.addEventListener('change', () => {
             const val = parseInt(this.elements.levelSelect.value, 10);
             if (!Number.isNaN(val)) {
                 handlers.onLevelChange(val);
             }
+        });
+        this.elements.timeControlSelect.addEventListener('change', () => {
+            handlers.onTimeControlChange(this.elements.timeControlSelect.value);
         });
         this.elements.puzzleToggleButton.addEventListener('click', () => handlers.onPuzzleToggle());
         this.elements.puzzlePhaseSelect.addEventListener('change', () => {
@@ -32,6 +37,36 @@ export class ChessToolbarView {
         this.elements.navPrevButton.addEventListener('click', () => handlers.onNavPrev());
         this.elements.navNextButton.addEventListener('click', () => handlers.onNavNext());
         this.elements.navLastButton.addEventListener('click', () => handlers.onNavLast());
+    }
+    initTimeControlOptions() {
+        const select = this.elements.timeControlSelect;
+        select.innerHTML = '';
+        TIME_CONTROL_PRESETS.forEach(preset => {
+            const opt = document.createElement('option');
+            opt.value = preset.id;
+            opt.textContent = preset.label;
+            select.appendChild(opt);
+        });
+    }
+    updateClocks(enabled, whiteMs, blackMs, activeSide, flipped, isDaily) {
+        const topEl = this.elements.topClockElement;
+        const bottomEl = this.elements.bottomClockElement;
+        topEl.classList.toggle('hidden', !enabled);
+        bottomEl.classList.toggle('hidden', !enabled);
+        if (!enabled) {
+            return;
+        }
+        const topSide = flipped ? 'w' : 'b';
+        const bottomSide = flipped ? 'b' : 'w';
+        const topMs = topSide === 'w' ? whiteMs : blackMs;
+        const bottomMs = bottomSide === 'w' ? whiteMs : blackMs;
+        const lowThreshold = isDaily ? 3600000 : 10000;
+        topEl.textContent = formatClockMs(topMs);
+        bottomEl.textContent = formatClockMs(bottomMs);
+        topEl.classList.toggle('is-active', activeSide === topSide);
+        bottomEl.classList.toggle('is-active', activeSide === bottomSide);
+        topEl.classList.toggle('is-low', topMs > 0 && topMs <= lowThreshold);
+        bottomEl.classList.toggle('is-low', bottomMs > 0 && bottomMs <= lowThreshold);
     }
     initPuzzlePhaseOptions() {
         const select = this.elements.puzzlePhaseSelect;
@@ -202,6 +237,7 @@ export class ChessToolbarView {
         this.elements.twoPlayersButton.classList.toggle('active', state.isTwoPlayers && !state.isPvpMode && !state.isPuzzleMode);
         this.elements.twoPlayersButton.disabled = state.isPvpMode || state.isPuzzleMode;
         this.elements.levelSelect.disabled = state.isPvpMode || state.isPuzzleLoading;
+        this.elements.timeControlSelect.disabled = state.isPvpMode || state.isPuzzleMode;
         this.elements.newGameButton.disabled = state.isPvpMode || state.isPuzzleMode;
         this.elements.colorButton.disabled = state.isPvpMode || state.isPuzzleMode;
         this.elements.analysisButton.classList.toggle('active', state.isAnalysisMode);

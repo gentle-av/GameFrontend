@@ -21,6 +21,7 @@ export interface BotMatchCallbacks {
   onMatchFinished?: (score: number, unlockedLevel: number, movesCount: number) => void;
   onFinishedState: () => void;
   onGameOverBanner: (banner: ChessBannerState) => void;
+  onBotMoveCommitted?: (movedSide: PieceColor, nextSide: PieceColor) => void;
 }
 
 export class ChessBotMatchRunner {
@@ -79,6 +80,7 @@ export class ChessBotMatchRunner {
       this.callbacks.onStatus(`Ошибка: ${res.error ?? 'нет ответа'}`);
       return;
     }
+    const movedSide = rules.getTurn();
     const botPiece = rules.getPiece(
       res.move.charCodeAt(0) - 97,
       res.move.charCodeAt(1) - 49
@@ -105,6 +107,7 @@ export class ChessBotMatchRunner {
       this.finishMatch(rules, outcome, playerColor, selectedLevel, unlockedLevel);
       return;
     }
+    this.callbacks.onBotMoveCommitted?.(movedSide, rules.getTurn());
     this.tracker.markTurnStart();
     this.callbacks.onStatus(this.statusFormatter.formatPlayerTurn(rules, playerColor, false));
   }

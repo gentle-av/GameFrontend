@@ -9,6 +9,7 @@ import { ChessBoardAnimator } from '../renderers/ChessBoardAnimator.js';
 import { ChessBoardRenderer } from '../renderers/ChessBoardRenderer.js';
 import { ChessAnalysisController } from './ChessAnalysisController.js';
 import { ChessBotMatchRunner } from './ChessBotMatchRunner.js';
+import { ChessClockController } from './ChessClockController.js';
 import { ChessEngineCoordinator } from './ChessEngineCoordinator.js';
 import { ChessMoveScorer } from './ChessMoveScorer.js';
 import { ChessPuzzleRunner } from './ChessPuzzleRunner.js';
@@ -29,6 +30,8 @@ export interface MoveExecutorContext {
   botRunner: ChessBotMatchRunner;
   pvpRunner: ChessPvpMatchRunner;
   puzzleRunner: ChessPuzzleRunner;
+  clock: ChessClockController;
+  syncClockDisplay: () => void;
   getCurrentLevel: () => number;
   isPaused: () => boolean;
   isFinished: () => boolean;
@@ -264,6 +267,7 @@ export class ChessMoveExecutor {
     selectedLevel: number,
     unlockedLevel: number
   ): void {
+    const movedSide = this.ctx.rules.getTurn();
     const uciBefore = this.ctx.rules.getUciHistory();
     const movingPiece = this.ctx.rules.getPiece(move.from.file, move.from.rank);
     if (!this.ctx.rules.makeMove(move)) {
@@ -325,6 +329,8 @@ export class ChessMoveExecutor {
     );
     const outcome = this.ctx.rules.getOutcome();
     if (outcome.status !== 'PLAYING') {
+      this.ctx.clock.stop();
+      this.ctx.syncClockDisplay();
       this.ctx.botRunner.finishMatch(
         this.ctx.rules,
         outcome,
@@ -334,6 +340,8 @@ export class ChessMoveExecutor {
       );
       return;
     }
+    this.ctx.clock.onMoveCommitted(movedSide, this.ctx.rules.getTurn());
+    this.ctx.syncClockDisplay();
     if (twoPlayers) {
       this.ctx.onStatus(
         this.statusFormatter.formatPlayerTurn(this.ctx.rules, playerColor, true)

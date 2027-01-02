@@ -146,6 +146,7 @@ export class ChessMoveExecutor {
         this.ctx.onShowHint(`${advice} (осталось подсказок: ${rem})`);
     }
     executeMove(move, playerColor, selectedLevel, unlockedLevel) {
+        const movedSide = this.ctx.rules.getTurn();
         const uciBefore = this.ctx.rules.getUciHistory();
         const movingPiece = this.ctx.rules.getPiece(move.from.file, move.from.rank);
         if (!this.ctx.rules.makeMove(move)) {
@@ -193,9 +194,13 @@ export class ChessMoveExecutor {
         this.ctx.botRunner.evaluatePlayerMove(selectedLevel, ply, uciBefore, playedUci, savePromise);
         const outcome = this.ctx.rules.getOutcome();
         if (outcome.status !== 'PLAYING') {
+            this.ctx.clock.stop();
+            this.ctx.syncClockDisplay();
             this.ctx.botRunner.finishMatch(this.ctx.rules, outcome, playerColor, selectedLevel, unlockedLevel);
             return;
         }
+        this.ctx.clock.onMoveCommitted(movedSide, this.ctx.rules.getTurn());
+        this.ctx.syncClockDisplay();
         if (twoPlayers) {
             this.ctx.onStatus(this.statusFormatter.formatPlayerTurn(this.ctx.rules, playerColor, true));
             this.ctx.orientation.scheduleFlipTo(this.ctx.rules.getTurn());

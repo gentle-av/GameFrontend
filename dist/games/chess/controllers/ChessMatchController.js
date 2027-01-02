@@ -7,6 +7,7 @@ import { ChessRenderLoop } from '../renderers/ChessRenderLoop.js';
 import { ChessAnalysisController } from './ChessAnalysisController.js';
 import { ChessBoardNavigationHandler } from './ChessBoardNavigationHandler.js';
 import { ChessBotMatchRunner } from './ChessBotMatchRunner.js';
+import { ChessClockController } from './ChessClockController.js';
 import { ChessMatchLifecycle } from './ChessMatchLifecycle.js';
 import { ChessMoveExecutor } from './ChessMoveExecutor.js';
 import { ChessMoveScorer } from './ChessMoveScorer.js';
@@ -18,6 +19,7 @@ export class ChessMatchController {
         this.rules = new ChessRules();
         this.navigator = new ChessSessionNavigator();
         this.selection = new ChessBoardSelection();
+        this.clock = new ChessClockController();
         this.pvpRunner = new ChessPvpMatchRunner();
         this.palette = pickRandomChessPalette();
         this.lastMove = null;
@@ -73,6 +75,10 @@ export class ChessMatchController {
             },
             onGameOverBanner: banner => {
                 this.gameOverBanner = banner;
+            },
+            onBotMoveCommitted: (movedSide, nextSide) => {
+                this.clock.onMoveCommitted(movedSide, nextSide);
+                this.syncClockDisplay();
             }
         });
         this.botRunner = botRunner;
@@ -87,6 +93,8 @@ export class ChessMatchController {
             botRunner,
             pvpRunner: this.pvpRunner,
             puzzleRunner: this.puzzleRunner,
+            clock: this.clock,
+            syncClockDisplay: () => this.syncClockDisplay(),
             getPalette: () => this.palette,
             setPalette: p => {
                 this.palette = p;
@@ -129,6 +137,8 @@ export class ChessMatchController {
             botRunner,
             pvpRunner: this.pvpRunner,
             puzzleRunner: this.puzzleRunner,
+            clock: this.clock,
+            syncClockDisplay: () => this.syncClockDisplay(),
             getCurrentLevel: () => this.currentLevel,
             isPaused: () => this.isPaused,
             isFinished: () => this.finished,
@@ -173,6 +183,14 @@ export class ChessMatchController {
             onSyncUi: () => this.callbacks.onSyncUi()
         });
     }
+    setTimeControl(presetId) {
+        this.clock.configure(presetId);
+        this.syncClockDisplay();
+    }
+    syncClockDisplay() {
+        const state = this.clock.getState();
+        this.callbacks.onClockUpdated?.(state.enabled, state.whiteMs, state.blackMs, state.activeSide, this.orientation.isFlipped(), state.isDaily);
+    }
     canOfferDraw(playerColor) {
         if (this.puzzleRunner.isActive() ||
             this.pvpRunner.isActive() ||
@@ -195,6 +213,8 @@ export class ChessMatchController {
         }
         if (this.isTwoPlayers()) {
             this.clearTransient(false);
+            this.clock.stop();
+            this.syncClockDisplay();
             this.botRunner.finishMatch(this.rules, { status: 'DRAW_INSUFFICIENT' }, playerColor, selectedLevel, unlockedLevel);
             return;
         }
@@ -223,6 +243,8 @@ export class ChessMatchController {
         const botMate = whiteMate * botSign;
         if (botMate <= 0 && botAdvantageCp <= 40) {
             this.clearTransient(false);
+            this.clock.stop();
+            this.syncClockDisplay();
             this.botRunner.finishMatch(this.rules, { status: 'DRAW_INSUFFICIENT' }, playerColor, selectedLevel, unlockedLevel);
             return;
         }
@@ -307,9 +329,11 @@ export class ChessMatchController {
     }
     setPaused(paused) {
         this.isPaused = paused;
+        this.clock.setPaused(paused);
     }
     stop() {
         this.callbacks.onHideHint();
+        this.clock.stop();
         this.puzzleRunner.stop();
         this.orientation.cancelScheduledFlip();
         this.engine.cancelPending();
@@ -381,8 +405,44 @@ export class ChessMatchController {
             analysis: this.analysis,
             getLastMove: () => this.lastMove,
             getPalette: () => this.palette,
-            getGameOverBanner: () => this.gameOverBanner
+            getGameOverBanner: () => this.gameOverBanner,
+            onTick: now => this.handleClockTick(now)
         });
+    }
+    handleClockTick(now) {
+        if (this.isPaused ||
+            this.finished ||
+            this.puzzleRunner.isActive() ||
+            this.pvpRunner.isActive() ||
+            this.navigator.isAnalysisOrReplay()) {
+            return;
+        }
+        const flaggedSide = this.clock.tick(now);
+        this.syncClockDisplay();
+        if (flaggedSide) {
+            this.handleFlagFall(flaggedSide);
+        }
+    }
+    handleFlagFall(loserColor) {
+        this.clearTransient(false);
+        this.finished = true;
+        this.clock.stop();
+        const winner = loserColor === 'w' ? 'b' : 'w';
+        const winnerLabel = winner === 'w' ? 'Белые' : 'Чёрные';
+        const isTwo = this.isTwoPlayers();
+        const playerColor = this.orientation.getOrientation();
+        const isWin = isTwo ? winner === 'w' : winner === playerColor;
+        const movesCount = Math.ceil(this.rules.getUciHistory().length / 2);
+        const score = isWin ? Math.max(50, this.scorer.getScore()) : Math.round(this.scorer.getScore() * 0.5);
+        this.gameOverBanner = {
+            title: isTwo ? `ВРЕМЯ! ПОБЕДИЛИ ${winnerLabel.toUpperCase()}` : isWin ? 'ВРЕМЯ СОПЕРНИКА ВЫШЛО' : 'ВАШЕ ВРЕМЯ ВЫШЛО',
+            subtitle: `ХОДОВ: ${movesCount}`,
+            tone: isTwo ? 'DRAW' : isWin ? 'WIN' : 'LOSS',
+            startTime: performance.now()
+        };
+        this.callbacks.onScoreChanged(score, null);
+        this.callbacks.onStatus(`Время вышло • Победили ${winnerLabel}`);
+        this.callbacks.onSyncUi();
     }
     getUndosRemaining() {
         return this.tracker.getUndosRemaining();

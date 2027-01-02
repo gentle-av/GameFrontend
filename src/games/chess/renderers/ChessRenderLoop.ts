@@ -21,6 +21,7 @@ export interface RenderLoopStateProvider {
   getLastMove: () => ChessMove | null;
   getPalette: () => ChessPalette;
   getGameOverBanner: () => ChessBannerState | null;
+  onTick?: (now: number) => void;
 }
 
 export class ChessRenderLoop {
@@ -34,6 +35,7 @@ export class ChessRenderLoop {
   public start(provider: RenderLoopStateProvider): void {
     this.stop();
     const tick = (now: number): void => {
+      provider.onTick?.(now);
       this.renderer.render(
         provider.rules,
         provider.selection.getSelectedSquare(),

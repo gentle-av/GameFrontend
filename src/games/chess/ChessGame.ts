@@ -33,6 +33,8 @@ export interface ChessUiElements extends ChessToolbarElements {
   historyCloseButton: HTMLButtonElement;
   capturedTopElement: HTMLElement;
   capturedBottomElement: HTMLElement;
+  topClockElement: HTMLElement;
+  bottomClockElement: HTMLElement;
   hintToastElement: HTMLElement;
   hintToastTextElement: HTMLElement;
   hintToastCloseButton: HTMLButtonElement;
@@ -59,7 +61,10 @@ export class ChessGame {
   private pvpUnsubscribe: (() => void) | null = null;
   private hintHideTimer: number | null = null;
   private onTrackChange?: () => void;
-  public setOnTrackChange(cb: () => void): void { this.onTrackChange = cb; }
+
+  public setOnTrackChange(cb: () => void): void {
+    this.onTrackChange = cb;
+  }
 
   constructor(
     ui: ChessUiElements,
@@ -93,6 +98,7 @@ export class ChessGame {
     this.orientation = new ChessBoardOrientation(side => {
       this.toolbar.updateColor(side, this.selectedLevel === TWO_PLAYERS_LEVEL);
       this.match.renderCaptured();
+      this.match.syncClockDisplay();
     });
     this.analysisPanel = new ChessAnalysisPanel(ui.analysisPanelElement, uciMove =>
       this.match.playAnalysisUciMove(uciMove, this.playerColor, this.selectedLevel, this.unlockedLevel)
@@ -136,11 +142,17 @@ export class ChessGame {
           this.analysisPanel.setLoading(historySan, playedSan, playedEval),
         onAnalysisResult: (lines, historySan, bestSan, playedSan, playedEval, error) =>
           this.analysisPanel.render(lines, historySan, bestSan, playedSan, playedEval, error),
-        onAnalysisClear: () => this.analysisPanel.setVisible(false)
+        onAnalysisClear: () => this.analysisPanel.setVisible(false),
+        onClockUpdated: (enabled, wMs, bMs, activeSide, flipped, isDaily) =>
+          this.toolbar.updateClocks(enabled, wMs, bMs, activeSide, flipped, isDaily)
       }
     );
     this.toolbar = new ChessToolbarView(ui, {
       onLevelChange: level => this.changeLevel(level),
+      onTimeControlChange: presetId => {
+        this.match.setTimeControl(presetId);
+        this.startNewMatch(true);
+      },
       onPuzzleToggle: () => this.togglePuzzleMode(),
       onPuzzlePhaseChange: phase => this.changePuzzlePhase(phase),
       onPuzzleRetry: () => this.match.retryCurrentPuzzle(),
@@ -183,7 +195,7 @@ export class ChessGame {
           this.playerColor
         ),
       onOfferDraw: () =>
-        void this.match.offerDraw(this.playerColor, this.selectedLevel, this.unlockedLevel),
+        void this.match.offerDraw(this.playerColor, this.selectedLevel, this.unlockedLevel)
     });
     let baseStatusBeforeTyping = '';
     this.inputController = new ChessInputController(ui.canvas, ui.promotionOverlay, {

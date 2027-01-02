@@ -3,6 +3,16 @@ export type PieceType = 'p' | 'n' | 'b' | 'r' | 'q' | 'k';
 export type PromotionPiece = 'q' | 'r' | 'b' | 'n';
 export type MoveQuality = 'BEST' | 'GOOD' | 'INACCURACY' | 'MISTAKE' | 'BLUNDER';
 export type PuzzlePhase = 'ALL' | 'MATE_1' | 'MATE_2' | 'MATE_3' | 'WIN_PIECE';
+export type TimeControlCategory = 'UNLIMITED' | 'BULLET' | 'BLITZ' | 'RAPID' | 'CLASSICAL' | 'DAILY';
+
+export interface TimeControlPreset {
+  id: string;
+  label: string;
+  category: TimeControlCategory;
+  initialMs: number;
+  incrementMs: number;
+  perMoveMs?: number;
+}
 
 export interface ChessPiece {
   color: PieceColor;

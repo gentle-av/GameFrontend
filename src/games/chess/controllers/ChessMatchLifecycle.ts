@@ -21,6 +21,7 @@ import { ChessBoardAnimator } from '../renderers/ChessBoardAnimator.js';
 import { ChessBannerState } from '../renderers/ChessGameOverOverlay.js';
 import { ChessAnalysisController } from './ChessAnalysisController.js';
 import { ChessBotMatchRunner } from './ChessBotMatchRunner.js';
+import { ChessClockController } from './ChessClockController.js';
 import { ChessMoveScorer } from './ChessMoveScorer.js';
 import { ChessPuzzleRunner } from './ChessPuzzleRunner.js';
 import { ChessPvpMatchRunner } from './ChessPvpMatchRunner.js';
@@ -37,6 +38,8 @@ export interface LifecycleStateAccess {
   botRunner: ChessBotMatchRunner;
   pvpRunner: ChessPvpMatchRunner;
   puzzleRunner: ChessPuzzleRunner;
+  clock: ChessClockController;
+  syncClockDisplay: () => void;
   getPalette: () => ChessPalette;
   setPalette: (palette: ChessPalette) => void;
   getCurrentLevel: () => number;
@@ -67,6 +70,8 @@ export class ChessMatchLifecycle {
   public startPuzzleTraining(phase: PuzzlePhase): void {
     this.ctx.pvpRunner.clear();
     this.ctx.clearTransient(false);
+    this.ctx.clock.stop();
+    this.ctx.syncClockDisplay();
     this.ctx.tracker.detach();
     this.ctx.scorer.reset();
     this.ctx.setGameOverBanner(null);
@@ -87,6 +92,8 @@ export class ChessMatchLifecycle {
   public startPvpMatch(match: PvpMatch, myUserId: number): void {
     this.ctx.puzzleRunner.stop();
     this.ctx.clearTransient(false);
+    this.ctx.clock.stop();
+    this.ctx.syncClockDisplay();
     this.ctx.tracker.detach();
     this.ctx.setGameOverBanner(null);
     const attached = this.ctx.pvpRunner.attach(match, myUserId);
@@ -136,6 +143,8 @@ export class ChessMatchLifecycle {
     this.ctx.puzzleRunner.stop();
     this.ctx.pvpRunner.clear();
     this.ctx.clearTransient(false);
+    this.ctx.clock.reset();
+    this.ctx.syncClockDisplay();
     this.ctx.setGameOverBanner(null);
     this.ctx.setCurrentLevel(selectedLevel);
     this.ctx.setPalette(pickRandomChessPalette(this.ctx.getPalette().id));
@@ -161,6 +170,8 @@ export class ChessMatchLifecycle {
       return;
     }
     if (playerColor === 'b') {
+      this.ctx.clock.startSide('w');
+      this.ctx.syncClockDisplay();
       this.ctx.onStatus('Ход бота...');
       void this.ctx.botRunner.triggerBotMove(
         this.ctx.rules,
@@ -180,6 +191,8 @@ export class ChessMatchLifecycle {
     this.ctx.puzzleRunner.stop();
     this.ctx.pvpRunner.clear();
     this.ctx.clearTransient(false);
+    this.ctx.clock.reset();
+    this.ctx.syncClockDisplay();
     this.ctx.setGameOverBanner(null);
     this.ctx.setPalette(pickRandomChessPalette(this.ctx.getPalette().id));
     this.ctx.animator.reset();
@@ -212,6 +225,8 @@ export class ChessMatchLifecycle {
       this.ctx.botRunner.finishMatch(this.ctx.rules, outcome, playerColor, level, unlockedLevel);
       return;
     }
+    this.ctx.clock.startSide(this.ctx.rules.getTurn());
+    this.ctx.syncClockDisplay();
     if (this.ctx.isTwoPlayers()) {
       this.ctx.tracker.markTurnStart();
       this.ctx.onStatus(
@@ -247,6 +262,8 @@ export class ChessMatchLifecycle {
     ) {
       return;
     }
+    this.ctx.clock.stop();
+    this.ctx.syncClockDisplay();
     if (this.ctx.pvpRunner.isActive()) {
       this.ctx.clearTransient(false);
       this.ctx.setFinished(true);
@@ -294,6 +311,8 @@ export class ChessMatchLifecycle {
     this.ctx.puzzleRunner.stop();
     this.ctx.pvpRunner.clear();
     this.ctx.clearTransient(false);
+    this.ctx.clock.stop();
+    this.ctx.syncClockDisplay();
     this.ctx.tracker.detach();
     this.ctx.scorer.reset();
     this.ctx.setGameOverBanner(null);
